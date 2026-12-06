@@ -1,1 +1,32 @@
 #nullable enable
+override XmlZoat.SourceLocation.ToString() -> string!
+override XmlZoat.XdmQName.Equals(object? obj) -> bool
+override XmlZoat.XdmQName.GetHashCode() -> int
+override XmlZoat.XdmQName.ToString() -> string!
+XmlZoat.SourceLocation
+XmlZoat.SourceLocation.ColumnNumber.get -> int
+XmlZoat.SourceLocation.LineNumber.get -> int
+XmlZoat.SourceLocation.ModuleUri.get -> string?
+XmlZoat.SourceLocation.SourceLocation(string? moduleUri, int lineNumber, int columnNumber) -> void
+XmlZoat.XdmQName
+XmlZoat.XdmQName.ClarkName.get -> string!
+XmlZoat.XdmQName.Equals(XmlZoat.XdmQName? other) -> bool
+XmlZoat.XdmQName.LocalName.get -> string!
+XmlZoat.XdmQName.NamespaceUri.get -> string!
+XmlZoat.XdmQName.Prefix.get -> string!
+XmlZoat.XdmQName.XdmQName(string! namespaceUri, string! localName) -> void
+XmlZoat.XdmQName.XdmQName(string! prefix, string! namespaceUri, string! localName) -> void
+XmlZoat.XmlZoatDynamicException
+XmlZoat.XmlZoatDynamicException.XmlZoatDynamicException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
+XmlZoat.XmlZoatException
+XmlZoat.XmlZoatException.ErrorCode.get -> XmlZoat.XdmQName!
+XmlZoat.XmlZoatException.Location.get -> XmlZoat.SourceLocation?
+XmlZoat.XmlZoatException.XmlZoatException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location, System.Exception? innerException) -> void
+XmlZoat.XmlZoatSchemaValidationException
+XmlZoat.XmlZoatSchemaValidationException.XmlZoatSchemaValidationException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
+XmlZoat.XmlZoatSerializationException
+XmlZoat.XmlZoatSerializationException.XmlZoatSerializationException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
+XmlZoat.XmlZoatStaticException
+XmlZoat.XmlZoatStaticException.XmlZoatStaticException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
+XmlZoat.XmlZoatTypeException
+XmlZoat.XmlZoatTypeException.XmlZoatTypeException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
