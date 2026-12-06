@@ -1,0 +1,78 @@
+namespace XmlZoat.Core.Errors;
+
+/// <summary>Error QNames from the specifications, in the <c>err</c> namespace.</summary>
+internal static class ErrorCodes
+{
+    /// <summary>Type error (XPath 2.0 §2.3.1).</summary>
+    public static readonly XdmQName XPTY0004 = Err("XPTY0004");
+
+    /// <summary>Cast to a type that is not atomic (XPath 2.0 §3.10.2).</summary>
+    public static readonly XdmQName XPST0051 = Err("XPST0051");
+
+    /// <summary>Cast to xs:NOTATION or xs:anyAtomicType (XPath 2.0 §3.10.2).</summary>
+    public static readonly XdmQName XPST0080 = Err("XPST0080");
+
+    /// <summary>Overflow or underflow in a numeric operation (F&amp;O 1.0 §6.2).</summary>
+    public static readonly XdmQName FOAR0002 = Err("FOAR0002");
+
+    /// <summary>Input value too large for decimal (F&amp;O 1.0 §17.1.3.3).</summary>
+    public static readonly XdmQName FOCA0001 = Err("FOCA0001");
+
+    /// <summary>Invalid lexical value (F&amp;O 1.0 §17.1.3.3).</summary>
+    public static readonly XdmQName FOCA0002 = Err("FOCA0002");
+
+    /// <summary>Input value too large for integer (F&amp;O 1.0 §17.1.3.4).</summary>
+    public static readonly XdmQName FOCA0003 = Err("FOCA0003");
+
+    /// <summary>Overflow or underflow in date/time operation (F&amp;O 1.0 §17.1.1).</summary>
+    public static readonly XdmQName FODT0001 = Err("FODT0001");
+
+    /// <summary>Overflow or underflow in duration operation (F&amp;O 1.0 §17.1.1).</summary>
+    public static readonly XdmQName FODT0002 = Err("FODT0002");
+
+    /// <summary>No namespace found for prefix (F&amp;O 1.0 §5.3).</summary>
+    public static readonly XdmQName FONS0004 = Err("FONS0004");
+
+    /// <summary>Invalid value for cast or constructor (F&amp;O 1.0 §17.1.1).</summary>
+    public static readonly XdmQName FORG0001 = Err("FORG0001");
+
+    private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
+
+    /// <summary>
+    /// Creates the exception subclass that matches the error code's category: static, type,
+    /// serialization or dynamic.
+    /// </summary>
+    public static XmlZoatException CreateException(XdmQName code, string message)
+    {
+        string local = code.LocalName;
+        if (local.Length == 8 && code.NamespaceUri == Names.NamespaceUris.Err)
+        {
+            if (local[2] == 'S' && local[3] == 'T' && local[0] != 'F')
+            {
+                return new XmlZoatStaticException(code, message);
+            }
+
+            if (local[2] == 'T' && local[3] == 'Y')
+            {
+                return new XmlZoatTypeException(code, message);
+            }
+
+            if (local[0] == 'X' && local[1] == 'T' && local[2] == 'S' && local[3] == 'E')
+            {
+                return new XmlZoatStaticException(code, message);
+            }
+
+            if (local[0] == 'X' && local[1] == 'T' && local[2] == 'T' && local[3] == 'E')
+            {
+                return new XmlZoatTypeException(code, message);
+            }
+
+            if (local[0] == 'S' && local[1] == 'E')
+            {
+                return new XmlZoatSerializationException(code, message);
+            }
+        }
+
+        return new XmlZoatDynamicException(code, message);
+    }
+}

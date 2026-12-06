@@ -22,3 +22,19 @@ csharp_new_line_before_open_brace = all
 dotnet_diagnostic.IDE0305.severity = none
 # Internal engine types are shared between layer assemblies through InternalsVisibleTo.
 dotnet_diagnostic.CA1515.severity = none
+# These rules recommend APIs that exist only on net8.0 (ThrowIfNull, span overloads, SearchValues,
+# string.Contains(char)). The libraries also target netstandard2.0 and net462, and #if is confined to
+# src/XmlZoat.Core/Platform, so the suggestions cannot be applied uniformly.
+dotnet_diagnostic.CA1510.severity = none
+dotnet_diagnostic.CA1511.severity = none
+dotnet_diagnostic.CA1512.severity = none
+dotnet_diagnostic.CA1513.severity = none
+dotnet_diagnostic.CA1845.severity = none
+dotnet_diagnostic.CA1846.severity = none
+dotnet_diagnostic.CA1847.severity = none
+dotnet_diagnostic.CA1865.severity = none
+dotnet_diagnostic.CA1866.severity = none
+dotnet_diagnostic.CA1867.severity = none
+dotnet_diagnostic.CA1870.severity = none
+dotnet_diagnostic.CA2249.severity = none
+dotnet_diagnostic.CA2263.severity = none
