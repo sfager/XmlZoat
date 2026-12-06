@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>XmlZoat.Xml</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../XmlZoat.Core/XmlZoat.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>xmlzoat</AssemblyName>
+    <PackageId>XmlZoat.Cli</PackageId>
+    <RootNamespace>XmlZoat.Cli</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/XmlZoat/XmlZoat.csproj" />
+  </ItemGroup>
+</Project>

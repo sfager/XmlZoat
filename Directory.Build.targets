@@ -1,0 +1,47 @@
+<Project>
+  <ItemGroup Condition="'$(IsXmlZoatLibrary)' == 'true'">
+    <!-- Language polyfills for netstandard2.0 / net462 (init, required, nullable attributes, ...). -->
+    <PackageReference Include="PolySharp" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+
+  <!-- The only permitted runtime dependencies on older TFMs (CLAUDE.md "Build rules"). -->
+  <ItemGroup Condition="'$(IsXmlZoatLibrary)' == 'true' and $([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) != '.NETCoreApp'">
+    <PackageReference Include="System.Memory" />
+    <PackageReference Include="System.Buffers" />
+    <PackageReference Include="System.Collections.Immutable" />
+  </ItemGroup>
+
+  <!--
+    The projects are internal layering boundaries that ship as one package (design.md Section 3),
+    so engine types are internal and shared through InternalsVisibleTo. Layering is enforced by the
+    ProjectReference graph, not by visibility.
+  -->
+  <ItemGroup Condition="'$(IsXmlZoatLibrary)' == 'true'">
+    <InternalsVisibleTo Include="XmlZoat.Xml" />
+    <InternalsVisibleTo Include="XmlZoat.Expressions" />
+    <InternalsVisibleTo Include="XmlZoat.Schema" />
+    <InternalsVisibleTo Include="XmlZoat.Serialization" />
+    <InternalsVisibleTo Include="XmlZoat.XPath" />
+    <InternalsVisibleTo Include="XmlZoat.XQuery" />
+    <InternalsVisibleTo Include="XmlZoat.Xslt" />
+    <InternalsVisibleTo Include="XmlZoat" />
+    <InternalsVisibleTo Include="XmlZoat.UnitTests" />
+    <InternalsVisibleTo Include="XmlZoat.Conformance" />
+    <InternalsVisibleTo Include="XmlZoat.Benchmarks" />
+    <InternalsVisibleTo Include="XmlZoat.Cli" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsXmlZoatTest)' == 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="NUnit.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsXmlZoatTest)' == 'true'">
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+</Project>

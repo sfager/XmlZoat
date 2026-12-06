@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>XmlZoat.XPath</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../XmlZoat.Schema/XmlZoat.Schema.csproj" />
+    <ProjectReference Include="../XmlZoat.Serialization/XmlZoat.Serialization.csproj" />
+  </ItemGroup>
+</Project>
