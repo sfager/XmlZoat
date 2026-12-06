@@ -1,0 +1,44 @@
+<Project>
+  <!-- Shared settings for every project. See docs/design.md Section 3 ("Build rules"). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Features>strict</Features>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <Authors>Stephen Fager</Authors>
+    <Copyright>Copyright (c) Stephen Fager</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/sfager/xmlzoat</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <!-- Lets net462/net48 build on machines without the targeting packs (Linux CI). -->
+    <AutomaticallyUseReferenceAssemblyPackages>true</AutomaticallyUseReferenceAssemblyPackages>
+  </PropertyGroup>
+
+  <!-- CI sets ContinuousIntegrationBuild=true (GitHub Actions also sets CI=true). -->
+  <PropertyGroup Condition="'$(CI)' == 'true' or '$(ContinuousIntegrationBuild)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Library projects under src/. -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/src/'))">
+    <IsXmlZoatLibrary>true</IsXmlZoatLibrary>
+    <TargetFrameworks>net8.0;netstandard2.0;net462</TargetFrameworks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Test projects run on net8.0 and net48 (CLAUDE.md "Build rules"). -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/tests/'))">
+    <IsXmlZoatTest>true</IsXmlZoatTest>
+    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Test code may use LINQ and other conveniences; naming rules for test methods are relaxed. -->
+    <NoWarn>$(NoWarn);CA1707;CA1861;CA1310;CA1305;CA1307;CA1309;CA1852;CA1515</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <Optimize>true</Optimize>
+    <!-- BenchmarkDotNet requires public benchmark classes; naming rules are relaxed. -->
+    <NoWarn>$(NoWarn);CA1707;CA1822;CA1515;CA1001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/XmlZoat/XmlZoat.csproj" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="System.Reflection.Metadata" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+</Project>

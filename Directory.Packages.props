@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Runtime dependencies (older TFMs only). Nothing else may ship as a runtime dependency. -->
+    <PackageVersion Include="System.Memory" Version="4.5.5" />
+    <PackageVersion Include="System.Buffers" Version="4.5.1" />
+    <PackageVersion Include="System.Collections.Immutable" Version="8.0.0" />
+    <!-- Build-time only. -->
+    <PackageVersion Include="PolySharp" Version="1.15.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" />
+    <!-- Tests and benchmarks. -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="NUnit" Version="4.3.2" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.7.0" />
+    <PackageVersion Include="BenchmarkDotNet" Version="0.14.0" />
+    <!-- Unifies BenchmarkDotNet's System.Reflection.Metadata with System.Collections.Immutable 8 on net48. -->
+    <PackageVersion Include="System.Reflection.Metadata" Version="8.0.0" />
+  </ItemGroup>
+</Project>

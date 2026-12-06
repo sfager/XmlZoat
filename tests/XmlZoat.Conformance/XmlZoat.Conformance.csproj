@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/XmlZoat/XmlZoat.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../suites.json" Link="suites.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../expected-failures.txt" Link="expected-failures.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

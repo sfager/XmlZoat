@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>XmlZoat</RootNamespace>
+    <Description>Schema-aware XSLT 1.0/2.0, XPath 1.0/2.0, XQuery 1.0, XInclude 1.0 and XML Schema 1.0/1.1 for .NET.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../XmlZoat.XPath/XmlZoat.XPath.csproj" />
+    <ProjectReference Include="../XmlZoat.XQuery/XmlZoat.XQuery.csproj" />
+    <ProjectReference Include="../XmlZoat.Xslt/XmlZoat.Xslt.csproj" />
+  </ItemGroup>
+</Project>

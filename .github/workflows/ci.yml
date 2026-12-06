@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  CI: true
+
+jobs:
+  build-test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux builds every TFM (net462 through reference-assembly packages) and runs net8.0.
+          - os: ubuntu-latest
+            test-frameworks: net8.0
+          # Windows runs the .NET Framework leg as well.
+          - os: windows-latest
+            test-frameworks: net8.0 net48
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore XmlZoat.sln
+      - name: Build
+        run: dotnet build XmlZoat.sln --configuration Release --no-restore
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          foreach ($tfm in "${{ matrix.test-frameworks }}".Split(' ')) {
+            dotnet test tests/XmlZoat.UnitTests/XmlZoat.UnitTests.csproj --configuration Release --no-build --framework $tfm --logger "trx;LogFilePrefix=$tfm"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results-${{ matrix.os }}
+          path: tests/**/TestResults/*.trx
