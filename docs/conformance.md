@@ -6,9 +6,10 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20`, `XQ10` | – | – | – | Not run yet |
-| XSLT test suite | XSLT 2.0 | – | – | – | Not run yet |
-| XSLT test suite | XSLT 1.0 | – | – | – | Not run yet |
+| QT3 | `XP20` | 0 | 15340 | 15340 | 2026-12-06 |
+| QT3 | `XQ10` | 0 | 22010 | 22010 | 2026-12-06 |
+| XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
+| XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
@@ -25,6 +26,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Year range of date/time values | F&O 1.0 §17.1.1 (FODT0001) | Years within ±2,147,483,646; outside that, FODT0001. |
 | `xs:anyURI` validation | F&O 1.0 §17.1.1 | No lexical check: every string is accepted, as in XSD 1.1. |
 | Name characters | XSD 1.1 Part 2 §3.4.4–3.4.6 | XML 1.0 Fifth Edition `NameStartChar`/`NameChar` for `xs:Name`, `xs:NCName`, `xs:NMTOKEN` and derived types, under both XSD versions. |
+| Unicode version | F&O 1.0 §1.4; XSLT 2.0 §2.6 | The Unicode tables of the .NET runtime (Unicode 15.0 on `net8.0`; older on .NET Framework). Catalog tests pinned to one Unicode version (QT3 `unicode-version`, XSLT `unicode-version` 6.0 and 9.0) are not applicable. |
+| Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
 | Floating-point parsing on .NET Framework | — | `net462` uses the Framework parser, which may differ from correct rounding in the last bit for inputs with more than 17 significant digits. `net8.0` is correctly rounded. |
 
 ## Deviations

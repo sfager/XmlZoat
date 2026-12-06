@@ -1,1 +1,14 @@
-# placeholder
+# Known conformance failures (docs/design.md Section 14, "Harness rules").
+#
+# Format: <test-id> | <reason>
+#   test-id is suite/run/test-set/test-case, for example qt3/xp20/fn-abs/fn-abs-1.
+#   '*' matches any characters, so a whole run can be listed while its language is not built.
+#   Every entry needs a reason. Narrow wildcards as phases land; list remaining failures by exact id.
+#
+# A failing test that is not listed fails CI. A test listed by exact id that passes also fails CI
+# until its line is removed.
+
+qt3/xp20/* | Phase 2 (XPath 2.0) not implemented yet
+qt3/xq10/* | Phase 4 (XQuery 1.0) not implemented yet
+xslt/xslt20/* | Phase 5 (XSLT 2.0) not implemented yet
+xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet

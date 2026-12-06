@@ -39,6 +39,6 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <!-- Test code may use LINQ and other conveniences; naming rules for test methods are relaxed. -->
-    <NoWarn>$(NoWarn);CA1707;CA1861;CA1310;CA1305;CA1307;CA1309;CA1852;CA1515</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA1861;CA1310;CA1305;CA1307;CA1309;CA1852;CA1515;CA1859</NoWarn>
   </PropertyGroup>
 </Project>

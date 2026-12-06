@@ -424,3 +424,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# W3C conformance suites fetched by eng/fetch-suites.ps1
+/tests/suites/
