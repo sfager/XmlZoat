@@ -39,6 +39,18 @@ internal static class ErrorCodes
     /// <summary>Error retrieving a resource or parsing a document (F&amp;O 1.0 §15.5.4).</summary>
     public static readonly XdmQName FODC0002 = Err("FODC0002");
 
+    /// <summary>Invalid argument type for the effective boolean value (F&amp;O 1.0 §15.1.1).</summary>
+    public static readonly XdmQName FORG0006 = Err("FORG0006");
+
+    /// <summary>Context item, position or size is absent (XPath 2.0 §2.1.2, err:XPDY0002).</summary>
+    public static readonly XdmQName XPDY0002 = Err("XPDY0002");
+
+    /// <summary>Atomization of a node or item without a typed value (XPath 2.0 §2.5.2, err:FOTY0012).</summary>
+    public static readonly XdmQName FOTY0012 = Err("FOTY0012");
+
+    /// <summary>Unidentified error, also the error raised when evaluation nests too deeply (F&amp;O 1.0 §3.1).</summary>
+    public static readonly XdmQName FOER0000 = Err("FOER0000");
+
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
     public static readonly XdmQName XQDY0025 = Err("XQDY0025");
 
