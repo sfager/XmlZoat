@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Types.Comparison;
 
 namespace XmlZoat.Expressions.Runtime;
 
@@ -38,6 +39,16 @@ internal sealed class DynamicContext
 
     /// <summary>Raises <see cref="OperationCanceledException"/> at loop back-edges when signalled.</summary>
     public CancellationToken CancellationToken { get; set; }
+
+    /// <summary>The default collation (XPath 2.0 §2.1.2), used by functions called without a collation argument.</summary>
+    public ICollation DefaultCollation { get; set; } = CodepointCollation.Instance;
+
+    /// <summary>The collations a collation argument can name. A compiled expression sets this from its static context.</summary>
+    public CollationRegistry Collations { get; set; } = CollationRegistry.Default;
+
+    /// <summary>Resolves the collation named by <paramref name="uri"/>, raising FOCH0002 if it is not known.</summary>
+    public ICollation ResolveCollation(string uri) =>
+        Collations.Find(uri) ?? throw ErrorCodes.CreateException(ErrorCodes.FOCH0002, "The collation '" + uri + "' is not supported.");
 
     /// <summary>The most levels of nested evaluation allowed before XmlZoat raises a catchable error.</summary>
     public int MaxDepth { get; set; } = DefaultMaxDepth;

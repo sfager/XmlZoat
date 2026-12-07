@@ -150,6 +150,9 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The default collation (XPath 2.0 §2.1.1); the Unicode codepoint collation unless configured.</summary>
     public ICollation DefaultCollation { get; set; } = CodepointCollation.Instance;
 
+    /// <summary>The statically known collations, which a collation argument may name.</summary>
+    public CollationRegistry Collations { get; set; } = CollationRegistry.CreateDefault();
+
     /// <summary>The functions available.</summary>
     public FunctionLibrary Functions { get; set; } = new(XmlZoat.Expressions.Functions.StandardFunctions.Library);
 

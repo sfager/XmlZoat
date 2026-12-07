@@ -37,8 +37,6 @@ internal static partial class StandardFunctions
         r.Add("remove", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => Remove(a[0].Iterate(c), Int(a[1], c)) }, Dependencies.None, Sig.AnyItems, Sig.Integer);
         r.Add("insert-before", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => InsertBefore(a[0].Iterate(c), Int(a[1], c), a[2].Iterate(c)) }, Dependencies.None, Sig.AnyItems, Sig.Integer, Sig.AnyItems);
 
-        // fn:index-of (§15.1.4), with the default collation.
-        r.Add("index-of", Sig.IntegerStar, new FunctionBody { Sequence = (c, a) => IndexOf(c, a[0], Atom(a[1], c)!) }, Dependencies.None, Sig.AtomicStar, Sig.AtomicOne);
 
         // fn:zero-or-one (§15.2.1), fn:one-or-more (§15.2.2), fn:exactly-one (§15.2.3).
         r.Add("zero-or-one", new SequenceType(ItemType.AnyItem, true, false), new FunctionBody { Sequence = (c, a) => Cardinality(a[0].Iterate(c), 0, 1, ErrorCodes.FORG0003, "fn:zero-or-one") }, Dependencies.None, Sig.AnyItems);
@@ -151,9 +149,9 @@ internal static partial class StandardFunctions
         return SequenceIterator.Of(result);
     }
 
-    private static SequenceIterator IndexOf(DynamicContext c, Expression sequence, AtomicValue search)
+    private static SequenceIterator IndexOf(DynamicContext c, Expression sequence, AtomicValue search, ICollation collation)
     {
-        var cc = new ComparisonContext(CodepointCollation.Instance, c.ImplicitTimezoneMinutes);
+        var cc = new ComparisonContext(collation, c.ImplicitTimezoneMinutes);
         AtomicValue needle = AsComparable(search);
         var positions = new List<Item>();
         SequenceIterator it = sequence.Iterate(c);
@@ -192,8 +190,6 @@ internal static partial class StandardFunctions
         r.Add("sum", Sig.AtomicOpt, new FunctionBody { Scalar = (c, a) => Sum(c, a[0], IntegerValue.Zero) }, Dependencies.None, Sig.AtomicStar);
         r.Add("sum", Sig.AtomicOpt, new FunctionBody { Scalar = (c, a) => Sum(c, a[0], Atom(a[1], c)) }, Dependencies.None, Sig.AtomicStar, Sig.AtomicOpt);
         r.Add("avg", Sig.AtomicOpt, new FunctionBody { Scalar = Average }, Dependencies.None, Sig.AtomicStar);
-        r.Add("min", Sig.AtomicOpt, new FunctionBody { Scalar = (c, a) => Extreme(c, a[0], max: false) }, Dependencies.None, Sig.AtomicStar);
-        r.Add("max", Sig.AtomicOpt, new FunctionBody { Scalar = (c, a) => Extreme(c, a[0], max: true) }, Dependencies.None, Sig.AtomicStar);
     }
 
     private static AtomicValue ToSummable(AtomicValue v, string function)
@@ -264,10 +260,10 @@ internal static partial class StandardFunctions
         return Arithmetic.Evaluate(ArithmeticOperator.Divide, total, IntegerValue.Of(count), c.ImplicitTimezoneMinutes);
     }
 
-    private static AtomicValue? Extreme(DynamicContext c, Expression sequence, bool max)
+    private static AtomicValue? Extreme(DynamicContext c, Expression sequence, bool max, ICollation collation)
     {
         SequenceIterator it = Sequences.Atomize(sequence.Iterate(c));
-        var cc = new ComparisonContext(CodepointCollation.Instance, c.ImplicitTimezoneMinutes);
+        var cc = new ComparisonContext(collation, c.ImplicitTimezoneMinutes);
         AtomicValue? best = null;
         NumericKind top = NumericKind.Integer;
         bool numeric = false;

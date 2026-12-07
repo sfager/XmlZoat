@@ -96,6 +96,21 @@ internal static class ErrorCodes
     /// <summary>Invalid argument to <c>fn:codepoints-to-string</c> (F&amp;O 1.0 §7.2.1).</summary>
     public static readonly XdmQName FOCH0001 = Err("FOCH0001");
 
+    /// <summary>Unsupported collation (F&amp;O 1.0 §7.3.1).</summary>
+    public static readonly XdmQName FOCH0002 = Err("FOCH0002");
+
+    /// <summary>Invalid regular expression flags (F&amp;O 1.0 §7.6.1).</summary>
+    public static readonly XdmQName FORX0001 = Err("FORX0001");
+
+    /// <summary>Invalid regular expression (F&amp;O 1.0 §7.6.1).</summary>
+    public static readonly XdmQName FORX0002 = Err("FORX0002");
+
+    /// <summary>The pattern matches a zero-length string (<c>fn:replace</c>, <c>fn:tokenize</c>; F&amp;O 1.0 §7.6.3, §7.6.4).</summary>
+    public static readonly XdmQName FORX0003 = Err("FORX0003");
+
+    /// <summary>Invalid replacement string (F&amp;O 1.0 §7.6.3).</summary>
+    public static readonly XdmQName FORX0004 = Err("FORX0004");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
