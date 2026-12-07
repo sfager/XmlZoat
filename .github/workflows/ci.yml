@@ -49,3 +49,27 @@ jobs:
         with:
           name: unit-test-results-${{ matrix.os }}
           path: tests/**/TestResults/*.trx
+
+  conformance:
+    name: W3C conformance (net8.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Cache conformance suites
+        uses: actions/cache@v4
+        with:
+          path: tests/suites
+          key: w3c-suites-${{ hashFiles('tests/suites.json') }}
+      - name: Fetch conformance suites
+        shell: pwsh
+        run: ./eng/fetch-suites.ps1
+      - name: Run conformance suites
+        run: dotnet test tests/XmlZoat.Conformance/XmlZoat.Conformance.csproj --configuration Release --framework net8.0 --logger "console;verbosity=normal"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformance-reports
+          path: artifacts/conformance/

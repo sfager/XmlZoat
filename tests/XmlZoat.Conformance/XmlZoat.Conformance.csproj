@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    W3C conformance harness (docs/design.md Section 14). Suites are fetched by eng/fetch-suites.ps1
+    into tests/suites; known failures live in tests/expected-failures.txt; reports are written to
+    artifacts/conformance.
+  -->
   <ItemGroup>
     <ProjectReference Include="../../src/XmlZoat/XmlZoat.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="../suites.json" Link="suites.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../expected-failures.txt" Link="expected-failures.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
