@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
+
+namespace XmlZoat.Expressions.Runtime;
+
+/// <summary>Sequence-level operations from XPath 2.0 §2.4 and F&amp;O 1.0 §15.1.</summary>
+internal static class Sequences
+{
+    /// <summary>
+    /// Atomizes one item (XPath 2.0 §2.4.2, XDM 1.0 §5.15 "typed-value"): atomic values are themselves;
+    /// comments and processing instructions give xs:string; other nodes give xs:untypedAtomic, except
+    /// attributes annotated with an ID, IDREF or ENTITY type, which give a string of that type.
+    /// </summary>
+    public static AtomicValue Atomize(Item item)
+    {
+        if (item is AtomicValue atomic)
+        {
+            return atomic;
+        }
+
+        if (item is NodeItem node)
+        {
+            string value = node.GetStringValue();
+            switch (node.NodeKind)
+            {
+                case NodeKind.Comment:
+                case NodeKind.ProcessingInstruction:
+                    return StringValue.Of(value);
+                case NodeKind.Namespace:
+                    return StringValue.Of(value);
+                case NodeKind.Attribute when node.TypeCode != TypeCodes.UntypedAtomic:
+                    if (BuiltInTypes.Get(node.TypeCode) is AtomicType typed)
+                    {
+                        return new StringValue(value, typed);
+                    }
+
+                    break;
+            }
+
+            return StringValue.Untyped(value);
+        }
+
+        throw ErrorCodes.CreateException(ErrorCodes.FOTY0012, "The item has no typed value.");
+    }
+
+    /// <summary>Atomizes a sequence lazily.</summary>
+    public static SequenceIterator Atomize(SequenceIterator source) => new AtomizingIterator(source);
+
+    /// <summary>
+    /// The effective boolean value of a sequence (XPath 2.0 §2.4.3, F&amp;O 1.0 §15.1.1): empty is false; a
+    /// first item that is a node is true; a singleton boolean, string, untypedAtomic or numeric is tested
+    /// by value; anything else is FORG0006. Reads at most two items.
+    /// </summary>
+    public static bool EffectiveBooleanValue(SequenceIterator source)
+    {
+        if (!source.MoveNext())
+        {
+            return false;
+        }
+
+        Item first = source.Current;
+        if (first is NodeItem)
+        {
+            return true;
+        }
+
+        if (source.MoveNext())
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FORG0006, "The effective boolean value is not defined for a sequence of two or more items that starts with an atomic value.");
+        }
+
+        return EffectiveBooleanValue((AtomicValue)first);
+    }
+
+    /// <summary>The effective boolean value of a single atomic value.</summary>
+    public static bool EffectiveBooleanValue(AtomicValue value)
+    {
+        switch (value)
+        {
+            case BooleanValue b:
+                return b.Value;
+            case StringValue s when IsStringLike(s.Type):
+                return s.Value.Length > 0;
+            case NumericValue n:
+                return !n.IsZero && !n.IsNaN;
+        }
+
+        throw ErrorCodes.CreateException(
+            ErrorCodes.FORG0006,
+            "The effective boolean value is not defined for a value of type " + value.Type.DisplayName + ".");
+    }
+
+    /// <summary>True for xs:string and types derived from it, and xs:untypedAtomic; false for xs:anyURI-annotated strings.</summary>
+    private static bool IsStringLike(AtomicType type) =>
+        type.IsSameOrDerivedFrom(BuiltInTypes.String) || type.IsSameOrDerivedFrom(BuiltInTypes.UntypedAtomic) || type.IsSameOrDerivedFrom(BuiltInTypes.AnyURI);
+
+    /// <summary>Reads a sequence that must hold at most one item; null when empty. Raises XPTY0004 for more.</summary>
+    public static Item? ZeroOrOne(SequenceIterator source, string what)
+    {
+        if (!source.MoveNext())
+        {
+            return null;
+        }
+
+        Item item = source.Current;
+        if (source.MoveNext())
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "A sequence of more than one item is not allowed as " + what + ".");
+        }
+
+        return item;
+    }
+
+    /// <summary>Reads all items into a list.</summary>
+    public static List<Item> ToList(SequenceIterator source)
+    {
+        var list = new List<Item>();
+        while (source.MoveNext())
+        {
+            list.Add(source.Current);
+        }
+
+        return list;
+    }
+
+    private sealed class AtomizingIterator : SequenceIterator
+    {
+        private readonly SequenceIterator _source;
+
+        public AtomizingIterator(SequenceIterator source) => _source = source;
+
+        public override bool MoveNext()
+        {
+            if (!_source.MoveNext())
+            {
+                return false;
+            }
+
+            Current = Atomize(_source.Current);
+            return true;
+        }
+
+        public override int KnownLength => _source.KnownLength;
+    }
+}

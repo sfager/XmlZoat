@@ -1,0 +1,167 @@
+using System;
+using System.Threading;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Items;
+
+namespace XmlZoat.Expressions.Runtime;
+
+/// <summary>
+/// The dynamic evaluation context (XPath 2.0 §2.1.2; design.md Section 9): the focus, a slot-indexed
+/// variable frame, the stable current date and time, the implicit timezone and the recursion guard.
+/// A context belongs to one thread.
+/// </summary>
+internal sealed class DynamicContext
+{
+    /// <summary>The default limit on nested evaluation depth, chosen to stay far below the CLR stack limit.</summary>
+    public const int DefaultMaxDepth = 1000;
+
+    private Item? _contextItem;
+    private int _position;
+    private int _size = -1;
+    private Func<int>? _sizeProvider;
+    private int _depth;
+
+    /// <summary>Creates a context with <paramref name="variableSlots"/> variable slots.</summary>
+    public DynamicContext(int variableSlots = 0)
+    {
+        Variables = new SequenceValue[variableSlots];
+    }
+
+    /// <summary>The variable frame, indexed by the slots the compiler assigned.</summary>
+    public SequenceValue[] Variables { get; private set; }
+
+    /// <summary>The instant fixed for one execution: fn:current-dateTime and friends return it (F&amp;O 1.0 §16.4).</summary>
+    public DateTimeOffset CurrentDateTime { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>The implicit timezone offset, in minutes (XPath 2.0 §2.1.2).</summary>
+    public int ImplicitTimezoneMinutes { get; set; }
+
+    /// <summary>Raises <see cref="OperationCanceledException"/> at loop back-edges when signalled.</summary>
+    public CancellationToken CancellationToken { get; set; }
+
+    /// <summary>The most levels of nested evaluation allowed before XmlZoat raises a catchable error.</summary>
+    public int MaxDepth { get; set; } = DefaultMaxDepth;
+
+    /// <summary>Whether a context item is defined.</summary>
+    public bool HasFocus => _contextItem is not null;
+
+    /// <summary>The context item. Raises XPDY0002 when absent.</summary>
+    public Item ContextItem =>
+        _contextItem ?? throw ErrorCodes.CreateException(ErrorCodes.XPDY0002, "The context item is absent.");
+
+    /// <summary>The context position, 1-based. Raises XPDY0002 when absent.</summary>
+    public int Position => _contextItem is null ? throw ErrorCodes.CreateException(ErrorCodes.XPDY0002, "The context position is absent.") : _position;
+
+    /// <summary>
+    /// The context size. When the size was not known up front it is computed on first use, so a path that
+    /// never calls <c>last()</c> never pays for counting.
+    /// </summary>
+    public int Size
+    {
+        get
+        {
+            if (_contextItem is null)
+            {
+                throw ErrorCodes.CreateException(ErrorCodes.XPDY0002, "The context size is absent.");
+            }
+
+            if (_size < 0)
+            {
+                _size = _sizeProvider!();
+            }
+
+            return _size;
+        }
+    }
+
+    /// <summary>Sets the focus. <paramref name="sizeProvider"/> is called lazily if <c>last()</c> is evaluated.</summary>
+    public void SetFocus(Item? item, int position, int size, Func<int>? sizeProvider = null)
+    {
+        _contextItem = item;
+        _position = position;
+        _size = size;
+        _sizeProvider = sizeProvider;
+    }
+
+    /// <summary>A saved focus, restored with <see cref="RestoreFocus"/>.</summary>
+    public readonly struct SavedFocus
+    {
+        internal SavedFocus(Item? item, int position, int size, Func<int>? provider)
+        {
+            Item = item;
+            Position = position;
+            Size = size;
+            Provider = provider;
+        }
+
+        internal Item? Item { get; }
+
+        internal int Position { get; }
+
+        internal int Size { get; }
+
+        internal Func<int>? Provider { get; }
+    }
+
+    /// <summary>Captures the focus so an expression can change it and put it back.</summary>
+    public SavedFocus SaveFocus() => new(_contextItem, _position, _size, _sizeProvider);
+
+    /// <summary>Restores a focus captured by <see cref="SaveFocus"/>.</summary>
+    public void RestoreFocus(SavedFocus saved) => SetFocus(saved.Item, saved.Position, saved.Size, saved.Provider);
+
+    /// <summary>Ensures the variable frame has at least <paramref name="slots"/> entries.</summary>
+    public void EnsureSlots(int slots)
+    {
+        if (Variables.Length < slots)
+        {
+            var bigger = new SequenceValue[slots];
+            Array.Copy(Variables, bigger, Variables.Length);
+            Variables = bigger;
+        }
+    }
+
+    /// <summary>
+    /// Enters one level of nested evaluation. Dispose of the returned scope to leave it. Exceeding
+    /// <see cref="MaxDepth"/> raises a catchable error instead of overflowing the stack.
+    /// </summary>
+    public DepthScope EnterDepth()
+    {
+        if (++_depth > MaxDepth)
+        {
+            _depth--;
+            throw new XmlZoatDynamicException(
+                ErrorCodes.FOER0000,
+                "The evaluation is nested more than " + MaxDepth.ToString(System.Globalization.CultureInfo.InvariantCulture) + " levels deep.");
+        }
+
+        return new DepthScope(this);
+    }
+
+    /// <summary>Throws if cancellation was requested.</summary>
+    public void ThrowIfCancelled() => CancellationToken.ThrowIfCancellationRequested();
+
+    /// <summary>Leaves a depth level on disposal.</summary>
+    public readonly struct DepthScope : IDisposable
+    {
+        private readonly DynamicContext _context;
+
+        internal DepthScope(DynamicContext context) => _context = context;
+
+        /// <inheritdoc />
+        public void Dispose() => _context._depth--;
+    }
+}
+
+/// <summary>A variable's value: a sequence that can be read repeatedly.</summary>
+internal readonly struct SequenceValue
+{
+    private readonly Item[]? _items;
+
+    public SequenceValue(Item[] items) => _items = items;
+
+    /// <summary>The items. A default (unset) value is the empty sequence.</summary>
+    public Item[] Items => _items ?? Array.Empty<Item>();
+
+    /// <summary>A new iterator over the items.</summary>
+    public SequenceIterator Iterate() => SequenceIterator.Of(Items);
+}
