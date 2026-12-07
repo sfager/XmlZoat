@@ -42,6 +42,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Regex match timeout | F&O 1.0 §7.6 | A match running over 10 seconds raises `FOER0000`. | Guards against catastrophic backtracking hanging the process. |
 | Case-insensitive matching (`i`) | F&O 1.0 §7.6.1 | Case variants come from simple invariant mappings for the Basic Multilingual Plane only; no multi-character folds. | .NET exposes no simple case folding for supplementary characters. |
 | Culture collations | F&O 1.0 §7.3.1, §7.5 | `contains`, `starts-with`, `ends-with` and `substring-*` under a culture collation find the matched length by trying candidate lengths, an approximation. Only the codepoint and HTML ASCII case-insensitive collations are built in. | `.NET Framework` cannot report the matched length of a culture comparison. |
+| Current date and time | F&O 1.0 §15.5.1–§15.5.3 | `current-dateTime`, `current-date` and `current-time` read `DynamicContext.CurrentDateTime` (fixed when the context is created) expressed in the implicit timezone, which defaults to UTC. `current-time` carries the date 1972-12-31 internally. | The spec leaves the clock and the implicit timezone implementation-defined. |
+| Year components | F&O 1.0 §10.5.2 | `year-from-*` returns the lexical year, so under XSD 1.0 year 1 BC is `-1`; under XSD 1.1 it is `0`. | Follows the configured XSD version. |
 
 ## Deviations
 

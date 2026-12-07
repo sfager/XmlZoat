@@ -111,6 +111,12 @@ internal static class ErrorCodes
     /// <summary>Invalid replacement string (F&amp;O 1.0 §7.6.3).</summary>
     public static readonly XdmQName FORX0004 = Err("FORX0004");
 
+    /// <summary>Invalid timezone value (F&amp;O 1.0 §10.7.1).</summary>
+    public static readonly XdmQName FODT0003 = Err("FODT0003");
+
+    /// <summary>Both arguments of <c>fn:dateTime</c> have timezones, and they differ (F&amp;O 1.0 §10.5.1).</summary>
+    public static readonly XdmQName FORG0008 = Err("FORG0008");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
