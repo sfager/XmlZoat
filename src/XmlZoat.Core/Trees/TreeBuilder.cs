@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Events;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Types;
+
+namespace XmlZoat.Core.Trees;
+
+/// <summary>
+/// Builds a <see cref="TinyTree"/> from events (design.md Section 5). One builder serves parsed
+/// documents and the temporary trees that XSLT and XQuery constructors create. A builder makes one tree.
+/// </summary>
+/// <remarks>
+/// Adjacent text events merge into one node and empty text is dropped, so the result never has adjacent
+/// text nodes (XDM 1.0 §6.7.1). If the first event is not <see cref="StartDocument"/>, a document node is
+/// created implicitly.
+/// </remarks>
+internal sealed class TreeBuilder : IXdmEventSink
+{
+    private byte[] _kind = new byte[64];
+    private short[] _depth = new short[64];
+    private int[] _next = new int[64];
+    private int[] _name = new int[64];
+    private int[] _prefix = new int[64];
+    private int[] _alpha = new int[64];
+    private int[] _beta = new int[64];
+    private int[] _type = new int[64];
+    private bool[] _whitespace = new bool[64];
+    private char[] _chars = new char[256];
+    private int _count;
+    private int _charCount;
+
+    private int[] _attParent = new int[16];
+    private int[] _attName = new int[16];
+    private int[] _attPrefix = new int[16];
+    private string[] _attValue = new string[16];
+    private int[] _attType = new int[16];
+    private int _attCount;
+
+    private int[] _nsParent = new int[8];
+    private string[] _nsPrefix = new string[8];
+    private string[] _nsUri = new string[8];
+    private int _nsCount;
+
+    private readonly List<string> _prefixes = new() { string.Empty };
+    private readonly Dictionary<string, int> _prefixIndex = new(StringComparer.Ordinal) { [string.Empty] = 0 };
+
+    // _open[level] is the node whose children are being added; _last[level] its latest child (or -1).
+    private int[] _open = new int[16];
+    private int[] _last = new int[16];
+    private int _level = -1;
+
+    private string? _documentUri;
+    private bool _documentStarted;
+    private bool _documentEnded;
+    private bool _inStartTag;
+    private bool _textOpen;
+    private int _textStart;
+    private bool _textAllWhitespace;
+
+    /// <inheritdoc />
+    public void StartDocument(string? baseUri)
+    {
+        if (_documentStarted)
+        {
+            throw new InvalidOperationException("The tree already has a document node.");
+        }
+
+        _documentStarted = true;
+        _documentUri = baseUri;
+        int node = AddNode(NodeKind.Document, -1, 0, 0, 0, TypeCodes.Untyped);
+        Push(node);
+    }
+
+    /// <inheritdoc />
+    public void EndDocument()
+    {
+        EnsureDocument();
+        FlushText();
+        if (_level != 0)
+        {
+            throw new InvalidOperationException("EndDocument was called with an element still open.");
+        }
+
+        _inStartTag = false;
+        _documentEnded = true;
+    }
+
+    /// <inheritdoc />
+    public void StartElement(int nameCode, string prefix, int typeCode)
+    {
+        BeginContent();
+        int node = AddNode(NodeKind.Element, nameCode, InternPrefix(prefix), _attCount, _nsCount, typeCode);
+        Push(node);
+        _inStartTag = true;
+    }
+
+    /// <inheritdoc />
+    public void Namespace(string prefix, string uri)
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("Namespace bindings must follow StartElement directly.");
+        }
+
+        int parent = _open[_level];
+        for (int i = _nsCount - 1; i >= 0 && _nsParent[i] == parent; i--)
+        {
+            if (string.Equals(_nsPrefix[i], prefix, StringComparison.Ordinal))
+            {
+                _nsUri[i] = uri;
+                return;
+            }
+        }
+
+        Grow(ref _nsParent, _nsCount);
+        Grow(ref _nsPrefix, _nsCount);
+        Grow(ref _nsUri, _nsCount);
+        _nsParent[_nsCount] = parent;
+        _nsPrefix[_nsCount] = prefix;
+        _nsUri[_nsCount] = uri;
+        _nsCount++;
+    }
+
+    /// <inheritdoc />
+    public void Attribute(int nameCode, string prefix, string value, int typeCode)
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("Attributes must follow StartElement directly.");
+        }
+
+        int parent = _open[_level];
+        for (int i = _attCount - 1; i >= 0 && _attParent[i] == parent; i--)
+        {
+            if (_attName[i] == nameCode)
+            {
+                throw ErrorCodes.CreateException(
+                    ErrorCodes.XQDY0025,
+                    "Duplicate attribute " + NamePool.Shared.GetClarkName(nameCode) + ".");
+            }
+        }
+
+        Grow(ref _attParent, _attCount);
+        Grow(ref _attName, _attCount);
+        Grow(ref _attPrefix, _attCount);
+        Grow(ref _attValue, _attCount);
+        Grow(ref _attType, _attCount);
+        _attParent[_attCount] = parent;
+        _attName[_attCount] = nameCode;
+        _attPrefix[_attCount] = InternPrefix(prefix);
+        _attValue[_attCount] = value;
+        _attType[_attCount] = typeCode;
+        _attCount++;
+    }
+
+    /// <inheritdoc />
+    public void EndElement()
+    {
+        FlushText();
+        if (_level < 1)
+        {
+            throw new InvalidOperationException("EndElement without a matching StartElement.");
+        }
+
+        _inStartTag = false;
+        _level--;
+    }
+
+    /// <inheritdoc />
+    public void Text(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        EnsureDocument();
+        _inStartTag = false;
+        if (!_textOpen)
+        {
+            _textOpen = true;
+            _textStart = _charCount;
+            _textAllWhitespace = true;
+        }
+
+        if (_charCount + text.Length > _chars.Length)
+        {
+            Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _charCount + text.Length));
+        }
+
+        text.CopyTo(new Span<char>(_chars, _charCount, text.Length));
+        if (_textAllWhitespace)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!XmlChars.IsWhitespace(text[i]))
+                {
+                    _textAllWhitespace = false;
+                    break;
+                }
+            }
+        }
+
+        _charCount += text.Length;
+    }
+
+    /// <inheritdoc />
+    public void Comment(string text)
+    {
+        BeginContent();
+        int start = AppendChars(text);
+        int node = AddNode(NodeKind.Comment, -1, 0, start, text.Length, TypeCodes.AnyType);
+        _ = node;
+    }
+
+    /// <inheritdoc />
+    public void ProcessingInstruction(string target, string data)
+    {
+        BeginContent();
+        int start = AppendChars(data);
+        int nameCode = NamePool.Shared.Allocate(string.Empty, target);
+        AddNode(NodeKind.ProcessingInstruction, nameCode, 0, start, data.Length, TypeCodes.AnyType);
+    }
+
+    /// <summary>
+    /// Finishes the tree. Open elements are an error; an unterminated document is closed implicitly.
+    /// </summary>
+    public TinyTree Build()
+    {
+        EnsureDocument();
+        if (!_documentEnded)
+        {
+            EndDocument();
+        }
+
+        return new TinyTree(
+            _count, Trim(_kind, _count), Trim(_depth, _count), Trim(_next, _count), Trim(_name, _count), Trim(_prefix, _count),
+            Trim(_alpha, _count), Trim(_beta, _count), Trim(_type, _count), Trim(_whitespace, _count), Trim(_chars, _charCount),
+            _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
+            Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
+            _prefixes.ToArray(), _documentUri);
+    }
+
+    private void BeginContent()
+    {
+        if (_documentEnded)
+        {
+            throw new InvalidOperationException("The document has ended.");
+        }
+
+        EnsureDocument();
+        FlushText();
+        _inStartTag = false;
+    }
+
+    private void EnsureDocument()
+    {
+        if (!_documentStarted)
+        {
+            StartDocument(null);
+        }
+    }
+
+    private void FlushText()
+    {
+        if (!_textOpen)
+        {
+            return;
+        }
+
+        _textOpen = false;
+        int length = _charCount - _textStart;
+        int node = AddNode(NodeKind.Text, -1, 0, _textStart, length, TypeCodes.UntypedAtomic);
+        _whitespace[node] = _textAllWhitespace;
+    }
+
+    private int AppendChars(string text)
+    {
+        int start = _charCount;
+        if (_charCount + text.Length > _chars.Length)
+        {
+            Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _charCount + text.Length));
+        }
+
+        text.CopyTo(0, _chars, _charCount, text.Length);
+        _charCount += text.Length;
+        return start;
+    }
+
+    private int InternPrefix(string prefix)
+    {
+        if (!_prefixIndex.TryGetValue(prefix, out int index))
+        {
+            index = _prefixes.Count;
+            _prefixes.Add(prefix);
+            _prefixIndex.Add(prefix, index);
+        }
+
+        return index;
+    }
+
+    /// <summary>Appends a node as the last child of the open node. Its <c>next</c> link starts as the parent (last child) and the previous sibling is relinked to it.</summary>
+    private int AddNode(NodeKind kind, int name, int prefix, int alpha, int beta, int type)
+    {
+        int node = _count;
+        Grow(ref _kind, node);
+        Grow(ref _depth, node);
+        Grow(ref _next, node);
+        Grow(ref _name, node);
+        Grow(ref _prefix, node);
+        Grow(ref _alpha, node);
+        Grow(ref _beta, node);
+        Grow(ref _type, node);
+        Grow(ref _whitespace, node);
+
+        _kind[node] = (byte)kind;
+        _name[node] = name;
+        _prefix[node] = prefix;
+        _alpha[node] = alpha;
+        _beta[node] = beta;
+        _type[node] = type;
+        _whitespace[node] = false;
+        if (_level < 0)
+        {
+            _depth[node] = 0;
+            _next[node] = -1;
+        }
+        else
+        {
+            if (_level + 1 > short.MaxValue)
+            {
+                throw new XmlZoatDynamicException(ErrorCodes.FOAR0002, "The document is nested too deeply.");
+            }
+
+            _depth[node] = (short)(_level + 1);
+            _next[node] = _open[_level];
+            int previous = _last[_level];
+            if (previous >= 0)
+            {
+                _next[previous] = node;
+            }
+
+            _last[_level] = node;
+        }
+
+        _count++;
+        return node;
+    }
+
+    private void Push(int node)
+    {
+        _level++;
+        Grow(ref _open, _level);
+        Grow(ref _last, _level);
+        _open[_level] = node;
+        _last[_level] = -1;
+    }
+
+    private static void Grow<T>(ref T[] array, int index)
+    {
+        if (index >= array.Length)
+        {
+            Array.Resize(ref array, array.Length * 2);
+        }
+    }
+
+    private static T[] Trim<T>(T[] array, int count)
+    {
+        if (array.Length == count)
+        {
+            return array;
+        }
+
+        var result = new T[count];
+        Array.Copy(array, result, count);
+        return result;
+    }
+}
