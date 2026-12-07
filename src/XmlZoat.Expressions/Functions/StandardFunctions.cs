@@ -135,6 +135,7 @@ internal static partial class StandardFunctions
         RegisterStringFunctions(r);
         RegisterRegexFunctions(r);
         RegisterDateTimeFunctions(r);
+        RegisterQNameAndUriFunctions(r);
         return library;
     }
 

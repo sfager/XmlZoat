@@ -38,6 +38,7 @@ internal sealed class CompiledExpression
     public DynamicContext CreateDynamicContext() => new(SlotCount)
     {
         DefaultCollation = Context.DefaultCollation,
+        StaticBaseUri = Context.BaseUri,
         Collations = Context.Collations,
     };
 

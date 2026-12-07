@@ -117,6 +117,12 @@ internal static class ErrorCodes
     /// <summary>Both arguments of <c>fn:dateTime</c> have timezones, and they differ (F&amp;O 1.0 §10.5.1).</summary>
     public static readonly XdmQName FORG0008 = Err("FORG0008");
 
+    /// <summary>Invalid URI argument (F&amp;O 1.0 §8.1).</summary>
+    public static readonly XdmQName FORG0002 = Err("FORG0002");
+
+    /// <summary>No base URI is available (F&amp;O 1.0 §8.1).</summary>
+    public static readonly XdmQName FONS0005 = Err("FONS0005");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
