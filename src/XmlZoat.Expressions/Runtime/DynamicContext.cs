@@ -37,6 +37,9 @@ internal sealed class DynamicContext
     /// <summary>The implicit timezone offset, in minutes (XPath 2.0 §2.1.2).</summary>
     public int ImplicitTimezoneMinutes { get; set; }
 
+    /// <summary>The static base URI (XPath 2.0 §2.1.1), or null when none is defined.</summary>
+    public string? StaticBaseUri { get; set; }
+
     /// <summary>Raises <see cref="OperationCanceledException"/> at loop back-edges when signalled.</summary>
     public CancellationToken CancellationToken { get; set; }
 
