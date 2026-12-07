@@ -51,6 +51,9 @@ internal static class ErrorCodes
     /// <summary>Unidentified error, also the error raised when evaluation nests too deeply (F&amp;O 1.0 §3.1).</summary>
     public static readonly XdmQName FOER0000 = Err("FOER0000");
 
+    /// <summary>Syntax error in an expression (XPath 2.0 §2.3, err:XPST0003).</summary>
+    public static readonly XdmQName XPST0003 = Err("XPST0003");
+
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
     public static readonly XdmQName XQDY0025 = Err("XQDY0025");
 
