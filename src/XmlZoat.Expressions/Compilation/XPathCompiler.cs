@@ -1,0 +1,562 @@
+using System;
+using System.Collections.Generic;
+using XmlZoat.Core;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
+using XmlZoat.Core.Types.Casting;
+using XmlZoat.Core.Types.Comparison;
+using XmlZoat.Expressions.Parsing;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
+using XmlZoat.Expressions.Types;
+
+namespace XmlZoat.Expressions.Compilation;
+
+/// <summary>An expression ready to evaluate, with the size of the variable frame it needs.</summary>
+internal sealed class CompiledExpression
+{
+    public CompiledExpression(Expression root, int slotCount, StaticContext context)
+    {
+        Root = root;
+        SlotCount = slotCount;
+        Context = context;
+    }
+
+    /// <summary>The executable expression tree.</summary>
+    public Expression Root { get; }
+
+    /// <summary>The variable frame size: external variables first, then those bound inside the expression.</summary>
+    public int SlotCount { get; }
+
+    /// <summary>The static context it was compiled against.</summary>
+    public StaticContext Context { get; }
+
+    /// <summary>Creates a dynamic context with a frame of the right size.</summary>
+    public DynamicContext CreateDynamicContext() => new(SlotCount);
+
+    /// <summary>Evaluates to an array of items.</summary>
+    public Item[] Evaluate(DynamicContext context)
+    {
+        context.EnsureSlots(SlotCount);
+        return Root.Iterate(context).ToArray();
+    }
+}
+
+/// <summary>
+/// Turns an AST into an executable expression tree: resolves names against the static context, binds
+/// variables to frame slots, infers static types and applies the first optimiser rewrites
+/// (design.md Section 8, "Static analysis").
+/// </summary>
+internal sealed class XPathCompiler
+{
+    /// <summary>The deepest AST the compiler will walk, so a hostile expression raises an error instead of overflowing the stack.</summary>
+    public const int MaxDepth = 1000;
+
+    /// <summary>The most items a context-free expression may produce and still be pre-evaluated into a constant.</summary>
+    private const int MaxFoldedItems = 256;
+
+    private readonly StaticContext _context;
+    private readonly List<ScopeEntry> _scope = new();
+    private int _nextSlot;
+    private int _maxSlot;
+    private int _depth;
+
+    private readonly struct ScopeEntry
+    {
+        public ScopeEntry(int nameCode, int slot, SequenceType type)
+        {
+            NameCode = nameCode;
+            Slot = slot;
+            Type = type;
+        }
+
+        public int NameCode { get; }
+
+        public int Slot { get; }
+
+        public SequenceType Type { get; }
+    }
+
+    private XPathCompiler(StaticContext context)
+    {
+        _context = context;
+        foreach (StaticContext.ExternalVariable v in context.ExternalVariables)
+        {
+            _scope.Add(new ScopeEntry(v.NameCode, v.Slot, v.Type));
+        }
+
+        _nextSlot = _maxSlot = context.ExternalVariables.Count;
+    }
+
+    /// <summary>Parses and compiles <paramref name="source"/>.</summary>
+    public static CompiledExpression Compile(string source, StaticContext context)
+    {
+        AstNode ast = XPathParser.Parse(source, new ParserOptions { Level = context.Level, ModuleUri = context.BaseUri });
+        return Compile(ast, context);
+    }
+
+    /// <summary>Compiles a parsed expression.</summary>
+    public static CompiledExpression Compile(AstNode ast, StaticContext context)
+    {
+        var compiler = new XPathCompiler(context);
+        Expression root = compiler.Compile(ast);
+        return new CompiledExpression(root, compiler._maxSlot, context);
+    }
+
+    private Expression Compile(AstNode node)
+    {
+        if (++_depth > MaxDepth)
+        {
+            throw _context.StaticError(ErrorCodes.XPST0003, "The expression is nested too deeply to compile.", node);
+        }
+
+        try
+        {
+            return Fold(CompileCore(node));
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private Expression CompileCore(AstNode node)
+    {
+        switch (node)
+        {
+            case LiteralNode l:
+                return new ConstantExpression(l.Value);
+            case VarRefNode v:
+                return CompileVariable(v);
+            case ContextItemNode:
+                return new ContextItemExpression();
+            case SequenceNode s:
+                return CompileSequence(s);
+            case FunctionCallNode f:
+                return CompileFunctionCall(f);
+            case BinaryNode b:
+                return CompileBinary(b);
+            case UnaryNode u:
+                throw new NotImplementedException("Unary " + (u.Negate ? "minus" : "plus") + " arrives with arithmetic, the next Phase 2 slice.");
+            case RootNode:
+                return new RootExpression();
+            case PathNode p:
+                return CompilePath(p);
+            case AxisStepNode a:
+                return CompileStep(a, forceDescendant: false);
+            case FilterNode fl:
+                return new FilterExpression(Compile(fl.Primary), CompileAll(fl.Predicates));
+            case TypeOperatorNode t:
+                return CompileTypeOperator(t);
+            case ForNode fo:
+                return CompileFor(fo);
+            case QuantifiedNode q:
+                return CompileQuantified(q);
+            case IfNode i:
+                return new IfExpression(Compile(i.Condition), Compile(i.Then), Compile(i.Else));
+            default:
+                throw _context.StaticError(ErrorCodes.XPST0003, "Unsupported expression node " + node.GetType().Name + ".", node);
+        }
+    }
+
+    private Expression[] CompileAll(IReadOnlyList<AstNode> nodes)
+    {
+        var result = new Expression[nodes.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = Compile(nodes[i]);
+        }
+
+        return result;
+    }
+
+    /// <summary>Pre-evaluates a context-free expression into a constant (design.md Section 8, optimiser). Errors are left to runtime: the expression may sit in a branch that never runs.</summary>
+    private static Expression Fold(Expression e)
+    {
+        if (e is ConstantExpression || e.Dependencies != Dependencies.None || e is RangeExpression)
+        {
+            return e;
+        }
+
+        try
+        {
+            SequenceIterator it = e.Iterate(new DynamicContext());
+            var items = new List<Item>();
+            while (it.MoveNext())
+            {
+                if (items.Count == MaxFoldedItems)
+                {
+                    return e;
+                }
+
+                items.Add(it.Current);
+            }
+
+            return new ConstantExpression(items.ToArray());
+        }
+        catch (XmlZoatException)
+        {
+            return e;
+        }
+    }
+
+    private VariableReference CompileVariable(VarRefNode v)
+    {
+        int code = _context.ResolveUnprefixedName(v.Name, v);
+        for (int i = _scope.Count - 1; i >= 0; i--)
+        {
+            if (_scope[i].NameCode == code)
+            {
+                return new VariableReference(_scope[i].Slot, _scope[i].Type);
+            }
+        }
+
+        throw _context.StaticError(ErrorCodes.XPST0008, "The variable $" + v.Name + " is not declared.", v);
+    }
+
+    private Expression CompileSequence(SequenceNode s)
+    {
+        if (s.Items.Count == 0)
+        {
+            return ConstantExpression.Empty;
+        }
+
+        return s.Items.Count == 1 ? Compile(s.Items[0]) : new SequenceExpression(CompileAll(s.Items));
+    }
+
+    private Expression CompileFunctionCall(FunctionCallNode f)
+    {
+        string uri = f.Name.HasPrefix ? _context.ResolvePrefix(f.Name.Prefix, f) : _context.DefaultFunctionNamespace;
+        Expression[] args = CompileAll(f.Arguments);
+
+        // Constructor functions: xs:T($arg) behaves as `$arg cast as xs:T?` (XPath 2.0 §3.1.5.1).
+        if (uri == NamespaceUris.Xs && args.Length == 1 && _context.Level >= LanguageLevel.XPath20)
+        {
+            AtomicType target = _context.ResolveAtomicType(new LexicalName("xs", f.Name.Local), f);
+            if (target.IsAbstract)
+            {
+                throw _context.StaticError(ErrorCodes.XPST0080, "Cannot construct a value of the abstract type " + target.DisplayName + ".", f);
+            }
+
+            return new CastExpression(args[0], target, allowsEmpty: true, new CastContext(_context.XsdVersion, _context));
+        }
+
+        if (_context.Functions.TryResolve(uri, f.Name.Local, args.Length, _context.Level, out FunctionDefinition? def))
+        {
+            return def!.Create(args, _context);
+        }
+
+        string known = _context.Functions.HasName(uri, f.Name.Local) ? " with " + args.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " arguments" : string.Empty;
+        throw _context.StaticError(ErrorCodes.XPST0017, "There is no function named " + f.Name + known + " in the static context.", f);
+    }
+
+    private Expression CompileBinary(BinaryNode b)
+    {
+        switch (b.Operator)
+        {
+            case BinaryOperator.Or:
+                return new LogicalExpression(isAnd: false, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.And:
+                return new LogicalExpression(isAnd: true, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.To:
+                return new RangeExpression(Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Is:
+                return new NodeComparison(NodeComparison.BinaryKind.Is, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Precedes:
+                return new NodeComparison(NodeComparison.BinaryKind.Precedes, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Follows:
+                return new NodeComparison(NodeComparison.BinaryKind.Follows, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Union:
+                return new SetExpression(SetExpression.SetKind.Union, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Intersect:
+                return new SetExpression(SetExpression.SetKind.Intersect, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Except:
+                return new SetExpression(SetExpression.SetKind.Except, Compile(b.Left), Compile(b.Right));
+            case BinaryOperator.Add:
+            case BinaryOperator.Subtract:
+            case BinaryOperator.Multiply:
+            case BinaryOperator.Divide:
+            case BinaryOperator.IntegerDivide:
+            case BinaryOperator.Modulo:
+                throw new NotImplementedException("Arithmetic arrives with the next Phase 2 slice.");
+            default:
+                return CompileComparison(b);
+        }
+    }
+
+    private Expression CompileComparison(BinaryNode b)
+    {
+        Expression left = Compile(b.Left);
+        Expression right = Compile(b.Right);
+        switch (b.Operator)
+        {
+            case BinaryOperator.GeneralEq:
+                return new GeneralComparison(ComparisonOperator.Eq, left, right, _context.DefaultCollation);
+            case BinaryOperator.GeneralNe:
+                return new GeneralComparison(ComparisonOperator.Ne, left, right, _context.DefaultCollation);
+            case BinaryOperator.GeneralLt:
+                return new GeneralComparison(ComparisonOperator.Lt, left, right, _context.DefaultCollation);
+            case BinaryOperator.GeneralLe:
+                return new GeneralComparison(ComparisonOperator.Le, left, right, _context.DefaultCollation);
+            case BinaryOperator.GeneralGt:
+                return new GeneralComparison(ComparisonOperator.Gt, left, right, _context.DefaultCollation);
+            case BinaryOperator.GeneralGe:
+                return new GeneralComparison(ComparisonOperator.Ge, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueEq:
+                return new ValueComparison(ComparisonOperator.Eq, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueNe:
+                return new ValueComparison(ComparisonOperator.Ne, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueLt:
+                return new ValueComparison(ComparisonOperator.Lt, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueLe:
+                return new ValueComparison(ComparisonOperator.Le, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueGt:
+                return new ValueComparison(ComparisonOperator.Gt, left, right, _context.DefaultCollation);
+            case BinaryOperator.ValueGe:
+                return new ValueComparison(ComparisonOperator.Ge, left, right, _context.DefaultCollation);
+            default:
+                throw _context.StaticError(ErrorCodes.XPST0003, "Unsupported operator " + b.Operator + ".", b);
+        }
+    }
+
+    private PathExpression CompilePath(PathNode p)
+    {
+        // `E//x` is `E/descendant-or-self::node()/child::x`. When the predicates cannot see positions, that
+        // is `E/descendant::x`, which needs no intermediate sequence (design.md Section 8, optimiser).
+        if (p.Right is AxisStepNode { Axis: AxisKind.Child } child
+            && p.Left is PathNode { Right: AxisStepNode { Axis: AxisKind.DescendantOrSelf, Predicates.Count: 0, Test: KindTestNode { Kind: KindTestKind.AnyKind } } } inner)
+        {
+            Expression step = CompileStep(child, forceDescendant: true);
+            if (step is AxisStepExpression { Axis: Axis.Descendant } descendant && !HasPositionalPredicate(descendant))
+            {
+                return new PathExpression(Compile(inner.Left), descendant);
+            }
+        }
+
+        return new PathExpression(Compile(p.Left), Compile(p.Right));
+    }
+
+    private static bool HasPositionalPredicate(AxisStepExpression step)
+    {
+        foreach (Expression predicate in step.Predicates)
+        {
+            if ((predicate.Dependencies & (Dependencies.Position | Dependencies.Last)) != 0 || !IsNeverNumeric(predicate.StaticType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a predicate of this type can never be a number, so it is always tested by effective boolean value.</summary>
+    private static bool IsNeverNumeric(SequenceType t) =>
+        t.Item is NodeItemType || (t.Item is AtomicItemType a && !IsNumericOrUnknown(a.Type));
+
+    private static bool IsNumericOrUnknown(AtomicType t) =>
+        t.IsSameOrDerivedFrom(BuiltInTypes.Decimal) || t.IsSameOrDerivedFrom(BuiltInTypes.Double) || t.IsSameOrDerivedFrom(BuiltInTypes.Float)
+        || t == BuiltInTypes.AnyAtomicType;
+
+    private AxisStepExpression CompileStep(AxisStepNode a, bool forceDescendant)
+    {
+        Axis axis = forceDescendant ? Axis.Descendant : MapAxis(a.Axis);
+        NodeKind principal = axis == Axis.Attribute ? NodeKind.Attribute : axis == Axis.Namespace ? NodeKind.Namespace : NodeKind.Element;
+        return new AxisStepExpression(axis, CompileTest(a.Test, principal), CompileAll(a.Predicates));
+    }
+
+    private static Axis MapAxis(AxisKind kind) => kind switch
+    {
+        AxisKind.Child => Axis.Child,
+        AxisKind.Descendant => Axis.Descendant,
+        AxisKind.Attribute => Axis.Attribute,
+        AxisKind.Self => Axis.Self,
+        AxisKind.DescendantOrSelf => Axis.DescendantOrSelf,
+        AxisKind.FollowingSibling => Axis.FollowingSibling,
+        AxisKind.Following => Axis.Following,
+        AxisKind.Parent => Axis.Parent,
+        AxisKind.Ancestor => Axis.Ancestor,
+        AxisKind.PrecedingSibling => Axis.PrecedingSibling,
+        AxisKind.Preceding => Axis.Preceding,
+        AxisKind.AncestorOrSelf => Axis.AncestorOrSelf,
+        _ => Axis.Namespace,
+    };
+
+    private NodeTest CompileTest(NodeTestNode test, NodeKind principal)
+    {
+        if (test is NameTestNode n)
+        {
+            if (n.Prefix is null)
+            {
+                return new NameTest(principal, -1, null, n.Local);
+            }
+
+            if (n.Local is null)
+            {
+                return new NameTest(principal, -1, _context.ResolvePrefix(n.Prefix, n), null);
+            }
+
+            string uri = n.Prefix.Length > 0
+                ? _context.ResolvePrefix(n.Prefix, n)
+                : principal == NodeKind.Element ? _context.DefaultElementNamespace : string.Empty;
+            return new NameTest(principal, NamePool.Shared.Allocate(uri, n.Local), null, null);
+        }
+
+        var k = (KindTestNode)test;
+        NodeItemType type = CompileKindTest(k);
+        return new KindTest(type, IsKindOnly(k));
+    }
+
+    private static bool IsKindOnly(KindTestNode k) => k.Kind switch
+    {
+        KindTestKind.AnyKind or KindTestKind.Text or KindTestKind.Comment => true,
+        KindTestKind.Document => k.Inner is null,
+        KindTestKind.Element or KindTestKind.Attribute => k.Name is null && k.TypeName is null,
+        KindTestKind.ProcessingInstruction => k.PITarget is null,
+        _ => false,
+    };
+
+    private NodeItemType CompileKindTest(KindTestNode k)
+    {
+        switch (k.Kind)
+        {
+            case KindTestKind.AnyKind:
+                return (NodeItemType)ItemType.AnyNode;
+            case KindTestKind.Text:
+                return new NodeItemType(NodeKind.Text, -1, null, null, false, null);
+            case KindTestKind.Comment:
+                return new NodeItemType(NodeKind.Comment, -1, null, null, false, null);
+            case KindTestKind.ProcessingInstruction:
+                return new NodeItemType(NodeKind.ProcessingInstruction, -1, k.PITarget, null, false, null);
+            case KindTestKind.Document:
+                return new NodeItemType(NodeKind.Document, -1, null, null, false, k.Inner is null ? null : CompileKindTest(k.Inner));
+            case KindTestKind.Element:
+            case KindTestKind.Attribute:
+                bool element = k.Kind == KindTestKind.Element;
+                int code = k.Name is null ? -1 : element ? _context.ResolveElementName(k.Name.Value, k) : _context.ResolveUnprefixedName(k.Name.Value, k);
+                SchemaType? type = k.TypeName is null ? null : ResolveSchemaType(k.TypeName.Value, k);
+                return new NodeItemType(element ? NodeKind.Element : NodeKind.Attribute, code, null, type, k.Nillable, null);
+            default:
+                throw _context.StaticError(
+                    ErrorCodes.XPST0008,
+                    (k.Kind == KindTestKind.SchemaElement ? "schema-element" : "schema-attribute") + "(" + k.Name + ") names a declaration that is not in the in-scope schema components.",
+                    k);
+        }
+    }
+
+    private SchemaType ResolveSchemaType(LexicalName name, AstNode at)
+    {
+        string uri = name.HasPrefix ? _context.ResolvePrefix(name.Prefix, at) : _context.DefaultElementNamespace;
+        if (uri == NamespaceUris.Xs && BuiltInTypes.TryGetByLocalName(name.Local, out SchemaType? type))
+        {
+            return type;
+        }
+
+        throw _context.StaticError(ErrorCodes.XPST0008, "The type " + name + " is not in the in-scope schema types.", at);
+    }
+
+    private SequenceType CompileSequenceType(SequenceTypeNode t)
+    {
+        if (t.IsEmptySequence)
+        {
+            return SequenceType.Empty;
+        }
+
+        ItemTypeNode i = t.ItemType!;
+        ItemType item = i.IsAnyItem
+            ? ItemType.AnyItem
+            : i.KindTest is not null
+                ? CompileKindTest(i.KindTest)
+                : new AtomicItemType(_context.ResolveAtomicType(i.AtomicType!.Value, i));
+        return new SequenceType(
+            item,
+            allowsZero: t.Occurrence is Occurrence.ZeroOrOne or Occurrence.ZeroOrMore,
+            allowsMany: t.Occurrence is Occurrence.ZeroOrMore or Occurrence.OneOrMore);
+    }
+
+    private Expression CompileTypeOperator(TypeOperatorNode t)
+    {
+        Expression operand = Compile(t.Operand);
+        if (t.Operator is TypeOperator.CastAs or TypeOperator.CastableAs)
+        {
+            AtomicType target = _context.ResolveAtomicType(t.Type.ItemType!.AtomicType!.Value, t);
+            if (target.IsAbstract)
+            {
+                throw _context.StaticError(ErrorCodes.XPST0080, "Cannot cast to the abstract type " + target.DisplayName + ".", t);
+            }
+
+            bool allowsEmpty = t.Type.Occurrence == Occurrence.ZeroOrOne;
+            var cc = new CastContext(_context.XsdVersion, _context);
+            return t.Operator == TypeOperator.CastAs
+                ? new CastExpression(operand, target, allowsEmpty, cc)
+                : new CastableExpression(operand, target, allowsEmpty, cc);
+        }
+
+        SequenceType type = CompileSequenceType(t.Type);
+        if (t.Operator == TypeOperator.InstanceOf)
+        {
+            return new InstanceOfExpression(operand, type);
+        }
+
+        // A `treat as` that the static type already guarantees is a no-op.
+        return operand.StaticType.IsSubtypeOf(type) ? operand : new TreatExpression(operand, type);
+    }
+
+    private Expression CompileFor(ForNode f)
+    {
+        int mark = _scope.Count;
+        var bindings = new List<KeyValuePair<int, Expression>>();
+        foreach (BindingNode b in f.Bindings)
+        {
+            Expression source = Compile(b.Source);
+            bindings.Add(new KeyValuePair<int, Expression>(Bind(b, source), source));
+        }
+
+        Expression result = Compile(f.Body);
+        for (int i = bindings.Count - 1; i >= 0; i--)
+        {
+            result = new ForExpression(bindings[i].Key, bindings[i].Value, result);
+        }
+
+        Unbind(mark);
+        return result;
+    }
+
+    private Expression CompileQuantified(QuantifiedNode q)
+    {
+        int mark = _scope.Count;
+        var bindings = new List<KeyValuePair<int, Expression>>();
+        foreach (BindingNode b in q.Bindings)
+        {
+            Expression source = Compile(b.Source);
+            bindings.Add(new KeyValuePair<int, Expression>(Bind(b, source), source));
+        }
+
+        Expression result = Compile(q.Condition);
+        for (int i = bindings.Count - 1; i >= 0; i--)
+        {
+            result = new QuantifiedExpression(q.Every, bindings[i].Key, bindings[i].Value, result);
+        }
+
+        Unbind(mark);
+        return result;
+    }
+
+    /// <summary>Brings a range variable into scope, giving it the next frame slot; its type is one item of the source's item type.</summary>
+    private int Bind(BindingNode b, Expression source)
+    {
+        int slot = _nextSlot++;
+        _maxSlot = Math.Max(_maxSlot, _nextSlot);
+        SequenceType st = source.StaticType;
+        _scope.Add(new ScopeEntry(_context.ResolveUnprefixedName(b.Variable, b), slot, new SequenceType(st.Item ?? ItemType.AnyItem, allowsZero: false, allowsMany: false)));
+        return slot;
+    }
+
+    /// <summary>
+    /// Takes variables out of scope. Their slots are not reused: iteration is lazy, so a sibling expression
+    /// could otherwise overwrite a slot that an iterator still to be read depends on.
+    /// </summary>
+    private void Unbind(int scopeMark) => _scope.RemoveRange(scopeMark, _scope.Count - scopeMark);
+}
