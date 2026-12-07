@@ -35,7 +35,11 @@ internal sealed class CompiledExpression
     public StaticContext Context { get; }
 
     /// <summary>Creates a dynamic context with a frame of the right size.</summary>
-    public DynamicContext CreateDynamicContext() => new(SlotCount);
+    public DynamicContext CreateDynamicContext() => new(SlotCount)
+    {
+        DefaultCollation = Context.DefaultCollation,
+        Collations = Context.Collations,
+    };
 
     /// <summary>Evaluates to an array of items.</summary>
     public Item[] Evaluate(DynamicContext context)

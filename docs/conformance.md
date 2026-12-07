@@ -37,6 +37,11 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Collation arguments of string functions | F&O 1.0 §7.3, §7.5, §15.1.4 | Until the collation slice lands, `compare`, `contains`, `starts-with`, `ends-with`, `substring-before`, `substring-after` and `index-of` accept only their collation-free arities and compare by code point; the collation-argument arities raise XPST0017. `fn:distinct-values`, `fn:deep-equal` and `min`/`max` over a collation are also pending. |
 | Case conversion | F&O 1.0 §7.4.7, §7.4.8 | `fn:upper-case` and `fn:lower-case` use the .NET invariant-culture mapping, which is a simple (one code point to one code point) mapping, so `ß` is not expanded to `SS`. |
 | Floating-point parsing on .NET Framework | — | `net462` uses the Framework parser, which may differ from correct rounding in the last bit for inputs with more than 17 significant digits. `net8.0` is correctly rounded. |
+| `\p{IsBlock}` names | F&O 1.0 §7.6.1; XSD 1.0 Part 2 App. F | The block table is the XSD 1.0 (Unicode 3.1) list. Names outside it, such as `IsEmoticons`, raise `FORX0002`. | The regular-expression dialect names these blocks and no others. |
+| `\p{..}` category data | F&O 1.0 §7.6.1 | Categories come from the .NET runtime's Unicode tables, so very recent code points may differ from Unicode 3.1. | The spec leaves the Unicode version implementation-defined. |
+| Regex match timeout | F&O 1.0 §7.6 | A match running over 10 seconds raises `FOER0000`. | Guards against catastrophic backtracking hanging the process. |
+| Case-insensitive matching (`i`) | F&O 1.0 §7.6.1 | Case variants come from simple invariant mappings for the Basic Multilingual Plane only; no multi-character folds. | .NET exposes no simple case folding for supplementary characters. |
+| Culture collations | F&O 1.0 §7.3.1, §7.5 | `contains`, `starts-with`, `ends-with` and `substring-*` under a culture collation find the matched length by trying candidate lengths, an approximation. Only the codepoint and HTML ASCII case-insensitive collations are built in. | `.NET Framework` cannot report the matched length of a culture comparison. |
 
 ## Deviations
 

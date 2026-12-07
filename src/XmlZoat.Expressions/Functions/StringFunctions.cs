@@ -27,13 +27,7 @@ internal static partial class StandardFunctions
         r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), double.PositiveInfinity)) }, Dependencies.None, Sig.StringOpt, Sig.Double);
         r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), Dbl(a[2], c))) }, Dependencies.None, Sig.StringOpt, Sig.Double, Sig.Double);
 
-        // fn:contains, fn:starts-with, fn:ends-with (§7.5.1–7.5.3), fn:substring-before, fn:substring-after (§7.5.4–7.5.5),
-        // all with the default (codepoint) collation.
-        r.Add("contains", Sig.Boolean, new FunctionBody { Boolean = (c, a) => Str(a[0], c).Contains(Str(a[1], c), StringComparison.Ordinal) }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
-        r.Add("starts-with", Sig.Boolean, new FunctionBody { Boolean = (c, a) => Str(a[0], c).StartsWith(Str(a[1], c), StringComparison.Ordinal) }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
-        r.Add("ends-with", Sig.Boolean, new FunctionBody { Boolean = (c, a) => Str(a[0], c).EndsWith(Str(a[1], c), StringComparison.Ordinal) }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
-        r.Add("substring-before", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(SubstringBefore(Str(a[0], c), Str(a[1], c))) }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
-        r.Add("substring-after", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(SubstringAfter(Str(a[0], c), Str(a[1], c))) }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
+        RegisterCollated(r);
 
         // fn:upper-case (§7.4.7), fn:lower-case (§7.4.8).
         r.Add("upper-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Str(a[0], c).ToUpperInvariant()) }, Dependencies.None, Sig.StringOpt);
@@ -44,7 +38,6 @@ internal static partial class StandardFunctions
         r.Add("translate", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Translate(Str(a[0], c), Str(a[1], c), Str(a[2], c))) }, Dependencies.None, Sig.StringOpt, Sig.String, Sig.String);
 
         // fn:compare (§7.3.2) and fn:codepoint-equal (§7.3.3), with the codepoint collation.
-        r.Add("compare", Sig.IntegerOpt, new FunctionBody { Scalar = Compare }, Dependencies.None, Sig.StringOpt, Sig.StringOpt);
         r.Add(
             "codepoint-equal",
             Sig.Of(BuiltInTypes.Boolean, true, false),
@@ -252,19 +245,6 @@ internal static partial class StandardFunctions
         }
 
         return sb.ToString();
-    }
-
-    private static Int64Value? Compare(DynamicContext c, Expression[] a)
-    {
-        Item? x = a[0].EvaluateItem(c);
-        Item? y = a[1].EvaluateItem(c);
-        if (x is null || y is null)
-        {
-            return null;
-        }
-
-        int order = CodepointCollation.Instance.Compare(x.GetStringValue(), y.GetStringValue());
-        return IntegerValue.Of(order < 0 ? -1 : order > 0 ? 1 : 0);
     }
 
     private static SequenceIterator StringToCodepoints(string s)

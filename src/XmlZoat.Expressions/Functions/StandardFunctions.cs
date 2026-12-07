@@ -133,6 +133,7 @@ internal static partial class StandardFunctions
         RegisterAggregates(r);
         RegisterNumericFunctions(r);
         RegisterStringFunctions(r);
+        RegisterRegexFunctions(r);
         return library;
     }
 
