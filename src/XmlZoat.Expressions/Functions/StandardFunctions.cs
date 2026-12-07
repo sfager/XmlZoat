@@ -32,6 +32,7 @@ internal static class Sig
     public static readonly SequenceType QNameOpt = Of(BuiltInTypes.QName, true, false);
     public static readonly SequenceType NodeOpt = new(ItemType.AnyNode, true, false);
     public static readonly SequenceType NodeStar = new(ItemType.AnyNode, true, true);
+    public static readonly SequenceType NodeOne = new(ItemType.AnyNode, false, false);
     public static readonly SequenceType NumericOpt = new(NumericItemType.Instance, true, false);
     public static readonly SequenceType NumericOne = new(NumericItemType.Instance, false, false);
 
@@ -80,6 +81,29 @@ internal sealed class Registrar
             0,
             LanguageLevel.XPath20,
             (_, _) => new FunctionExpression(name, Convert(new Expression[] { new ContextItemExpression() }, new[] { parameter }), returnType, body, Dependencies.None)));
+    }
+
+    /// <summary>
+    /// Declares the function with all its parameters, and a form without the last parameter (a node) that uses the
+    /// context item for it (for example <c>fn:id($arg)</c>, F&amp;O 1.0 §15.5.2).
+    /// </summary>
+    public void AddWithTrailingContextItem(string name, SequenceType returnType, FunctionBody body, params SequenceType[] parameters)
+    {
+        Add(name, returnType, body, Dependencies.None, parameters);
+        var shorter = new SequenceType[parameters.Length - 1];
+        Array.Copy(parameters, shorter, shorter.Length);
+        _library.Register(new FunctionDefinition(
+            Fn.Name(name),
+            shorter.Length,
+            shorter.Length,
+            LanguageLevel.XPath20,
+            (args, _) =>
+            {
+                var full = new Expression[args.Length + 1];
+                args.CopyTo(full, 0);
+                full[args.Length] = new ContextItemExpression();
+                return new FunctionExpression(name, Convert(full, parameters), returnType, body, Dependencies.None);
+            }));
     }
 
     /// <summary>Declares a function taking at least <paramref name="minimum"/> arguments, each of <paramref name="parameter"/>'s type.</summary>
@@ -136,6 +160,7 @@ internal static partial class StandardFunctions
         RegisterRegexFunctions(r);
         RegisterDateTimeFunctions(r);
         RegisterQNameAndUriFunctions(r);
+        RegisterIdLangErrorTrace(r);
         return library;
     }
 

@@ -45,6 +45,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Current date and time | F&O 1.0 §15.5.1–§15.5.3 | `current-dateTime`, `current-date` and `current-time` read `DynamicContext.CurrentDateTime` (fixed when the context is created) expressed in the implicit timezone, which defaults to UTC. `current-time` carries the date 1972-12-31 internally. | The spec leaves the clock and the implicit timezone implementation-defined. |
 | Year components | F&O 1.0 §10.5.2 | `year-from-*` returns the lexical year, so under XSD 1.0 year 1 BC is `-1`; under XSD 1.1 it is `0`. | Follows the configured XSD version. |
 | URI reference validity | F&O 1.0 §8.1 | `resolve-uri` raises `FORG0002` only when the base is not absolute; it does not otherwise validate the characters of either argument. | `xs:anyURI` is accepted leniently throughout XmlZoat, as the spec permits. |
+| `fn:trace` output | F&O 1.0 §3.2.1 | Trace output goes to `DynamicContext.TraceHandler`; with no handler it is discarded. | The spec leaves the destination implementation-dependent. |
+| `fn:id` and `fn:idref` | F&O 1.0 §15.5.2–§15.5.3 | ID and IDREF values come from `xml:id`, DTD-declared attribute types and schema-assigned element types; `FODC0001` is raised when the tree's root is not a document node. | Follows the spec's use of the `is-id` and `is-idrefs` properties. |
 
 ## Deviations
 

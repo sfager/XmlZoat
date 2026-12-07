@@ -40,6 +40,9 @@ internal sealed class DynamicContext
     /// <summary>The static base URI (XPath 2.0 §2.1.1), or null when none is defined.</summary>
     public string? StaticBaseUri { get; set; }
 
+    /// <summary>Receives the label and value of each <c>fn:trace</c> call; null discards them (F&amp;O 1.0 §3.2.2, output is implementation-dependent).</summary>
+    public Action<string, Item[]>? TraceHandler { get; set; }
+
     /// <summary>Raises <see cref="OperationCanceledException"/> at loop back-edges when signalled.</summary>
     public CancellationToken CancellationToken { get; set; }
 

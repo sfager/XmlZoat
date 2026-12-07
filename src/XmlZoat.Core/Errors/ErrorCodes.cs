@@ -123,6 +123,9 @@ internal static class ErrorCodes
     /// <summary>No base URI is available (F&amp;O 1.0 §8.1).</summary>
     public static readonly XdmQName FONS0005 = Err("FONS0005");
 
+    /// <summary>The root of the tree is not a document node (<c>fn:id</c>, <c>fn:idref</c>; F&amp;O 1.0 §15.5.5).</summary>
+    public static readonly XdmQName FODC0001 = Err("FODC0001");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
