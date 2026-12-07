@@ -84,6 +84,18 @@ internal static class ErrorCodes
     /// <summary>A duration was multiplied or divided by NaN (F&amp;O 1.0 §10.6.4).</summary>
     public static readonly XdmQName FOCA0005 = Err("FOCA0005");
 
+    /// <summary><c>fn:zero-or-one</c> called with a sequence of more than one item (F&amp;O 1.0 §15.2.1).</summary>
+    public static readonly XdmQName FORG0003 = Err("FORG0003");
+
+    /// <summary><c>fn:one-or-more</c> called with an empty sequence (F&amp;O 1.0 §15.2.2).</summary>
+    public static readonly XdmQName FORG0004 = Err("FORG0004");
+
+    /// <summary><c>fn:exactly-one</c> called with a sequence that does not have exactly one item (F&amp;O 1.0 §15.2.3).</summary>
+    public static readonly XdmQName FORG0005 = Err("FORG0005");
+
+    /// <summary>Invalid argument to <c>fn:codepoints-to-string</c> (F&amp;O 1.0 §7.2.1).</summary>
+    public static readonly XdmQName FOCH0001 = Err("FOCH0001");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>

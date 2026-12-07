@@ -19,30 +19,9 @@ public class XPathCompilerTests
 {
     private const string Doc = "<r><a id=\"1\"><b>x</b></a><a id=\"2\"><b>y</b><c/></a></r>";
 
-    /// <summary>position() and last() stand in for the F&amp;O context functions until the function library lands.</summary>
-    private sealed class PositionFunction : Expression
-    {
-        public override SequenceType StaticType => SequenceType.Integer;
-
-        protected override Dependencies LocalDependencies => Dependencies.Position;
-
-        public override SequenceIterator Iterate(DynamicContext context) => SequenceIterator.Of(IntegerValue.Of(context.Position));
-    }
-
-    private sealed class LastFunction : Expression
-    {
-        public override SequenceType StaticType => SequenceType.Integer;
-
-        protected override Dependencies LocalDependencies => Dependencies.Last;
-
-        public override SequenceIterator Iterate(DynamicContext context) => SequenceIterator.Of(IntegerValue.Of(context.Size));
-    }
-
     private static StaticContext NewContext(LanguageLevel level = LanguageLevel.XPath20)
     {
         var sc = new StaticContext { Level = level };
-        sc.Functions.Register(new FunctionDefinition(new XdmQName(NamespaceUris.Fn, "position"), 0, 0, LanguageLevel.XPath10, (_, _) => new PositionFunction()));
-        sc.Functions.Register(new FunctionDefinition(new XdmQName(NamespaceUris.Fn, "last"), 0, 0, LanguageLevel.XPath10, (_, _) => new LastFunction()));
         return sc;
     }
 

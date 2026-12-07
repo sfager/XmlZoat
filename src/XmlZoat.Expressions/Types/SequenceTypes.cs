@@ -324,3 +324,21 @@ internal sealed class SequenceType
     public override string ToString() =>
         Item is null ? "empty-sequence()" : Item + (AllowsZero ? (AllowsMany ? "*" : "?") : (AllowsMany ? "+" : string.Empty));
 }
+
+/// <summary>
+/// The <c>numeric</c> pseudo-type that F&amp;O 1.0 uses for the arguments of <c>fn:abs</c>, <c>fn:round</c> and
+/// similar functions: any value of <c>xs:decimal</c>, <c>xs:float</c> or <c>xs:double</c> (and so <c>xs:integer</c>)
+/// without promotion; <c>xs:untypedAtomic</c> arguments are cast to <c>xs:double</c>.
+/// </summary>
+internal sealed class NumericItemType : ItemType
+{
+    public static NumericItemType Instance { get; } = new();
+
+    public override bool IsAtomic => true;
+
+    public override bool Matches(Item item) => item is NumericValue;
+
+    public override bool IsSubtypeOf(ItemType other) => other is AnyItemType || other is NumericItemType || other is AtomicItemType { Type.Code: TypeCodes.AnyAtomicType };
+
+    public override string ToString() => "numeric";
+}

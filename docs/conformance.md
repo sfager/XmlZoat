@@ -34,6 +34,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | `last()` inside lazily iterated predicates | XPath 2.0 §3.2.2 | The sequence is buffered only when a predicate or path step statically depends on `last()`; every other predicate runs without counting. |
 | Rounding of duration scaling | F&O 1.0 §10.6.4, §10.6.6 | A `xs:yearMonthDuration` multiplied or divided by a number is rounded to a whole month with round-half-up (`floor(x + 0.5)`). A `xs:dayTimeDuration` is scaled in `System.Decimal`, so factors with more than 28–29 significant digits lose precision. |
 | Arithmetic on `xs:duration` and Gregorian types | XPath 2.0 §B.2 | Not defined by the specification, so `xs:duration`, `xs:gYear` and the like raise XPTY0004 as operands of `+ - * div`. |
+| Collation arguments of string functions | F&O 1.0 §7.3, §7.5, §15.1.4 | Until the collation slice lands, `compare`, `contains`, `starts-with`, `ends-with`, `substring-before`, `substring-after` and `index-of` accept only their collation-free arities and compare by code point; the collation-argument arities raise XPST0017. `fn:distinct-values`, `fn:deep-equal` and `min`/`max` over a collation are also pending. |
+| Case conversion | F&O 1.0 §7.4.7, §7.4.8 | `fn:upper-case` and `fn:lower-case` use the .NET invariant-culture mapping, which is a simple (one code point to one code point) mapping, so `ß` is not expanded to `SS`. |
 | Floating-point parsing on .NET Framework | — | `net462` uses the Framework parser, which may differ from correct rounding in the last bit for inputs with more than 17 significant digits. `net8.0` is correctly rounded. |
 
 ## Deviations
