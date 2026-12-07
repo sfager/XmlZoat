@@ -32,6 +32,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Expression nesting depth | XPath 2.0 §2 (no limit stated) | The parser accepts 200 levels of nested parentheses, predicates and the like (`ParserOptions.MaxNesting`); the compiler walks at most 1000 levels of AST, so a very long left-nested chain such as 1,000+ operands joined by `or` raises XPST0003 (static) instead of overflowing the stack. Evaluation depth is separately capped by `DynamicContext.MaxDepth` (FOER0000). |
 | Errors found while pre-evaluating | XPath 2.0 §2.3.4 (errors and optimization) | Context-free expressions are pre-evaluated at compile time into constants, but an error raised then is ignored and the expression is left to raise it at run time if it is evaluated, so `if (false) then 1 div 0 else 2` still works. |
 | `last()` inside lazily iterated predicates | XPath 2.0 §3.2.2 | The sequence is buffered only when a predicate or path step statically depends on `last()`; every other predicate runs without counting. |
+| Rounding of duration scaling | F&O 1.0 §10.6.4, §10.6.6 | A `xs:yearMonthDuration` multiplied or divided by a number is rounded to a whole month with round-half-up (`floor(x + 0.5)`). A `xs:dayTimeDuration` is scaled in `System.Decimal`, so factors with more than 28–29 significant digits lose precision. |
+| Arithmetic on `xs:duration` and Gregorian types | XPath 2.0 §B.2 | Not defined by the specification, so `xs:duration`, `xs:gYear` and the like raise XPTY0004 as operands of `+ - * div`. |
 | Floating-point parsing on .NET Framework | — | `net462` uses the Framework parser, which may differ from correct rounding in the last bit for inputs with more than 17 significant digits. `net8.0` is correctly rounded. |
 
 ## Deviations
