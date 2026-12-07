@@ -44,6 +44,10 @@ internal sealed class FunctionDefinition
 internal sealed class FunctionLibrary
 {
     private readonly Dictionary<string, List<FunctionDefinition>> _byName = new(StringComparer.Ordinal);
+    private readonly FunctionLibrary? _parent;
+
+    /// <summary>Creates a library that falls back to <paramref name="parent"/> for names it does not define.</summary>
+    public FunctionLibrary(FunctionLibrary? parent = null) => _parent = parent;
 
     /// <summary>Adds a function. Registering overlapping arities for one name is a programming error.</summary>
     public void Register(FunctionDefinition definition)
@@ -82,13 +86,18 @@ internal sealed class FunctionLibrary
             }
         }
 
+        if (_parent is not null)
+        {
+            return _parent.TryResolve(namespaceUri, localName, arity, level, out definition);
+        }
+
         definition = null;
         return false;
     }
 
     /// <summary>Whether any function has this name, at any arity (to tell XPST0017's two causes apart in messages).</summary>
     public bool HasName(string namespaceUri, string localName) =>
-        _byName.ContainsKey(namespaceUri.Length == 0 ? localName : "{" + namespaceUri + "}" + localName);
+        _byName.ContainsKey(namespaceUri.Length == 0 ? localName : "{" + namespaceUri + "}" + localName) || (_parent?.HasName(namespaceUri, localName) ?? false);
 }
 
 /// <summary>
@@ -142,7 +151,7 @@ internal sealed class StaticContext : INamespaceResolver
     public ICollation DefaultCollation { get; set; } = CodepointCollation.Instance;
 
     /// <summary>The functions available.</summary>
-    public FunctionLibrary Functions { get; set; } = new();
+    public FunctionLibrary Functions { get; set; } = new(XmlZoat.Expressions.Functions.StandardFunctions.Library);
 
     /// <summary>Which XSD version governs casts.</summary>
     public XsdVersion XsdVersion { get; set; } = XsdVersion.Xsd11;
