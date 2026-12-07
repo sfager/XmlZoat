@@ -73,3 +73,16 @@ jobs:
         with:
           name: conformance-reports
           path: artifacts/conformance/
+
+  benchmarks:
+    name: Benchmarks (dry run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # Checks every benchmark still runs. Regression thresholds are added once Phase 2 sets the baseline.
+      - name: Run benchmarks once
+        run: dotnet run --configuration Release --project bench/XmlZoat.Benchmarks/XmlZoat.Benchmarks.csproj --framework net8.0 -- --filter "*" --job Dry
