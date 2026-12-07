@@ -30,3 +30,15 @@ XmlZoat.XmlZoatStaticException
 XmlZoat.XmlZoatStaticException.XmlZoatStaticException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
 XmlZoat.XmlZoatTypeException
 XmlZoat.XmlZoatTypeException.XmlZoatTypeException(XmlZoat.XdmQName! errorCode, string! message, XmlZoat.SourceLocation? location = null, System.Exception? innerException = null) -> void
+XmlZoat.FileSystemResourceResolver
+XmlZoat.FileSystemResourceResolver.FileSystemResourceResolver(params string![]! allowedDirectories) -> void
+XmlZoat.FileSystemResourceResolver.Open(XmlZoat.ResourceRequest! request) -> System.IO.Stream?
+XmlZoat.ICollectionResolver
+XmlZoat.ICollectionResolver.ResolveCollection(string? collectionUri) -> System.Collections.Generic.IReadOnlyList<string!>?
+XmlZoat.IResourceResolver
+XmlZoat.IResourceResolver.Open(XmlZoat.ResourceRequest! request) -> System.IO.Stream?
+XmlZoat.ResourceRequest
+XmlZoat.ResourceRequest.Accept.get -> string?
+XmlZoat.ResourceRequest.AcceptLanguage.get -> string?
+XmlZoat.ResourceRequest.AbsoluteUri.get -> string!
+XmlZoat.ResourceRequest.ResourceRequest(string! absoluteUri, string? accept = null, string? acceptLanguage = null) -> void
