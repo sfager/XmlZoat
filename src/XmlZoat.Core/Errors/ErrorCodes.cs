@@ -57,6 +57,27 @@ internal static class ErrorCodes
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
     public static readonly XdmQName XQDY0025 = Err("XQDY0025");
 
+    /// <summary>A variable or other name that is not in the static context (XPath 2.0 §2.3).</summary>
+    public static readonly XdmQName XPST0008 = Err("XPST0008");
+
+    /// <summary>No function with that name and arity in the static context (XPath 2.0 §3.1.5).</summary>
+    public static readonly XdmQName XPST0017 = Err("XPST0017");
+
+    /// <summary>A QName prefix that is not bound in the static context (XPath 2.0 §2.3).</summary>
+    public static readonly XdmQName XPST0081 = Err("XPST0081");
+
+    /// <summary>The last step of a path yields both nodes and atomic values (XPath 2.0 §3.2).</summary>
+    public static readonly XdmQName XPTY0018 = Err("XPTY0018");
+
+    /// <summary>A step of a path other than the last yields an atomic value (XPath 2.0 §3.2).</summary>
+    public static readonly XdmQName XPTY0019 = Err("XPTY0019");
+
+    /// <summary><c>treat as</c> failed, or the root of the context node is not a document node (XPath 2.0 §3.2, §3.10.6).</summary>
+    public static readonly XdmQName XPDY0050 = Err("XPDY0050");
+
+    /// <summary>The context item of an axis step is not a node (XPath 2.0 §3.2.1.1).</summary>
+    public static readonly XdmQName XPTY0020 = Err("XPTY0020");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
