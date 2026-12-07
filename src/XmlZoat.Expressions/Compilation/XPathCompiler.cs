@@ -140,7 +140,7 @@ internal sealed class XPathCompiler
             case BinaryNode b:
                 return CompileBinary(b);
             case UnaryNode u:
-                throw new NotImplementedException("Unary " + (u.Negate ? "minus" : "plus") + " arrives with arithmetic, the next Phase 2 slice.");
+                return new UnaryExpression(u.Negate, Compile(u.Operand));
             case RootNode:
                 return new RootExpression();
             case PathNode p:
@@ -281,11 +281,21 @@ internal sealed class XPathCompiler
             case BinaryOperator.Divide:
             case BinaryOperator.IntegerDivide:
             case BinaryOperator.Modulo:
-                throw new NotImplementedException("Arithmetic arrives with the next Phase 2 slice.");
+                return new ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right));
             default:
                 return CompileComparison(b);
         }
     }
+
+    private static ArithmeticOperator MapArithmetic(BinaryOperator op) => op switch
+    {
+        BinaryOperator.Add => ArithmeticOperator.Add,
+        BinaryOperator.Subtract => ArithmeticOperator.Subtract,
+        BinaryOperator.Multiply => ArithmeticOperator.Multiply,
+        BinaryOperator.Divide => ArithmeticOperator.Divide,
+        BinaryOperator.IntegerDivide => ArithmeticOperator.IntegerDivide,
+        _ => ArithmeticOperator.Modulo,
+    };
 
     private Expression CompileComparison(BinaryNode b)
     {

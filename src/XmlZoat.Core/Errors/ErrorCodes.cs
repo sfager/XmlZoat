@@ -78,6 +78,12 @@ internal static class ErrorCodes
     /// <summary>The context item of an axis step is not a node (XPath 2.0 §3.2.1.1).</summary>
     public static readonly XdmQName XPTY0020 = Err("XPTY0020");
 
+    /// <summary>Division by zero (F&amp;O 1.0 §6.2.4, §6.2.5, §6.2.6).</summary>
+    public static readonly XdmQName FOAR0001 = Err("FOAR0001");
+
+    /// <summary>A duration was multiplied or divided by NaN (F&amp;O 1.0 §10.6.4).</summary>
+    public static readonly XdmQName FOCA0005 = Err("FOCA0005");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
