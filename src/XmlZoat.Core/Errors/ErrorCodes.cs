@@ -36,6 +36,9 @@ internal static class ErrorCodes
     /// <summary>Invalid value for cast or constructor (F&amp;O 1.0 §17.1.1).</summary>
     public static readonly XdmQName FORG0001 = Err("FORG0001");
 
+    /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
+    public static readonly XdmQName XQDY0025 = Err("XQDY0025");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
