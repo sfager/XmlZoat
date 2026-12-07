@@ -134,6 +134,7 @@ internal static partial class StandardFunctions
         RegisterNumericFunctions(r);
         RegisterStringFunctions(r);
         RegisterRegexFunctions(r);
+        RegisterDateTimeFunctions(r);
         return library;
     }
 

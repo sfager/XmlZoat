@@ -235,14 +235,14 @@ internal static class DateTimeArithmetic
         return new DateTimeValue(result, value.Type.CastPrimitive);
     }
 
-    private static int ToInt(long year) => year > MaxYear || year < -MaxYear
+    internal static int ToInt(long year) => year > MaxYear || year < -MaxYear
         ? throw ErrorCodes.CreateException(ErrorCodes.FODT0001, "The result of the date/time calculation is outside the supported year range.")
         : (int)year;
 
-    private static long FloorDiv(long a, long b) => (a / b) - ((a % b != 0 && ((a < 0) != (b < 0))) ? 1 : 0);
+    internal static long FloorDiv(long a, long b) => (a / b) - ((a % b != 0 && ((a < 0) != (b < 0))) ? 1 : 0);
 
     /// <summary>The proleptic Gregorian date for a day count from 1970-01-01 (the inverse of <see cref="XsDateTime.DaysFromCivil"/>).</summary>
-    private static void CivilFromDays(long days, out long year, out int month, out int day)
+    internal static void CivilFromDays(long days, out long year, out int month, out int day)
     {
         long z = days + 719468;
         long era = (z >= 0 ? z : z - 146096) / 146097;
