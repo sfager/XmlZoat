@@ -188,7 +188,7 @@ public class CastingTests
     [TestCase("0.1", "decimal", "double", "0.1")]
     [TestCase("123456789012345678901234567890", "integer", "double", "1.2345678901234568E29")]
     [TestCase("1234567890123456789012345678", "integer", "decimal", "1234567890123456789012345678")]
-    [TestCase("16777219", "double", "float", "1.6777218E7")]
+    [TestCase("16777219", "double", "float", "1.677722E7")]
     [TestCase("1e39", "double", "float", "INF")]
     [TestCase("-1e39", "double", "float", "-INF")]
     [TestCase("0.1", "float", "double", "0.10000000149011612")]

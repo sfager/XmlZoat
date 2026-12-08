@@ -121,26 +121,37 @@ internal sealed class XsdRegex
         private static string StripWhitespace(string pattern)
         {
             var sb = new StringBuilder(pattern.Length);
-            bool inClass = false;
+            int classDepth = 0;
             for (int i = 0; i < pattern.Length; i++)
             {
                 char c = pattern[i];
                 if (c == '\\' && i + 1 < pattern.Length)
                 {
-                    sb.Append(c).Append(pattern[++i]);
+                    sb.Append(c);
+                    i++;
+                    if (classDepth == 0)
+                    {
+                        // White space is removed before the pattern is read, even after a backslash (F&O 1.0 §7.6.1.1, flag 'x').
+                        while (i < pattern.Length - 1 && IsRegexSpace(pattern[i]))
+                        {
+                            i++;
+                        }
+                    }
+
+                    sb.Append(pattern[i]);
                     continue;
                 }
 
                 if (c == '[')
                 {
-                    inClass = true;
+                    classDepth++;
                 }
-                else if (c == ']')
+                else if (c == ']' && classDepth > 0)
                 {
-                    inClass = false;
+                    classDepth--;
                 }
 
-                if (!inClass && (c == ' ' || c == '\t' || c == '\n' || c == '\r'))
+                if (classDepth == 0 && IsRegexSpace(c))
                 {
                     continue;
                 }
@@ -150,6 +161,8 @@ internal sealed class XsdRegex
 
             return sb.ToString();
         }
+
+        private static bool IsRegexSpace(char c) => c == ' ' || c == '\t' || c == '\n' || c == '\r';
 
         private XmlZoatException Error(string message) =>
             ErrorCodes.CreateException(ErrorCodes.FORX0002, "Invalid regular expression '" + _p + "': " + message + " (at position " + _pos.ToString(CultureInfo.InvariantCulture) + ").");
@@ -272,7 +285,7 @@ internal sealed class XsdRegex
             while (_pos < _p.Length && _p[_pos] >= '0' && _p[_pos] <= '9')
             {
                 value = (value * 10) + (_p[_pos] - '0');
-                if (value > 100000)
+                if (value > int.MaxValue)
                 {
                     throw Error("a quantifier is too large");
                 }
@@ -302,7 +315,8 @@ internal sealed class XsdRegex
                     return Emit(_dotAll ? CodePointSet.Universe() : CodePointSet.Universe().Subtract(NewlineSet()));
                 case '^':
                     _pos++;
-                    return _multiline ? "(?<![^\\n])" : "\\A";
+                    // In multi-line mode ^ also matches after a newline, but not after one that ends the input (F&O 1.0 §7.6.1.1, flag 'm').
+                    return _multiline ? "(?:\\A|(?<=\\n)(?=[\\s\\S]))" : "\\A";
                 case '$':
                     _pos++;
                     return _multiline ? "(?![^\\n])" : "\\z";
@@ -374,7 +388,8 @@ internal sealed class XsdRegex
         private string ParseBackReference()
         {
             int number = _p[_pos++] - '0';
-            while (_pos < _p.Length && _p[_pos] >= '0' && _p[_pos] <= '9' && (number * 10) + (_p[_pos] - '0') <= _groupsOpened && _closedGroups.Contains((number * 10) + (_p[_pos] - '0')))
+            // Take digits while the number names a group opened so far; the group must also be closed (F&O 1.0 §7.6.1.1).
+            while (_pos < _p.Length && _p[_pos] >= '0' && _p[_pos] <= '9' && (number * 10) + (_p[_pos] - '0') <= _groupsOpened)
             {
                 number = (number * 10) + (_p[_pos++] - '0');
             }
@@ -508,7 +523,8 @@ internal sealed class XsdRegex
 
         private string Emit(CodePointSet set, int literal = -1)
         {
-            if (_ignoreCase)
+            // Only literal characters fold; classes fold their own literals, and p{..} and s-style escapes do not.
+            if (_ignoreCase && literal >= 0)
             {
                 set = set.CaseClosure();
             }
@@ -548,6 +564,7 @@ internal sealed class XsdRegex
             }
 
             var positive = new CodePointSet();
+            var escapes = new CodePointSet();
             CodePointSet? subtracted = null;
             bool first = true;
             while (true)
@@ -560,6 +577,11 @@ internal sealed class XsdRegex
                 char c = _p[_pos];
                 if (c == ']')
                 {
+                    if (first)
+                    {
+                        throw Error("a character class cannot be empty");
+                    }
+
                     _pos++;
                     break;
                 }
@@ -598,10 +620,6 @@ internal sealed class XsdRegex
                         lo = ParseSingleCharEscape();
                     }
                 }
-                else if (c == '-' && !first && _pos + 1 < _p.Length && _p[_pos + 1] != ']')
-                {
-                    throw Error("a '-' in the middle of a class must be escaped, or form a range");
-                }
                 else
                 {
                     lo = ReadCodePoint();
@@ -610,7 +628,7 @@ internal sealed class XsdRegex
                 first = false;
                 if (multi is not null)
                 {
-                    positive.AddSet(multi);
+                    escapes.AddSet(multi);
                     continue;
                 }
 
@@ -651,10 +669,13 @@ internal sealed class XsdRegex
                 }
             }
 
+            // Case-insensitive matching folds the literal characters and ranges, not p{..} or s-style escapes (F&O 1.0 §7.6.1.1).
             if (_ignoreCase)
             {
                 positive = positive.CaseClosure();
             }
+
+            positive.AddSet(escapes);
 
             // Negation applies to the positive group first; a subtraction then removes from that result (XSD 1.1 Part 2 G.4.3).
             if (negate)

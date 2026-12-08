@@ -44,7 +44,7 @@ internal static partial class StandardFunctions
 
         // F&O 1.0 §2.5 (base-uri), §2.6 (document-uri), §15.5.5 (static-base-uri).
         r.AddWithContextItem("base-uri", Sig.AnyUriOpt, new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem n && NodeBaseUri(n) is string u ? new StringValue(u, BuiltInTypes.AnyURI) : null }, Sig.NodeOpt);
-        r.AddWithContextItem("document-uri", Sig.AnyUriOpt, new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem { NodeKind: NodeKind.Document } n && n.Tree.DocumentUri is string u ? new StringValue(u, BuiltInTypes.AnyURI) : null }, Sig.NodeOpt);
+        r.Add("document-uri", Sig.AnyUriOpt, new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem { NodeKind: NodeKind.Document } n && n.Tree.DocumentUri is string u ? new StringValue(u, BuiltInTypes.AnyURI) : null }, Dependencies.None, Sig.NodeOpt);
         r.Add("static-base-uri", Sig.AnyUriOpt, new FunctionBody { Scalar = (c, _) => c.StaticBaseUri is string u ? new StringValue(u, BuiltInTypes.AnyURI) : null }, Dependencies.NonDeterministic);
     }
 

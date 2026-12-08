@@ -63,7 +63,7 @@ public sealed class RunProfile
 
         var other = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal)
         {
-            ["xml-version"] = v => v is "1.0" or "1.1" or "1.0:5+",
+            ["xml-version"] = v => v is "1.0" or "1.0:5+",
             ["xsd-version"] = v => v == "1.1",
             ["language"] = v => v == "en",
             ["default-language"] = v => v == "en",

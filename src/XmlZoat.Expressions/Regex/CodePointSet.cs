@@ -175,18 +175,74 @@ internal sealed class CodePointSet
                     continue;
                 }
 
-                char c = (char)cp;
-                char lower = char.ToLowerInvariant(c);
-                char upper = char.ToUpperInvariant(c);
-                if (lower != c)
+                if (FoldGroups.Value.TryGetValue((char)cp, out char[]? group))
                 {
-                    result.Add(lower, lower);
+                    foreach (char member in group)
+                    {
+                        result.Add(member, member);
+                    }
                 }
+            }
+        }
 
-                if (upper != c)
-                {
-                    result.Add(upper, upper);
-                }
+        return result;
+    }
+
+    /// <summary>
+    /// For each character with case variants, every character that shares its simple case folding, so that, for example,
+    /// the Kelvin sign (U+212A) is in the group of <c>K</c> and <c>k</c>.
+    /// </summary>
+    private static readonly Lazy<System.Collections.Generic.Dictionary<char, char[]>> FoldGroups = new(BuildFoldGroups);
+
+    /// <summary>Characters whose simple case folding differs from their invariant case mapping on some runtimes (the .NET Framework tables lack them), so every target agrees.</summary>
+    private static readonly System.Collections.Generic.Dictionary<char, char> SpecialFolds = new()
+    {
+        [(char)0x212A] = 'k', // Kelvin sign
+        [(char)0x017F] = 's', // long s
+        [(char)0x212B] = (char)0x00E5, // Angstrom sign
+        [(char)0x00B5] = (char)0x03BC, // micro sign
+        [(char)0x03C2] = (char)0x03C3, // final sigma
+        [(char)0x03D0] = (char)0x03B2,
+        [(char)0x03D1] = (char)0x03B8,
+        [(char)0x03D5] = (char)0x03C6,
+        [(char)0x03D6] = (char)0x03C0,
+        [(char)0x03F0] = (char)0x03BA,
+        [(char)0x03F1] = (char)0x03C1,
+        [(char)0x03F5] = (char)0x03B5,
+    };
+
+    private static System.Collections.Generic.Dictionary<char, char[]> BuildFoldGroups()
+    {
+        var byKey = new System.Collections.Generic.Dictionary<char, System.Collections.Generic.List<char>>();
+        for (int cp = 0; cp <= 0xFFFF; cp++)
+        {
+            if (cp >= 0xD800 && cp <= 0xDFFF)
+            {
+                continue;
+            }
+
+            char c = (char)cp;
+            char key = SpecialFolds.TryGetValue(c, out char special) ? special : char.ToLowerInvariant(char.ToUpperInvariant(c));
+            if (!byKey.TryGetValue(key, out System.Collections.Generic.List<char>? list))
+            {
+                byKey[key] = list = new System.Collections.Generic.List<char>();
+            }
+
+            list.Add(c);
+        }
+
+        var result = new System.Collections.Generic.Dictionary<char, char[]>();
+        foreach (System.Collections.Generic.List<char> list in byKey.Values)
+        {
+            if (list.Count < 2)
+            {
+                continue;
+            }
+
+            char[] group = list.ToArray();
+            foreach (char member in group)
+            {
+                result[member] = group;
             }
         }
 

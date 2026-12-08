@@ -63,8 +63,17 @@ internal sealed class DynamicContext
     public CollationRegistry Collations { get; set; } = CollationRegistry.Default;
 
     /// <summary>Resolves the collation named by <paramref name="uri"/>, raising FOCH0002 if it is not known.</summary>
-    public ICollation ResolveCollation(string uri) =>
-        Collations.Find(uri) ?? throw ErrorCodes.CreateException(ErrorCodes.FOCH0002, "The collation '" + uri + "' is not supported.");
+    public ICollation ResolveCollation(string uri)
+    {
+        ICollation? found = Collations.Find(uri);
+        if (found is null && !Functions.UriResolver.IsAbsolute(uri) && StaticBaseUri is string baseUri && Functions.UriResolver.IsAbsolute(baseUri))
+        {
+            // A relative collation URI is resolved against the static base URI (F&O 1.0 §7.3).
+            found = Collations.Find(Functions.UriResolver.Resolve(uri, baseUri));
+        }
+
+        return found ?? throw ErrorCodes.CreateException(ErrorCodes.FOCH0002, "The collation '" + uri + "' is not supported.");
+    }
 
     /// <summary>The most levels of nested evaluation allowed before XmlZoat raises a catchable error.</summary>
     public int MaxDepth { get; set; } = DefaultMaxDepth;

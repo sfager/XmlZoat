@@ -85,3 +85,41 @@ public class RegexFunctionTests
         Assert.That(ex!.ErrorCode.LocalName, Is.EqualTo(code));
     }
 }
+
+/// <summary>Regular-expression behaviours the QT3 run found wrong (F&amp;O 1.0 §7.6.1).</summary>
+[TestFixture]
+public class RegexConformanceFixTests
+{
+    private static string Run(string expression)
+    {
+        CompiledExpression compiled = XPathCompiler.Compile(expression, new StaticContext());
+        return string.Join("|", compiled.Evaluate(compiled.CreateDynamicContext()).Select(i => i.GetStringValue()));
+    }
+
+    [TestCase("matches('hello world', 'hello\\ sworld', 'x')", "true")]
+    [TestCase("matches('input', '[0-9-.]*/')", "false")]
+    [TestCase("matches('a-b', '^[a-c-x]+$')", "true")]
+    [TestCase("matches('aaa', 'a{2147483647}')", "false")]
+    // An empty line does not exist after the final newline, so ^$ finds no match (flag 'm').
+    [TestCase("matches(concat('abcd', codepoints-to-string(10), 'defg', codepoints-to-string(10)), '^$', 'm')", "false")]
+    [TestCase("matches('', '^$', 'm')", "true")]
+    [TestCase("matches('a\nb', '^b', 'm')", "true")]
+    // Case-insensitive matching includes characters that fold together, such as the Kelvin sign.
+    [TestCase("matches(codepoints-to-string(8490), '[A-Z]', 'i')", "true")]
+    [TestCase("matches(codepoints-to-string(8490), 'k', 'i')", "true")]
+    [TestCase("matches('m', '\\p{Lu}', 'i')", "false")]
+    [TestCase("matches('M', '\\p{Lu}', 'i')", "true")]
+    public void Matches(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    [TestCase("matches('foo', '[^]')")]
+    [TestCase("matches('foo', '[]')")]
+    [TestCase("matches('abcdefghijk', '(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k\\11)')")]
+    [TestCase("matches('abcdefghijj', '(a)(b)(c)(d)(e)(f)(g)(h)(i)(j\\10)')")]
+    public void Matches_WithAnInvalidPattern_RaisesFORX0002(string expression)
+    {
+        var ex = Assert.Catch<XmlZoatException>(() => Run(expression));
+
+        Assert.That(ex!.ErrorCode.LocalName, Is.EqualTo("FORX0002"));
+    }
+}
