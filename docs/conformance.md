@@ -6,7 +6,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 0 | 15340 | 15340 | 2026-12-06 |
+| QT3 | `XP20` | 15081 | 259 | 259 | 2026-12-07 |
 | QT3 | `XQ10` | 0 | 22010 | 22010 | 2026-12-06 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
@@ -28,6 +28,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Name characters | XSD 1.1 Part 2 §3.4.4–3.4.6 | XML 1.0 Fifth Edition `NameStartChar`/`NameChar` for `xs:Name`, `xs:NCName`, `xs:NMTOKEN` and derived types, under both XSD versions. |
 | Unicode version | F&O 1.0 §1.4; XSLT 2.0 §2.6 | The Unicode tables of the .NET runtime (Unicode 15.0 on `net8.0`; older on .NET Framework). Catalog tests pinned to one Unicode version (QT3 `unicode-version`, XSLT `unicode-version` 6.0 and 9.0) are not applicable. |
 | Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
+| QT3 adapter for XPath 2.0 | QT3 catalog `environment`, `assert-xml` | The test set file is the static base URI unless the environment sets one; the implicit timezone is UTC; documents and collections are served only from the environment (`source`, `resource`, `collection`). `assert-xml` is checked by `deep-equal` over parsed nodes, not by serializing; serialization assertions (`assert-serialization`, `serialization-matches`) are not run until the serializer is wired in. |
 | Document order across trees | XDM 1.0 §2.4 | Stable and implementation-dependent: trees order by creation. Within a tree, an element is followed by its namespace nodes (by binding index, `xml` first), then its attributes, then its children. |
 | Expression nesting depth | XPath 2.0 §2 (no limit stated) | The parser accepts 200 levels of nested parentheses, predicates and the like (`ParserOptions.MaxNesting`); the compiler walks at most 1000 levels of AST, so a very long left-nested chain such as 1,000+ operands joined by `or` raises XPST0003 (static) instead of overflowing the stack. Evaluation depth is separately capped by `DynamicContext.MaxDepth` (FOER0000). |
 | Errors found while pre-evaluating | XPath 2.0 §2.3.4 (errors and optimization) | Context-free expressions are pre-evaluated at compile time into constants, but an error raised then is ignored and the expression is left to raise it at run time if it is evaluated, so `if (false) then 1 div 0 else 2` still works. |

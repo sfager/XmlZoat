@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Xml.Linq;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Types.Comparison;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Xml.Parsing;
+
+namespace XmlZoat.Conformance.Harness;
+
+/// <summary>
+/// Runs QT3 test cases against the XPath 2.0 engine (design.md Section 14). A test case's environment
+/// supplies the context item, variables, namespaces, collations and the documents <c>fn:doc</c> and
+/// <c>fn:collection</c> can reach; assertions are checked by evaluating XPath over the result.
+/// </summary>
+public sealed class Qt3XPathEngine : ITestEngine
+{
+    private const string ResultVariable = "result";
+
+    /// <inheritdoc />
+    public EngineResult Execute(ConformanceTestCase testCase, RunProfile profile, CancellationToken cancellationToken)
+    {
+        var setup = new Setup(testCase);
+        string query = QueryText(testCase);
+        try
+        {
+            StaticContext context = setup.CreateStaticContext();
+            var slots = new List<KeyValuePair<int, Item[]>>();
+            foreach (KeyValuePair<string, Item[]> variable in setup.Variables())
+            {
+                slots.Add(new KeyValuePair<int, Item[]>(context.DeclareVariable(new XdmQName(string.Empty, variable.Key)), variable.Value));
+            }
+
+            CompiledExpression compiled = XPathCompiler.Compile(query, context);
+            DynamicContext dynamic = compiled.CreateDynamicContext();
+            dynamic.CancellationToken = cancellationToken;
+            foreach (KeyValuePair<int, Item[]> slot in slots)
+            {
+                dynamic.Variables[slot.Key] = new SequenceValue(slot.Value);
+            }
+
+            if (setup.ContextItem is not null)
+            {
+                dynamic.SetFocus(setup.ContextItem, 1, 1);
+            }
+
+            return EngineResult.Success(new Outcome(compiled.Evaluate(dynamic), setup));
+        }
+        catch (XmlZoatException ex)
+        {
+            return EngineResult.Error(ex.ErrorCode.LocalName, ex.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    public string? Check(Assertion assertion, EngineResult result, ConformanceTestCase testCase)
+    {
+        var outcome = (Outcome)result.Value!;
+        try
+        {
+            switch (assertion)
+            {
+                case ValueAssertion value:
+                    return CheckValue(value, outcome);
+                case XmlAssertion xml when xml.Element.Name.LocalName == "assert-xml":
+                    return CheckXml(xml, outcome);
+                default:
+                    return "Assertion " + assertion.Element.Name.LocalName + " is not supported by the XPath 2.0 adapter.";
+            }
+        }
+        catch (XmlZoatException ex)
+        {
+            return "Evaluating the assertion raised " + ex.ErrorCode.LocalName + ": " + ex.Message;
+        }
+    }
+
+    private static string? CheckValue(ValueAssertion a, Outcome o)
+    {
+        Item[] items = o.Items;
+        switch (a.Kind)
+        {
+            case ValueAssertionKind.Empty:
+                return items.Length == 0 ? null : "Expected the empty sequence but got " + Describe(items);
+
+            case ValueAssertionKind.True:
+                return IsBoolean(o, true) ? null : "Expected true() but got " + Describe(items);
+
+            case ValueAssertionKind.False:
+                return IsBoolean(o, false) ? null : "Expected false() but got " + Describe(items);
+
+            case ValueAssertionKind.Count:
+                return items.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) == a.Text.Trim()
+                    ? null
+                    : "Expected " + a.Text.Trim() + " items but got " + items.Length + ".";
+
+            case ValueAssertionKind.Eq:
+                return Holds(o, "count($result) = 1 and $result eq (" + a.Text + ")") ? null : "Expected " + a.Text + " but got " + Describe(items);
+
+            case ValueAssertionKind.DeepEq:
+                return Holds(o, "deep-equal($result, (" + a.Text + "))") ? null : "Expected (deep-equal) " + a.Text + " but got " + Describe(items);
+
+            case ValueAssertionKind.Permutation:
+                return IsPermutation(o, a.Text) ? null : "Expected a permutation of " + a.Text + " but got " + Describe(items);
+
+            case ValueAssertionKind.Type:
+                return Holds(o, "$result instance of " + a.Text) ? null : "Expected type " + a.Text + " but got " + Describe(items);
+
+            case ValueAssertionKind.XPath:
+                return Holds(o, "boolean(" + a.Text + ")") ? null : "The assertion '" + a.Text.Trim() + "' did not hold for " + Describe(items);
+
+            case ValueAssertionKind.StringValue:
+                string actual = string.Join(" ", items.Select(i => i.GetStringValue()));
+                string expected = a.Text;
+                if (a.NormalizeSpace)
+                {
+                    actual = NormalizeSpace(actual);
+                    expected = NormalizeSpace(expected);
+                }
+
+                return string.Equals(actual, expected, StringComparison.Ordinal) ? null : "Expected string value '" + expected + "' but got '" + actual + "'.";
+
+            default:
+                return "Serialization assertions are not supported by the XPath 2.0 adapter.";
+        }
+    }
+
+    private static string? CheckXml(XmlAssertion a, Outcome o)
+    {
+        Item[] expectedNodes = Evaluate(o, "$w/w/node()", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + a.ExpectedXml + "</w>")) }));
+        if (o.Items.Any(i => i is not NodeItem))
+        {
+            string actual = string.Join(" ", o.Items.Select(i => i.GetStringValue()));
+            string expected = string.Concat(expectedNodes.Select(n => n.GetStringValue()));
+            return actual == expected ? null : "Expected '" + expected + "' but got '" + actual + "'.";
+        }
+
+        Item[] flat = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node() else $i");
+        bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", flat), new KeyValuePair<string, Item[]>("b", expectedNodes));
+        return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml;
+    }
+
+    private static bool IsBoolean(Outcome o, bool value) =>
+        Holds(o, "count($result) = 1 and $result instance of xs:boolean and " + (value ? "$result" : "not($result)"));
+
+    private static bool IsPermutation(Outcome o, string expectedExpression)
+    {
+        Item[] expected = Evaluate(o, "(" + expectedExpression + ")");
+        if (expected.Length != o.Items.Length)
+        {
+            return false;
+        }
+
+        var used = new bool[expected.Length];
+        foreach (Item actual in o.Items)
+        {
+            bool found = false;
+            for (int i = 0; i < expected.Length && !found; i++)
+            {
+                if (!used[i] && Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", new[] { actual }), new KeyValuePair<string, Item[]>("b", new[] { expected[i] })))
+                {
+                    used[i] = true;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool Holds(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)
+    {
+        Item[] r = Evaluate(o, expression, extra);
+        return r.Length == 1 && r[0].GetStringValue() == "true";
+    }
+
+    /// <summary>Evaluates an assertion expression with <c>$result</c> bound to the test's result and any extra variables.</summary>
+    private static Item[] Evaluate(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)
+    {
+        StaticContext context = o.Setup.CreateStaticContext();
+        var bindings = new List<KeyValuePair<int, Item[]>>
+        {
+            new(context.DeclareVariable(new XdmQName(string.Empty, ResultVariable)), o.Items),
+        };
+        foreach (KeyValuePair<string, Item[]> variable in extra)
+        {
+            bindings.Add(new KeyValuePair<int, Item[]>(context.DeclareVariable(new XdmQName(string.Empty, variable.Key)), variable.Value));
+        }
+
+        CompiledExpression compiled = XPathCompiler.Compile(expression, context);
+        DynamicContext dynamic = compiled.CreateDynamicContext();
+        foreach (KeyValuePair<int, Item[]> binding in bindings)
+        {
+            dynamic.Variables[binding.Key] = new SequenceValue(binding.Value);
+        }
+
+        return compiled.Evaluate(dynamic);
+    }
+
+    private static string Describe(Item[] items) =>
+        items.Length == 0 ? "()" : "(" + string.Join(", ", items.Take(5).Select(i => i.GetStringValue())) + (items.Length > 5 ? ", ..." : string.Empty) + ")";
+
+    private static string NormalizeSpace(string s) =>
+        string.Join(" ", s.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string QueryText(ConformanceTestCase testCase)
+    {
+        XElement test = testCase.Element.ElementNamed("test")
+            ?? throw new InvalidOperationException("The test case " + testCase.Name + " has no <test>.");
+        string? file = (string?)test.Attribute("file");
+        return file is null ? test.Value : File.ReadAllText(Path.Combine(testCase.BaseDirectory, file));
+    }
+
+    /// <summary>A successful result: the items, and the environment the assertions evaluate in.</summary>
+    private sealed class Outcome
+    {
+        public Outcome(Item[] items, Setup setup)
+        {
+            Items = items;
+            Setup = setup;
+        }
+
+        public Item[] Items { get; }
+
+        public Setup Setup { get; }
+    }
+
+    /// <summary>The environment of one test case (QT3 catalog <c>&lt;environment&gt;</c>).</summary>
+    private sealed class Setup
+    {
+        private readonly ConformanceTestCase _testCase;
+        private readonly List<KeyValuePair<string, string>> _namespaces = new();
+        private readonly Dictionary<string, string> _documents = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string[]> _collections = new(StringComparer.Ordinal);
+        private readonly List<KeyValuePair<string, string>> _sourceVariables = new();
+        private readonly List<XElement> _params = new();
+        private string? _baseUri;
+        private string? _defaultCollation;
+        private NodeItem? _contextItem;
+
+        public Setup(ConformanceTestCase testCase)
+        {
+            _testCase = testCase;
+            _baseUri = new Uri(Path.Combine(testCase.BaseDirectory, testCase.TestSet + ".xml")).AbsoluteUri;
+            if (testCase.Environment is null)
+            {
+                return;
+            }
+
+            string directory = testCase.Environment.BaseDirectory;
+            foreach (XElement e in testCase.Environment.Element.Elements())
+            {
+                switch (e.Name.LocalName)
+                {
+                    case "namespace":
+                        _namespaces.Add(new KeyValuePair<string, string>((string?)e.Attribute("prefix") ?? string.Empty, (string?)e.Attribute("uri") ?? string.Empty));
+                        break;
+
+                    case "static-base-uri":
+                        string? uri = (string?)e.Attribute("uri");
+                        _baseUri = uri == "#UNDEFINED" ? null : uri;
+                        break;
+
+                    case "collation":
+                        if ((string?)e.Attribute("default") == "true")
+                        {
+                            _defaultCollation = (string?)e.Attribute("uri");
+                        }
+
+                        break;
+
+                    case "param":
+                        if ((string?)e.Attribute("declared") != "false")
+                        {
+                            _params.Add(e);
+                        }
+
+                        break;
+
+                    case "source":
+                        string path = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
+                        string documentUri = (string?)e.Attribute("uri") ?? new Uri(path).AbsoluteUri;
+                        _documents[documentUri] = path;
+                        string role = (string?)e.Attribute("role") ?? string.Empty;
+                        if (role == ".")
+                        {
+                            _contextItem = NodeItem.Root(Load(path, documentUri));
+                        }
+                        else if (role.StartsWith("$", StringComparison.Ordinal))
+                        {
+                            _sourceVariables.Add(new KeyValuePair<string, string>(role.Substring(1), documentUri));
+                        }
+
+                        break;
+
+                    case "resource":
+                        string resourceFile = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
+                        _documents[(string?)e.Attribute("uri") ?? new Uri(resourceFile).AbsoluteUri] = resourceFile;
+                        break;
+
+                    case "collection":
+                        var members = new List<string>();
+                        foreach (XElement s in e.ElementsNamed("source"))
+                        {
+                            string memberPath = Path.GetFullPath(Path.Combine(directory, (string?)s.Attribute("file") ?? string.Empty));
+                            string memberUri = (string?)s.Attribute("uri") ?? new Uri(memberPath).AbsoluteUri;
+                            _documents[memberUri] = memberPath;
+                            members.Add(memberUri);
+                        }
+
+                        _collections[(string?)e.Attribute("uri") ?? string.Empty] = members.ToArray();
+                        break;
+                }
+            }
+        }
+
+        public NodeItem? ContextItem => _contextItem;
+
+        public StaticContext CreateStaticContext()
+        {
+            var context = new StaticContext { BaseUri = _baseUri };
+            foreach (KeyValuePair<string, string> ns in _namespaces)
+            {
+                context.DeclareNamespace(ns.Key, ns.Value);
+            }
+
+            if (_defaultCollation is not null && context.Collations.Find(_defaultCollation) is ICollation collation)
+            {
+                context.DefaultCollation = collation;
+            }
+
+            var resolver = new CatalogResolver(_documents, _collections);
+            context.ResourceResolver = resolver;
+            context.CollectionResolver = resolver;
+            return context;
+        }
+
+        /// <summary>The variables the environment defines: documents bound by <c>source role="$x"</c>, and params.</summary>
+        public IEnumerable<KeyValuePair<string, Item[]>> Variables()
+        {
+            foreach (KeyValuePair<string, string> v in _sourceVariables)
+            {
+                yield return new KeyValuePair<string, Item[]>(v.Key, new Item[] { NodeItem.Root(Load(_documents[v.Value], v.Value)) });
+            }
+
+            foreach (XElement p in _params)
+            {
+                string name = (string?)p.Attribute("name") ?? string.Empty;
+                string select = (string?)p.Attribute("select") ?? "()";
+                StaticContext context = CreateStaticContext();
+                CompiledExpression compiled = XPathCompiler.Compile(select, context);
+                yield return new KeyValuePair<string, Item[]>(name, compiled.Evaluate(compiled.CreateDynamicContext()));
+            }
+
+        }
+
+        private static XmlZoat.Core.Trees.TinyTree Load(string path, string baseUri)
+        {
+            using FileStream stream = File.OpenRead(path);
+            return XmlReaderParser.Load(stream, baseUri);
+        }
+    }
+
+    /// <summary>Serves the documents and collections a test case's environment declares, and nothing else.</summary>
+    private sealed class CatalogResolver : IResourceResolver, ICollectionResolver
+    {
+        private readonly Dictionary<string, string> _documents;
+        private readonly Dictionary<string, string[]> _collections;
+
+        public CatalogResolver(Dictionary<string, string> documents, Dictionary<string, string[]> collections)
+        {
+            _documents = documents;
+            _collections = collections;
+        }
+
+        public Stream? Open(ResourceRequest request) =>
+            _documents.TryGetValue(request.AbsoluteUri, out string? path) && File.Exists(path) ? File.OpenRead(path) : null;
+
+        public IReadOnlyList<string>? ResolveCollection(string? collectionUri) =>
+            _collections.TryGetValue(collectionUri ?? string.Empty, out string[]? members) ? members : null;
+    }
+}

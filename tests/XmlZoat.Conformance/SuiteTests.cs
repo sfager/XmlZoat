@@ -16,7 +16,7 @@ public class SuiteTests
     /// <summary>The engine adapter for each run. Each phase swaps its stand-in for a real adapter.</summary>
     private static ITestEngine EngineFor(RunProfile profile) => profile.Run switch
     {
-        "xp20" => new UnimplementedEngine("XPath 2.0 is built in Phase 2 (docs/design.md Section 15)."),
+        "xp20" => new Qt3XPathEngine(),
         "xq10" => new UnimplementedEngine("XQuery 1.0 is built in Phase 4 (docs/design.md Section 15)."),
         "xslt20" => new UnimplementedEngine("XSLT 2.0 is built in Phase 5 (docs/design.md Section 15)."),
         _ => new UnimplementedEngine("XSLT 1.0 mode is built in Phase 5b (docs/design.md Section 15)."),
