@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
@@ -39,6 +40,15 @@ internal sealed class DynamicContext
 
     /// <summary>The static base URI (XPath 2.0 §2.1.1), or null when none is defined.</summary>
     public string? StaticBaseUri { get; set; }
+
+    /// <summary>Fetches the documents <c>fn:doc</c> and <c>fn:collection</c> read. The default allows nothing.</summary>
+    public IResourceResolver ResourceResolver { get; set; } = DenyAllResourceResolver.Instance;
+
+    /// <summary>Supplies the contents of collections for <c>fn:collection</c>; null means no collection exists.</summary>
+    public ICollectionResolver? CollectionResolver { get; set; }
+
+    /// <summary>The documents loaded during this execution, so <c>fn:doc</c> returns the same node for the same URI (F&amp;O 1.0 §15.5.4).</summary>
+    internal Dictionary<string, NodeItem> DocumentPool { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Receives the label and value of each <c>fn:trace</c> call; null discards them (F&amp;O 1.0 §3.2.2, output is implementation-dependent).</summary>
     public Action<string, Item[]>? TraceHandler { get; set; }

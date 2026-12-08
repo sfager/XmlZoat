@@ -46,6 +46,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Year components | F&O 1.0 §10.5.2 | `year-from-*` returns the lexical year, so under XSD 1.0 year 1 BC is `-1`; under XSD 1.1 it is `0`. | Follows the configured XSD version. |
 | URI reference validity | F&O 1.0 §8.1 | `resolve-uri` raises `FORG0002` only when the base is not absolute; it does not otherwise validate the characters of either argument. | `xs:anyURI` is accepted leniently throughout XmlZoat, as the spec permits. |
 | `fn:trace` output | F&O 1.0 §3.2.1 | Trace output goes to `DynamicContext.TraceHandler`; with no handler it is discarded. | The spec leaves the destination implementation-dependent. |
+| `fn:doc` fragments and failures | F&O 1.0 §15.5.4 | A fragment identifier is dropped before the fetch, so `doc('a.xml#x')` is `doc('a.xml')`. A relative URI with no static base URI raises `FODC0005`; a missing, denied or non-well-formed document raises `FODC0002`. `doc-available` returns false for all of these. | The spec leaves fragment handling implementation-defined; a denied fetch is indistinguishable from a missing one on purpose. |
+| `fn:collection` | F&O 1.0 §15.5.6 | Collections come from `ICollectionResolver`; with none configured, every collection (including the default) raises `FODC0004`. Duplicate URIs in a collection yield one node. | Collection contents are implementation-defined. |
 | `fn:id` and `fn:idref` | F&O 1.0 §15.5.2–§15.5.3 | ID and IDREF values come from `xml:id`, DTD-declared attribute types and schema-assigned element types; `FODC0001` is raised when the tree's root is not a document node. | Follows the spec's use of the `is-id` and `is-idrefs` properties. |
 
 ## Deviations

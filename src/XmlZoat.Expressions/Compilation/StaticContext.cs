@@ -153,6 +153,12 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The statically known collations, which a collation argument may name.</summary>
     public CollationRegistry Collations { get; set; } = CollationRegistry.CreateDefault();
 
+    /// <summary>The resolver given to each dynamic context created from this static context.</summary>
+    public IResourceResolver? ResourceResolver { get; set; }
+
+    /// <summary>The collection resolver given to each dynamic context created from this static context.</summary>
+    public ICollectionResolver? CollectionResolver { get; set; }
+
     /// <summary>The functions available.</summary>
     public FunctionLibrary Functions { get; set; } = new(XmlZoat.Expressions.Functions.StandardFunctions.Library);
 

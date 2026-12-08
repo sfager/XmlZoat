@@ -126,6 +126,12 @@ internal static class ErrorCodes
     /// <summary>The root of the tree is not a document node (<c>fn:id</c>, <c>fn:idref</c>; F&amp;O 1.0 §15.5.5).</summary>
     public static readonly XdmQName FODC0001 = Err("FODC0001");
 
+    /// <summary>Invalid argument to <c>fn:collection</c>, or no such collection (F&amp;O 1.0 §15.5.6).</summary>
+    public static readonly XdmQName FODC0004 = Err("FODC0004");
+
+    /// <summary>Invalid argument to <c>fn:doc</c> or <c>fn:doc-available</c> (F&amp;O 1.0 §15.5.4).</summary>
+    public static readonly XdmQName FODC0005 = Err("FODC0005");
+
     private static XdmQName Err(string local) => new("err", Names.NamespaceUris.Err, local);
 
     /// <summary>
