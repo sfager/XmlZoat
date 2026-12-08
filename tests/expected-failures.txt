@@ -7,8 +7,269 @@
 #
 # A failing test that is not listed fails CI. A test listed by exact id that passes also fails CI
 # until its line is removed.
+#
+# qt3/xp20: the first full run of the QT3 adapter (Phase 2). Each entry lists the failure message as its reason;
+# group them by cause and fix them in the next slices (normalize-unicode, nilled, element-with-id, casts, range bounds, doc/collection environments).
 
-qt3/xp20/* | Phase 2 (XPath 2.0) not implemented yet
+qt3/xp20/app-FunctxFn/functx-fn-normalize-unicode-1 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/app-FunctxFn/functx-fn-normalize-unicode-2 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/app-FunctxFn/functx-fn-normalize-unicode-all | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/app-FunctxFn/functx-fn-resolve-uri-all | Unexpected error FORG0002: The base URI '../base' is not an absolute URI.
+qt3/xp20/fn-adjust-date-to-timezone/K-AdjDateToTimezoneFunc-10 | Expected true() but got (false)
+qt3/xp20/fn-adjust-date-to-timezone/K-AdjDateToTimezoneFunc-12 | Expected true() but got (false)
+qt3/xp20/fn-codepoint-equal/fn-codepoint-equal-22 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-codepoints-to-string/K-CodepointToStringFunc-11b | Unexpected error FOCH0001: The value 11 is not the code point of a valid XML character.
+qt3/xp20/fn-codepoints-to-string/K-CodepointToStringFunc-12b | Unexpected error FOCH0001: The value 12 is not the code point of a valid XML character.
+qt3/xp20/fn-codepoints-to-string/K-CodepointToStringFunc-8a | Unexpected error FOCH0001: The value 8 is not the code point of a valid XML character.
+qt3/xp20/fn-collection/collection-010 | None of the alternatives held: Unexpected error FODC0004: The collection 'file:///C:/Code/dotnet/XmlZoat/tests
+qt3/xp20/fn-collection/collection-900 | Expected error FODC0002 but got FODC0004: The collection 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/n
+qt3/xp20/fn-collection/collection-901 | Expected error FODC0002 but got FODC0004: There is no default collection.
+qt3/xp20/fn-collection/collection-903 | Expected error FODC0002 but got FODC0004: There is no default collection.
+qt3/xp20/fn-collection/fn-collection-2 | Expected error FODC0002 but got FODC0004: The collection 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/t
+qt3/xp20/fn-collection/fn-collection-4 | Unexpected error XPST0008: The variable $collection-uri is not declared.
+qt3/xp20/fn-collection/fn-collection-5 | Unexpected error XPST0008: The variable $collection-uri is not declared.
+qt3/xp20/fn-collection/fn-collection-7 | None of the alternatives held: Unexpected error XPST0008: The variable $collection-uri is not declared. \/ Exp
+qt3/xp20/fn-collection/fn-collection-8 | None of the alternatives held: Unexpected error XPST0008: The variable $collection-uri is not declared. \/ Une
+qt3/xp20/fn-doc/K2-SeqDocFunc-14 | Expected error FODC0005 but got FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/:/'
+qt3/xp20/fn-doc/K2-SeqDocFunc-4 | Expected error FODC0002 but got FODC0005: The relative URI '/example.com/example.org/does/not/exist/doesNotExi
+qt3/xp20/fn-doc/fn-doc-15 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-16 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-18 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-19 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-20 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-21 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-22 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-24 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/SpaceBracket.xm
+qt3/xp20/fn-doc/fn-doc-25 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/HighUnicode.xml
+qt3/xp20/fn-doc/fn-doc-26 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/HighUnicode2.xm
+qt3/xp20/fn-doc/fn-doc-29 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/NamespaceSuppli
+qt3/xp20/fn-doc/fn-doc-32 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/Books2.xml' cou
+qt3/xp20/fn-doc/fn-doc-34 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/0x010D.xml' cou
+qt3/xp20/fn-doc/fn-doc-36 | Unexpected error FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/id/builtinEntities
+qt3/xp20/fn-doc/fn-doc-5 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-doc/fn-doc-6 | Unexpected error XPST0008: The variable $works is not declared.
+qt3/xp20/fn-doc/fn-doc-7 | Unexpected error XPST0008: The variable $uri is not declared.
+qt3/xp20/fn-document-uri/K-DocumentURIFunc-2 | Expected error XPST0017 but got XPDY0002: The context item is absent.
+qt3/xp20/fn-document-uri/fn-document-uri-12 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-document-uri/fn-document-uri-15 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-document-uri/fn-document-uri-16 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-document-uri/fn-document-uri-17 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-document-uri/fn-document-uri-18 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-document-uri/fn-document-uri-19 | None of the alternatives held: Unexpected error XPST0008: The variable $uri is not declared. \/ Unexpected err
+qt3/xp20/fn-element-with-id/fn-element-with-id-1 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
+qt3/xp20/fn-element-with-id/fn-element-with-id-2 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
+qt3/xp20/fn-element-with-id/fn-element-with-id-3 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
+qt3/xp20/fn-element-with-id/fn-element-with-id-4 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
+qt3/xp20/fn-element-with-id/fn-element-with-id-5 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
+qt3/xp20/fn-floor/fn-floor-float-6 | Expected -12345679e0 but got (-1.2345678E7)
+qt3/xp20/fn-generate-id/generate-id-007 | Unexpected error XPST0017: There is no function named generate-id in the static context.
+qt3/xp20/fn-generate-id/generate-id-011 | Unexpected error XPST0003: Unexpected text after the end of the expression but found '$nodes := ...'.
+qt3/xp20/fn-generate-id/generate-id-018 | Unexpected error XPST0017: There is no function named generate-id in the static context.
+qt3/xp20/fn-in-scope-prefixes/fn-in-scope-prefixes-27 | Unhandled XmlZoatDynamicException: Version number '1.1' is invalid. Line 1, position 16.
+qt3/xp20/fn-in-scope-prefixes/fn-in-scope-prefixes-28 | Unhandled XmlZoatDynamicException: Version number '1.1' is invalid. Line 1, position 16.
+qt3/xp20/fn-in-scope-prefixes/fn-in-scope-prefixes-29 | Unhandled XmlZoatDynamicException: Version number '1.1' is invalid. Line 1, position 16.
+qt3/xp20/fn-in-scope-prefixes/fn-in-scope-prefixes-30 | Unhandled XmlZoatDynamicException: Version number '1.1' is invalid. Line 1, position 16.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc001 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc002 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc003 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc004 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc005 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc010 | Expected error XPTY0004 but the test succeeded.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc018 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc019 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc020 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-local-name-from-QName/LocalNameFromQNameFunc021 | Expected error XPTY0004 but the test succeeded.
+qt3/xp20/fn-lower-case/fn-lower-case-21 | Expected (deep-equal) 105, 775 but got (304)
+qt3/xp20/fn-matches/K2-MatchesFunc-1 | Unexpected error FORX0002: Invalid regular expression 'hello\ sworld': '\ ' is not a valid escape (at position
+qt3/xp20/fn-matches/K2-MatchesFunc-16 | Unexpected error FORX0002: Invalid regular expression '[0-9-.]*/': a '-' in the middle of a class must be esca
+qt3/xp20/fn-matches/caselessmatch04 | Expected true() but got (false)
+qt3/xp20/fn-matches/caselessmatch05 | Expected true() but got (false)
+qt3/xp20/fn-matches/caselessmatch06 | Expected true() but got (false)
+qt3/xp20/fn-matches/caselessmatch07 | Expected true() but got (false)
+qt3/xp20/fn-matches/caselessmatch14 | Expected false() but got (true)
+qt3/xp20/fn-matches/cbcl-matches-001 | Expected error FORX0002 but the test succeeded.
+qt3/xp20/fn-matches/cbcl-matches-038 | Unexpected error FORX0002: Invalid regular expression 'a{2147483647}': a quantifier is too large (at position 
+qt3/xp20/fn-matches/fn-matches-26 | Expected false() but got (true)
+qt3/xp20/fn-matches/fn-matches-37 | Expected error FORX0002 but the test succeeded.
+qt3/xp20/fn-matches/fn-matches-38 | Expected error FORX0002 but the test succeeded.
+qt3/xp20/fn-matches/fn-matchesErr-5 | Expected error FORX0002 but the test succeeded.
+qt3/xp20/fn-max/K-SeqMAXFunc-38 | Expected error FORG0006 but the test succeeded.
+qt3/xp20/fn-max/fn-max-17 | Expected type xs:anyURI but got (http://b.com)
+qt3/xp20/fn-max/fn-max-9 | None of the alternatives held: Expected error FORG0006 but the test succeeded. \/ Expected error XPTY0004 but 
+qt3/xp20/fn-min/K-SeqMINFunc-38 | Expected error FORG0006 but the test succeeded.
+qt3/xp20/fn-min/fn-min-17 | Expected type xs:anyURI but got (http://a.com)
+qt3/xp20/fn-min/fn-min-9 | None of the alternatives held: Expected error FORG0006 but the test succeeded. \/ Expected error XPTY0004 but 
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc001 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc002 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc003 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc004 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc005 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc010 | Expected error XPTY0004 but the test succeeded.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc018 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc019 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc020 | Unexpected error FORG0005: fn:exactly-one was called with a sequence of 0 items.
+qt3/xp20/fn-namespace-uri-from-QName/NamespaceURIFromQNameFunc021 | Expected error XPTY0004 but the test succeeded.
+qt3/xp20/fn-nilled/K-NilledFunc-3 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/K-NilledFunc-4 | Expected error XPTY0004 but got XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-1 | Unexpected error XPST0017: There is no function named fn:nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-2 | Unexpected error XPST0017: There is no function named fn:nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-3 | Unexpected error XPST0017: There is no function named fn:nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-31 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-32 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-33 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-34 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-35 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-42 | Expected true() but got (false)
+qt3/xp20/fn-nilled/fn-nilled-43 | Expected true() but got (false)
+qt3/xp20/fn-nilled/fn-nilled-46 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-nilled/fn-nilled-50 | Unexpected error XPST0017: There is no function named nilled in the static context.
+qt3/xp20/fn-normalize-space/fn-normalize-space-23 | Expected "ns:barns:bar2ns:barDerivurn1test1test2" but got (ns:bar ns:bar2 ns:barDeriv urn1 test1 test2)
+qt3/xp20/fn-normalize-space/fn-normalize-space-24 | Expected error FOTY0012 but the test succeeded.
+qt3/xp20/fn-normalize-space/fn-normalize-space-25 | Unexpected error XPTY0004: The argument does not match the required type: xs:date is not xs:string.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-10 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-11 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-12 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-13 | None of the alternatives held: Expected error FOER0000 but got XPST0017: There is no function named normalize-
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-3 | Expected error FOCH0003 but got XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-4 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-5 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-6 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-7 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-8 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/K-NormalizeUnicodeFunc-9 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-001 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-002 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-003 | Expected error FOCH0003 but got XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-004 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-005 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/cbcl-fn-normalize-unicode-006 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-1 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-10 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-2 | Expected error FOCH0003 but got XPST0017: There is no function named fn:normalize-unicode in the static contex
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-3 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-4 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-5 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-6 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-7 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-8 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode-9 | Unexpected error XPST0017: There is no function named fn:normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-1 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-2 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-3 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-4 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-5 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-6 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode1args-7 | Expected error XPTY0004 but got XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-1 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-2 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-3 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-4 | Unexpected error XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-5 | Expected error XPTY0004 but got XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-normalize-unicode/fn-normalize-unicode2args-6 | Expected error XPTY0004 but got XPST0017: There is no function named normalize-unicode in the static context.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-16 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-17 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-18 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-19 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-20 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-21 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-22 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-23 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-25 | Unexpected error FORG0002: The base URI 'b.html' is not an absolute URI.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-26 | Expected error FORG0002 but the test succeeded.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-3 | Expected error FORG0002 but the test succeeded.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-4 | Expected error FORG0002 but the test succeeded.
+qt3/xp20/fn-resolve-uri/fn-resolve-uri-5 | Unexpected error FORG0002: The base URI '' is not an absolute URI.
+qt3/xp20/fn-root/fn-root-14 | The result is not equal to the expected XML <langs>  <para xml:lang="en"/>  <div xml:lang="en"><para>And now, 
+qt3/xp20/fn-root/fn-root-15 | The result is not equal to the expected XML <langs>  <para xml:lang="en"/>  <div xml:lang="en"><para>And now, 
+qt3/xp20/fn-string-length/fn-string-length-22 | Expected 38 but got (55)
+qt3/xp20/fn-string-length/fn-string-length-23 | Expected error FOTY0012 but the test succeeded.
+qt3/xp20/fn-string-length/fn-string-length-24 | Unexpected error XPTY0004: The argument does not match the required type: xs:integer is not xs:string.
+qt3/xp20/fn-string/fn-string-22 | Expected "ns:barns:bar2ns:barDerivurn1test1test2" but got (      ns:bar  ns:bar2  ns:barDeriv  urn1  test1  te
+qt3/xp20/fn-subsequence/cbcl-subsequence-004 | Expected string value '10' but got '0'.
+qt3/xp20/fn-substring-after/fn-substring-after-23 | Unexpected error FOCH0002: The collation 'collation/codepoint' is not supported.
+qt3/xp20/fn-substring-before/fn-substring-before-23 | Unexpected error FOCH0002: The collation 'collation/codepoint' is not supported.
+qt3/xp20/fn-upper-case/fn-upper-case-18 | Expected (deep-equal)              160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 
+qt3/xp20/fn-upper-case/fn-upper-case-21 | Expected (deep-equal) 83, 83 but got (223)
+qt3/xp20/fn-upper-case/fn-upper-case-22 | Expected (deep-equal) 1348, 1341 but got (64279)
+qt3/xp20/op-divide-dayTimeDuration-by-dayTimeDuration/cbcl-divide-dayTimeDuration-by-dayTimeDuration-002 | Unhandled OverflowException: Value was either too large or too small for a Decimal.
+qt3/xp20/op-divide-dayTimeDuration/K-DayTimeDurationDivide-2 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-divide-dayTimeDuration/K-DayTimeDurationDivide-3 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-divide-dayTimeDuration/op-divide-dayTimeDuration2args-1 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-divide-dayTimeDuration/op-divide-dayTimeDuration2args-2 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-divide-dayTimeDuration/op-divide-dayTimeDuration2args-3 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-divide-dayTimeDuration/op-divide-dayTimeDuration2args-5 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-multiply-dayTimeDuration/op-multiply-dayTimeDuration2args-1 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-multiply-dayTimeDuration/op-multiply-dayTimeDuration2args-5 | Unexpected error FODT0002: Overflow in a duration calculation.
+qt3/xp20/op-to/RangeExpr-409 | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-409a | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-409b | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-409c | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-409d | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-409e | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411 | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411a | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411b | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411c | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411d | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/op-to/RangeExpr-411e | Unexpected error FOAR0002: The bound of a range is outside the supported integer range.
+qt3/xp20/prod-AxisStep/Axes046-1 | Expected 1 but got (3)
+qt3/xp20/prod-AxisStep/Axes046-2 | Expected 7 but got (15)
+qt3/xp20/prod-AxisStep/Axes049-1 | Expected 1 but got (3)
+qt3/xp20/prod-AxisStep/Axes049-2 | Expected 7 but got (15)
+qt3/xp20/prod-AxisStep/Axes058-1 | Expected 1 but got (2)
+qt3/xp20/prod-AxisStep/Axes058-2 | Expected 56 but got (58)
+qt3/xp20/prod-AxisStep/Axes058-3 | Expected 58 but got (66)
+qt3/xp20/prod-AxisStep/Axes061-1 | Expected 57 but got (59)
+qt3/xp20/prod-AxisStep/Axes061-2 | Expected 59 but got (67)
+qt3/xp20/prod-AxisStep/Axes064-1 | Expected 1 but got (2)
+qt3/xp20/prod-AxisStep/Axes064-2 | Expected 56 but got (58)
+qt3/xp20/prod-AxisStep/Axes064-3 | Expected 58 but got (66)
+qt3/xp20/prod-AxisStep/Axes067-1 | Expected 1 but got (2)
+qt3/xp20/prod-AxisStep/Axes067-2 | Expected 56 but got (58)
+qt3/xp20/prod-AxisStep/Axes067-3 | Expected 58 but got (66)
+qt3/xp20/prod-AxisStep/Axes073-1 | Expected 57 but got (59)
+qt3/xp20/prod-AxisStep/Axes073-2 | Expected 59 but got (67)
+qt3/xp20/prod-CastExpr/CastAs206 | Expected string value '-0.00175' but got '-0.0017499999'.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1469 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1470 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1471 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1472 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1473 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1474 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1475 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1476 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1477 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1478 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1479 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1480 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1481 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1482 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1483 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1484 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1485 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1486 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1487 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1488 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1489 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-1490 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-65 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K-SeqExprCast-66 | Expected error XPST0017 but got XPST0080: Cannot construct a value of the abstract type xs:NOTATION.
+qt3/xp20/prod-CastExpr/K2-SeqExprCast-180 | Expected error XPST0017 but got XPST0051: 'xs:name' is not an atomic type in the in-scope schema types.
+qt3/xp20/prod-CastExpr/K2-SeqExprCast-201 | Expected string value 'http://example.com/defelementns' but got ''.
+qt3/xp20/prod-CastExpr/K2-SeqExprCast-211 | Expected error XPST0017 but got XPST0051: 'xs:anyAtomic' is not an atomic type in the in-scope schema types.
+qt3/xp20/prod-CastExpr/K2-SeqExprCast-212 | Expected error XPST0017 but got XPST0051: 'xs:anyAtomic' is not an atomic type in the in-scope schema types.
+qt3/xp20/prod-CastExpr/K2-SeqExprCast-332 | Expected error XPST0017 but got XPST0051: 'xs:unsignedInteger' is not an atomic type in the in-scope schema ty
+qt3/xp20/prod-CastableExpr/CastableAs648 | Expected false() but got (true)
+qt3/xp20/prod-FunctionCall/function-call-reserved-function-names-022 | Unhandled NullReferenceException: Object reference not set to an instance of an object.
+qt3/xp20/prod-Literal/K2-Literals-6 | None of the alternatives held: Unexpected error XPST0003: The numeric literal '9999999999999999999999999999999
+qt3/xp20/prod-NameTest/K2-NameTest-35 | Expected error XPST0081 but got XPST0008: schema-element(notDeclared:ncname) names a declaration that is not i
+qt3/xp20/prod-NameTest/K2-NameTest-36 | Expected error XPST0081 but got XPST0008: schema-attribute(notDeclared:ncname) names a declaration that is not
+qt3/xp20/prod-NodeTest/K2-NodeTest-25 | Expected error XPST0081 but got XPST0008: schema-element(notBound:ncname) names a declaration that is not in t
+qt3/xp20/prod-NodeTest/K2-NodeTest-26 | Expected error XPST0081 but got XPST0008: schema-element(notBound:ncname) names a declaration that is not in t
+qt3/xp20/prod-NodeTest/K2-NodeTest-27 | Expected error XPST0081 but got XPST0008: schema-attribute(notBound:ncname) names a declaration that is not in
+qt3/xp20/prod-NodeTest/K2-NodeTest-7 | Unhandled NullReferenceException: Object reference not set to an instance of an object.
+qt3/xp20/prod-Predicate/predicates-11 | The result is not equal to the expected XML <float>1267.43233E12</float>
+qt3/xp20/prod-Predicate/predicatesns-11 | The result is not equal to the expected XML <float>1267.43233E12</float>
 qt3/xq10/* | Phase 4 (XQuery 1.0) not implemented yet
 xslt/xslt20/* | Phase 5 (XSLT 2.0) not implemented yet
 xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet
