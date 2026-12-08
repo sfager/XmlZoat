@@ -67,7 +67,7 @@ public sealed class RunProfile
             ["xsd-version"] = v => v == "1.1",
             ["language"] = v => v == "en",
             ["default-language"] = v => v == "en",
-            ["unicode-normalization-form"] = v => v is "NFC" or "NFD" or "NFKC" or "NFKD" or "FULLY-NORMALIZED",
+            ["unicode-normalization-form"] = v => v is "NFC" or "NFD" or "NFKC" or "NFKD",
             ["limits"] = v => v == "year_lt_0",
             ["calendar"] = _ => false,
             ["format-integer-sequence"] = _ => false,

@@ -108,7 +108,7 @@ internal static partial class StandardFunctions
         IReadOnlyList<string>? documents = c.CollectionResolver?.ResolveCollection(collectionUri);
         if (documents is null)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.FODC0004, collectionUri is null ? "There is no default collection." : "The collection '" + collectionUri + "' does not exist.");
+            throw ErrorCodes.CreateException(ErrorCodes.FODC0002, collectionUri is null ? "There is no default collection." : "The collection '" + collectionUri + "' does not exist.");
         }
 
         var nodes = new List<NodeItem>(documents.Count);

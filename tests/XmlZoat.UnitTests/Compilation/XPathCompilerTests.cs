@@ -182,7 +182,7 @@ public class XPathCompilerTests
     }
 
     [TestCase("1 cast as xs:anyAtomicType", "XPST0080")]
-    [TestCase("xs:foo('1')", "XPST0051")]
+    [TestCase("xs:foo('1')", "XPST0017")]
     [TestCase("1 cast as xs:nope", "XPST0051")]
     [TestCase("$undeclared", "XPST0008")]
     [TestCase("nosuch()", "XPST0017")]

@@ -143,6 +143,22 @@ internal static partial class StandardFunctions
 
         string rel = relative.GetStringValue();
         string? baseUri = explicitBase ?? staticBase;
+        if (!UriResolver.IsValidReference(rel))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FORG0002, "'" + rel + "' is not a valid URI reference.");
+        }
+
+        // An absolute reference resolves to itself; the base is not consulted (F&O 1.0 §8.1, RFC 3986 §5.2.2).
+        if (UriResolver.IsAbsolute(rel))
+        {
+            return new StringValue(rel, BuiltInTypes.AnyURI);
+        }
+
+        if (baseUri is not null && (!UriResolver.IsValidReference(baseUri) || baseUri.IndexOf('#') >= 0))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FORG0002, "The base URI '" + baseUri + "' is not a valid base URI.");
+        }
+
         if (baseUri is null)
         {
             if (UriResolver.IsAbsolute(rel))

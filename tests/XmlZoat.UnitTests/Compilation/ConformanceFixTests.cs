@@ -1,0 +1,87 @@
+using System.Linq;
+using XmlZoat.Expressions.Compilation;
+
+namespace XmlZoat.UnitTests.Compilation;
+
+/// <summary>Behaviours the QT3 XPath 2.0 run found missing or wrong, each pinned with a unit test.</summary>
+[TestFixture]
+public class ConformanceFixTests
+{
+    private static string Run(string expression, string? baseUri = null)
+    {
+        var context = new StaticContext { BaseUri = baseUri };
+        CompiledExpression compiled = XPathCompiler.Compile(expression, context);
+        return string.Join("|", compiled.Evaluate(compiled.CreateDynamicContext()).Select(i => i.GetStringValue()));
+    }
+
+    private static string ErrorOf(string expression)
+    {
+        var ex = Assert.Catch<XmlZoatException>(() => Run(expression, "http://example.com/base/"));
+        return ex!.ErrorCode.LocalName;
+    }
+
+    // F&O 1.0 §7.4.6: fn:normalize-unicode.
+    [TestCase("string-to-codepoints(normalize-unicode('Å'))", "197")]
+    [TestCase("string-to-codepoints(normalize-unicode('Å', 'NFD'))", "65|778")]
+    [TestCase("string-to-codepoints(normalize-unicode('Å', ' nfd '))", "65|778")]
+    [TestCase("string-to-codepoints(normalize-unicode('ﬁ', 'NFKC'))", "102|105")]
+    [TestCase("normalize-unicode((), 'NFC')", "")]
+    [TestCase("string-to-codepoints(normalize-unicode('Å', ''))", "65|778")]
+    public void NormalizeUnicode(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    [TestCase("normalize-unicode('a', 'FULLY-NORMALIZED')")]
+    [TestCase("normalize-unicode('a', 'NFX')")]
+    public void NormalizeUnicode_WithAnUnsupportedForm_RaisesFOCH0003(string expression) =>
+        Assert.That(ErrorOf(expression), Is.EqualTo("FOCH0003"));
+
+    // F&O 1.0 §14.2: fn:nilled.
+    [TestCase("count(nilled(()))", "0")]
+    public void Nilled(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    // XPath 2.0 §3.3: ranges are xs:integer, which is unbounded.
+    [TestCase("1000000000000000000000 to 1000000000000000000002", "1000000000000000000000|1000000000000000000001|1000000000000000000002")]
+    [TestCase("-1000000000000000000001 to -1000000000000000000000", "-1000000000000000000001|-1000000000000000000000")]
+    [TestCase("9223372036854775806 to 9223372036854775809", "9223372036854775806|9223372036854775807|9223372036854775808|9223372036854775809")]
+    [TestCase("1000000000000000000000 = 1000000000000000000000 to 1000000000000010000003", "true")]
+    [TestCase("1000000000000000020001 = 1000000000000000000000 to 1000000000000010000003", "true")]
+    [TestCase("1000000000000000000000 < 1000000000000000000000 to 1000000000000500000003", "true")]
+    public void Ranges_BeyondLong(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    // F&O 1.0 §10.6.4–§10.6.7: scaling a day-time duration.
+    [TestCase("xs:dayTimeDuration('P3D') div xs:double('INF')", "PT0S")]
+    [TestCase("xs:dayTimeDuration('P3D') div xs:double('-INF')", "PT0S")]
+    [TestCase("xs:dayTimeDuration('PT0S') div xs:double('1.7976931348623157E308')", "PT0S")]
+    [TestCase("xs:dayTimeDuration('PT0S') * xs:double('-1.7976931348623157E308')", "PT0S")]
+    public void DayTimeDuration_Scaling(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    [TestCase("xs:dayTimeDuration('P3D') * xs:double('INF')", "FODT0002")]
+    [TestCase("xs:dayTimeDuration('P9223372036854775807D') div xs:dayTimeDuration('PT0.000000001S')", "FOAR0002")]
+    public void DayTimeDuration_Overflow(string expression, string code) =>
+        Assert.That(ErrorOf(expression), Is.EqualTo(code));
+
+    // F&O 1.0 §8.1: fn:resolve-uri.
+    [TestCase("resolve-uri('http://www.example.com/a', '')", "http://www.example.com/a")]
+    [TestCase("resolve-uri('http://www.example.com/a.html', 'b.html')", "http://www.example.com/a.html")]
+    [TestCase("resolve-uri('c', 'http://example.com/a/b')", "http://example.com/a/c")]
+    public void ResolveUri(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    [TestCase("resolve-uri(':', 'http://www.example.com/')")]
+    [TestCase("resolve-uri('x', 'http:%%')")]
+    [TestCase("resolve-uri('b.html', 'http://www.example.com/a.html#fragment')")]
+    [TestCase("resolve-uri('b.html', 'a/relative/base')")]
+    public void ResolveUri_WithInvalidArguments_RaisesFORG0002(string expression) =>
+        Assert.That(ErrorOf(expression), Is.EqualTo("FORG0002"));
+
+    // XPath 2.0 §3.1.5: there is no constructor function for a name that is not a concrete atomic type.
+    [TestCase("xs:NOTATION('a:b')")]
+    [TestCase("xs:anyAtomic('1')")]
+    [TestCase("xs:anyAtomicType('1')")]
+    [TestCase("xs:unsignedInteger(1)")]
+    public void ConstructorFunction_ForANonType_RaisesXPST0017(string expression) =>
+        Assert.That(ErrorOf(expression), Is.EqualTo("XPST0017"));
+}

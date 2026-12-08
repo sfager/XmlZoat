@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
@@ -225,17 +226,28 @@ internal sealed class RangeExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
-        if (!TryBound(_from, context, out long from) | !TryBound(_to, context, out long to) || from > to)
+        if (!TryBound(_from, context, out BigInteger from) | !TryBound(_to, context, out BigInteger to) || from > to)
         {
             return SequenceIterator.Empty;
         }
 
-        return from == to ? SequenceIterator.Of(IntegerValue.Of(from)) : new RangeIterator(from, to);
+        if (from == to)
+        {
+            return SequenceIterator.Of(IntegerValue.Of(from, BuiltInTypes.Integer));
+        }
+
+        if (from >= long.MinValue && to <= long.MaxValue)
+        {
+            return new RangeIterator((long)from, (long)to);
+        }
+
+        // A range beyond the long domain is enumerated lazily, so a comparison can stop at the first match.
+        return new BigRangeIterator(from, to);
     }
 
-    private static bool TryBound(Expression operand, DynamicContext context, out long value)
+    private static bool TryBound(Expression operand, DynamicContext context, out BigInteger value)
     {
-        value = 0;
+        value = BigInteger.Zero;
         AtomicValue? v = Operands.SingleAtomic(operand, context, "an operand of 'to'");
         if (v is null)
         {
@@ -252,12 +264,41 @@ internal sealed class RangeExpression : Expression
             throw Operands.TypeError("An operand of 'to' must be an xs:integer, not " + v.Type.DisplayName + ".");
         }
 
-        if (!i.TryGetInt64(out value))
+        value = i.ToBigInteger();
+        return true;
+    }
+
+    private sealed class BigRangeIterator : SequenceIterator
+    {
+        private readonly BigInteger _last;
+        private BigInteger _next;
+        private bool _done;
+
+        public BigRangeIterator(BigInteger first, BigInteger last)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.FOAR0002, "The bound of a range is outside the supported integer range.");
+            _next = first;
+            _last = last;
         }
 
-        return true;
+        public override bool MoveNext()
+        {
+            if (_done)
+            {
+                return false;
+            }
+
+            Current = IntegerValue.Of(_next, BuiltInTypes.Integer);
+            if (_next == _last)
+            {
+                _done = true;
+            }
+            else
+            {
+                _next += BigInteger.One;
+            }
+
+            return true;
+        }
     }
 
     private sealed class RangeIterator : SequenceIterator

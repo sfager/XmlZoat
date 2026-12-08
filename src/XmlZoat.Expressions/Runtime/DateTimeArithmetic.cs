@@ -159,10 +159,21 @@ internal static class DateTimeArithmetic
                     throw DurationOverflow();
                 }
 
+                // Dividing by a magnitude beyond decimal range (including INF) leaves nothing representable: zero.
+                if (d.Seconds == 0m || double.IsInfinity(factor) || Math.Abs(factor) > (double)decimal.MaxValue)
+                {
+                    return new DurationValue(0, 0m, BuiltInTypes.DayTimeDuration);
+                }
+
                 return new DurationValue(0, d.Seconds / (decimal)factor, BuiltInTypes.DayTimeDuration);
             }
 
-            if (double.IsInfinity(factor))
+            if (d.Seconds == 0m)
+            {
+                return new DurationValue(0, 0m, BuiltInTypes.DayTimeDuration);
+            }
+
+            if (double.IsInfinity(factor) || Math.Abs(factor) > (double)decimal.MaxValue)
             {
                 throw DurationOverflow();
             }
@@ -179,7 +190,19 @@ internal static class DateTimeArithmetic
     {
         decimal x = IsYearMonth(a) ? a.Months : a.Seconds;
         decimal y = IsYearMonth(b) ? b.Months : b.Seconds;
-        return y == 0m ? throw Arithmetic.DivideByZero() : DecimalValue.Of(x / y);
+        if (y == 0m)
+        {
+            throw Arithmetic.DivideByZero();
+        }
+
+        try
+        {
+            return DecimalValue.Of(x / y);
+        }
+        catch (OverflowException)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FOAR0002, "The ratio of the durations is outside the range of xs:decimal.");
+        }
     }
 
     /// <summary>Adds <paramref name="sign"/> times a duration to a dateTime, date or time (F&amp;O 1.0 §10.6.8–10.6.15).</summary>

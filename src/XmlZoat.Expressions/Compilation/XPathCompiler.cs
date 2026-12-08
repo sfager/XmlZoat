@@ -250,10 +250,10 @@ internal sealed class XPathCompiler
         // Constructor functions: xs:T($arg) behaves as `$arg cast as xs:T?` (XPath 2.0 §3.1.5.1).
         if (uri == NamespaceUris.Xs && args.Length == 1 && _context.Level >= LanguageLevel.XPath20)
         {
-            AtomicType target = _context.ResolveAtomicType(new LexicalName("xs", f.Name.Local), f);
-            if (target.IsAbstract)
+            // There is no constructor function for a name that is not a concrete atomic type (XPath 2.0 §3.1.5, F&O 1.0 §18).
+            if (!BuiltInTypes.TryGetByLocalName(f.Name.Local, out SchemaType? type) || type is not AtomicType target || target.IsAbstract)
             {
-                throw _context.StaticError(ErrorCodes.XPST0080, "Cannot construct a value of the abstract type " + target.DisplayName + ".", f);
+                throw _context.StaticError(ErrorCodes.XPST0017, "There is no constructor function xs:" + f.Name.Local + ".", f);
             }
 
             return new CastExpression(args[0], target, allowsEmpty: true, new CastContext(_context.XsdVersion, _context));

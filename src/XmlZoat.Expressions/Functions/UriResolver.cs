@@ -19,6 +19,30 @@ internal static class UriResolver
         return m.Success && m.Groups[1].Success && m.Groups[1].Length > 0 && char.IsLetter(m.Groups[1].Value[0]);
     }
 
+    /// <summary>
+    /// Whether <paramref name="uri"/> can be a URI reference: it does not start with a colon (an empty scheme) and
+    /// every percent sign is followed by two hex digits (RFC 3986 §2.1, §3.1).
+    /// </summary>
+    public static bool IsValidReference(string uri)
+    {
+        if (uri.Length > 0 && uri[0] == ':')
+        {
+            return false;
+        }
+
+        for (int i = 0; i < uri.Length; i++)
+        {
+            if (uri[i] == '%' && (i + 2 >= uri.Length || !IsHex(uri[i + 1]) || !IsHex(uri[i + 2])))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsHex(char c) => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+
     /// <summary>Resolves <paramref name="relative"/> against the absolute <paramref name="baseUri"/> (RFC 3986 §5.2.2).</summary>
     public static string Resolve(string relative, string baseUri)
     {
