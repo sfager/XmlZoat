@@ -104,13 +104,37 @@ internal sealed class GeneralComparison : Expression
             return false;
         }
 
+        var cc = new ComparisonContext(_collation, context.ImplicitTimezoneMinutes);
+        var only = (AtomicValue)left.Current;
+        if (!left.MoveNext())
+        {
+            // One left item: stream the right operand so a match stops it, and a huge range is not materialized.
+            SequenceIterator rightItems = Sequences.Atomize(_right.Iterate(context));
+            while (rightItems.MoveNext())
+            {
+                if (ComparePair(only, (AtomicValue)rightItems.Current, cc))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         Item[] right = Sequences.Atomize(_right.Iterate(context)).ToArray();
         if (right.Length == 0)
         {
             return false;
         }
 
-        var cc = new ComparisonContext(_collation, context.ImplicitTimezoneMinutes);
+        for (int i = 0; i < right.Length; i++)
+        {
+            if (ComparePair(only, (AtomicValue)right[i], cc))
+            {
+                return true;
+            }
+        }
+
         do
         {
             var a = (AtomicValue)left.Current;

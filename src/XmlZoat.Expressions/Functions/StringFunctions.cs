@@ -33,7 +33,11 @@ internal static partial class StandardFunctions
         r.Add("upper-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Str(a[0], c).ToUpperInvariant()) }, Dependencies.None, Sig.StringOpt);
         r.Add("lower-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Str(a[0], c).ToLowerInvariant()) }, Dependencies.None, Sig.StringOpt);
 
-        // fn:normalize-space (§7.4.5) and fn:translate (§7.4.6).
+        // fn:normalize-unicode (§7.4.6).
+        r.Add("normalize-unicode", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeUnicode(Str(a[0], c), "NFC")) }, Dependencies.None, Sig.StringOpt);
+        r.Add("normalize-unicode", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeUnicode(Str(a[0], c), Str(a[1], c))) }, Dependencies.None, Sig.StringOpt, Sig.String);
+
+        // fn:normalize-space (§7.4.5) and fn:translate (§7.4.9).
         r.AddWithContextItem("normalize-space", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeSpace(Str(a[0], c))) }, Sig.StringOpt);
         r.Add("translate", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Translate(Str(a[0], c), Str(a[1], c), Str(a[2], c))) }, Dependencies.None, Sig.StringOpt, Sig.String, Sig.String);
 
@@ -201,6 +205,43 @@ internal static partial class StandardFunctions
     }
 
     /// <summary>Strips leading and trailing whitespace and collapses runs to one space; whitespace here is #x20, #x9, #xD and #xA only (F&amp;O 1.0 §7.4.5).</summary>
+    /// <summary>
+    /// Normalizes to NFC, NFD, NFKC or NFKD, or not at all for an empty form (F&amp;O 1.0 §7.4.6). The form is
+    /// trimmed and compared without regard to case. FULLY-NORMALIZED and other forms are unsupported (FOCH0003).
+    /// </summary>
+    private static string NormalizeUnicode(string value, string form)
+    {
+        NormalizationForm target;
+        switch (form.Trim().ToUpperInvariant())
+        {
+            case "":
+                return value;
+            case "NFC":
+                target = NormalizationForm.FormC;
+                break;
+            case "NFD":
+                target = NormalizationForm.FormD;
+                break;
+            case "NFKC":
+                target = NormalizationForm.FormKC;
+                break;
+            case "NFKD":
+                target = NormalizationForm.FormKD;
+                break;
+            default:
+                throw ErrorCodes.CreateException(ErrorCodes.FOCH0003, "The normalization form '" + form + "' is not supported.");
+        }
+
+        try
+        {
+            return value.Normalize(target);
+        }
+        catch (ArgumentException)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FOCH0001, "The string contains an unpaired surrogate and cannot be normalized.");
+        }
+    }
+
     private static string NormalizeSpace(string s)
     {
         var sb = new StringBuilder(s.Length);

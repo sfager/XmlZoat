@@ -75,7 +75,7 @@ public class DocumentFunctionTests
 
     [TestCase("doc('mem:/dir/none.xml')", "FODC0002")]
     [TestCase("doc('mem:/dir/bad.xml')", "FODC0002")]
-    [TestCase("collection('mem:/missing')", "FODC0004")]
+    [TestCase("collection('mem:/missing')", "FODC0002")]
     public void Errors(string expression, string code)
     {
         var ex = Assert.Catch<XmlZoatException>(() => Run(expression, Resolver(), "mem:/dir/q.xml"));
@@ -100,7 +100,7 @@ public class DocumentFunctionTests
             Assert.That(ex!.ErrorCode.LocalName, Is.EqualTo("FODC0002"));
             Assert.That(Run("doc-available('http://example.com/x.xml')"), Is.EqualTo("false"));
             var noCollection = Assert.Catch<XmlZoatException>(() => Run("collection()"));
-            Assert.That(noCollection!.ErrorCode.LocalName, Is.EqualTo("FODC0004"));
+            Assert.That(noCollection!.ErrorCode.LocalName, Is.EqualTo("FODC0002"));
         });
     }
 

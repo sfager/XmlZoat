@@ -99,6 +99,9 @@ internal static class ErrorCodes
     /// <summary>Unsupported collation (F&amp;O 1.0 §7.3.1).</summary>
     public static readonly XdmQName FOCH0002 = Err("FOCH0002");
 
+    /// <summary>Unsupported normalization form (F&amp;O 1.0 §7.4.6).</summary>
+    public static readonly XdmQName FOCH0003 = Err("FOCH0003");
+
     /// <summary>Invalid regular expression flags (F&amp;O 1.0 §7.6.1).</summary>
     public static readonly XdmQName FORX0001 = Err("FORX0001");
 

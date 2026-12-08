@@ -278,16 +278,13 @@ public sealed class Qt3XPathEngine : ITestEngine
                         break;
 
                     case "param":
-                        if ((string?)e.Attribute("declared") != "false")
-                        {
-                            _params.Add(e);
-                        }
+                        _params.Add(e);
 
                         break;
 
                     case "source":
                         string path = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
-                        string documentUri = (string?)e.Attribute("uri") ?? new Uri(path).AbsoluteUri;
+                        string documentUri = AbsoluteUri((string?)e.Attribute("uri"), path);
                         _documents[documentUri] = path;
                         string role = (string?)e.Attribute("role") ?? string.Empty;
                         if (role == ".")
@@ -303,7 +300,7 @@ public sealed class Qt3XPathEngine : ITestEngine
 
                     case "resource":
                         string resourceFile = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
-                        _documents[(string?)e.Attribute("uri") ?? new Uri(resourceFile).AbsoluteUri] = resourceFile;
+                        _documents[AbsoluteUri((string?)e.Attribute("uri"), resourceFile)] = resourceFile;
                         break;
 
                     case "collection":
@@ -311,7 +308,7 @@ public sealed class Qt3XPathEngine : ITestEngine
                         foreach (XElement s in e.ElementsNamed("source"))
                         {
                             string memberPath = Path.GetFullPath(Path.Combine(directory, (string?)s.Attribute("file") ?? string.Empty));
-                            string memberUri = (string?)s.Attribute("uri") ?? new Uri(memberPath).AbsoluteUri;
+                            string memberUri = AbsoluteUri((string?)s.Attribute("uri"), memberPath);
                             _documents[memberUri] = memberPath;
                             members.Add(memberUri);
                         }
@@ -322,6 +319,16 @@ public sealed class Qt3XPathEngine : ITestEngine
             }
         }
 
+        private string AbsoluteUri(string? uri, string path)
+        {
+            if (uri is null)
+            {
+                return new Uri(path).AbsoluteUri;
+            }
+
+            return Uri.TryCreate(uri, UriKind.Absolute, out Uri? absolute) ? absolute.OriginalString : new Uri(new Uri(_baseUri ?? new Uri(path).AbsoluteUri), uri).AbsoluteUri;
+        }
+
         public NodeItem? ContextItem => _contextItem;
 
         public StaticContext CreateStaticContext()
@@ -329,7 +336,14 @@ public sealed class Qt3XPathEngine : ITestEngine
             var context = new StaticContext { BaseUri = _baseUri };
             foreach (KeyValuePair<string, string> ns in _namespaces)
             {
-                context.DeclareNamespace(ns.Key, ns.Value);
+                if (ns.Key.Length == 0)
+                {
+                    context.DefaultElementNamespace = ns.Value;
+                }
+                else
+                {
+                    context.DeclareNamespace(ns.Key, ns.Value);
+                }
             }
 
             if (_defaultCollation is not null && context.Collations.Find(_defaultCollation) is ICollation collation)

@@ -23,7 +23,8 @@ internal static class Sig
     public static readonly SequenceType StringOpt = Of(BuiltInTypes.String, true, false);
     public static readonly SequenceType StringStar = Of(BuiltInTypes.String, true, true);
     public static readonly SequenceType Boolean = Of(BuiltInTypes.Boolean, false, false);
-    public static readonly SequenceType Double = Of(BuiltInTypes.Double, false, false);
+    public static readonly SequenceType BooleanOpt = Of(BuiltInTypes.Boolean, true, false);
+    public static readonly SequenceType Double =Of(BuiltInTypes.Double, false, false);
     public static readonly SequenceType DoubleOpt = Of(BuiltInTypes.Double, true, false);
     public static readonly SequenceType Integer = Of(BuiltInTypes.Integer, false, false);
     public static readonly SequenceType IntegerOpt = Of(BuiltInTypes.Integer, true, false);

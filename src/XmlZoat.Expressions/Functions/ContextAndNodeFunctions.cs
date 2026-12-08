@@ -62,6 +62,14 @@ internal static partial class StandardFunctions
             Dependencies.None,
             Sig.NodeOpt);
 
+        // fn:nilled (§14.2): false for an element, since no schema type information says otherwise; empty for other kinds.
+        r.Add(
+            "nilled",
+            Sig.BooleanOpt,
+            new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem { NodeKind: NodeKind.Element, IsAttribute: false } ? BooleanValue.False : null },
+            Dependencies.None,
+            Sig.NodeOpt);
+
         // fn:name (§14.4), fn:local-name (§14.5), fn:namespace-uri (§14.6): context item when called with no argument.
         r.AddWithContextItem(
             "name",
