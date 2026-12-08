@@ -85,3 +85,41 @@ public class ConformanceFixTests
     public void ConstructorFunction_ForANonType_RaisesXPST0017(string expression) =>
         Assert.That(ErrorOf(expression), Is.EqualTo("XPST0017"));
 }
+
+/// <summary>More behaviours the QT3 run found wrong: sequence functions, casts and the parser.</summary>
+[TestFixture]
+public class ConformanceFixTests2
+{
+    private static string Run(string expression)
+    {
+        CompiledExpression compiled = XPathCompiler.Compile(expression, new StaticContext());
+        return string.Join("|", compiled.Evaluate(compiled.CreateDynamicContext()).Select(i => i.GetStringValue()));
+    }
+
+    private static string ErrorOf(string expression)
+    {
+        var ex = Assert.Catch<XmlZoatException>(() => Run(expression));
+        return ex!.ErrorCode.LocalName;
+    }
+
+    [TestCase("count(subsequence(1 to 10, xs:double('-INF')))", "10")]
+    [TestCase("count(subsequence(1 to 10, xs:double('-INF'), xs:double('INF')))", "0")]
+    [TestCase("count(subsequence(1 to 10, 8))", "3")]
+    [TestCase("max((xs:anyURI('http://a.com'), xs:anyURI('http://b.com'))) instance of xs:anyURI", "true")]
+    [TestCase("min((xs:anyURI('http://b.com'), xs:anyURI('http://a.com')))", "http://a.com")]
+    [TestCase("for $v in 'ABC' return $v castable as xs:QName", "false")]
+    [TestCase("'ABC' castable as xs:QName", "true")]
+    [TestCase("string(xs:float(-12345678.56789e0))", "-1.2345679E7")]
+    public void Evaluates(string expression, string expected) =>
+        Assert.That(Run(expression), Is.EqualTo(expected));
+
+    [TestCase("max(QName('example.com/', 'ncname'))", "FORG0006")]
+    [TestCase("max(xs:duration('P1Y1M1D'))", "FORG0006")]
+    [TestCase("for $v in 'ABC' return $v cast as xs:QName", "XPTY0004")]
+    [TestCase("document-node(1)", "XPST0003")]
+    [TestCase("document-node(*)", "XPST0003")]
+    [TestCase("document-uri()", "XPST0017")]
+    [TestCase("999999999999999999999999999999999999999999999999.1", "FOAR0002")]
+    public void RaisesErrors(string expression, string code) =>
+        Assert.That(ErrorOf(expression), Is.EqualTo(code));
+}

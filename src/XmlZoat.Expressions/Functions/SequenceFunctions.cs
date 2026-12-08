@@ -30,7 +30,7 @@ internal static partial class StandardFunctions
         r.Add("unordered", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => a[0].Iterate(c) }, Dependencies.None, Sig.AnyItems);
 
         // fn:subsequence (§15.1.10).
-        r.Add("subsequence", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => Subsequence(a[0].Iterate(c), Dbl(a[1], c), double.PositiveInfinity) }, Dependencies.None, Sig.AnyItems, Sig.Double);
+        r.Add("subsequence", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => Subsequence(a[0].Iterate(c), Dbl(a[1], c), null) }, Dependencies.None, Sig.AnyItems, Sig.Double);
         r.Add("subsequence", Sig.AnyItems, new FunctionBody { Sequence = (c, a) => Subsequence(a[0].Iterate(c), Dbl(a[1], c), Dbl(a[2], c)) }, Dependencies.None, Sig.AnyItems, Sig.Double, Sig.Double);
 
         // fn:remove (§15.1.9) and fn:insert-before (§15.1.8).
@@ -81,15 +81,15 @@ internal static partial class StandardFunctions
         return r == 0d && (x < 0d || (x == 0d && 1d / x < 0d)) ? -0d : r;
     }
 
-    private static SequenceIterator Subsequence(SequenceIterator source, double start, double length)
+    private static SequenceIterator Subsequence(SequenceIterator source, double start, double? length)
     {
-        if (double.IsNaN(start) || double.IsNaN(length))
+        if (double.IsNaN(start) || (length.HasValue && double.IsNaN(length.Value)))
         {
             return SequenceIterator.Empty;
         }
 
         double first = XRound(start);
-        double end = first + XRound(length);
+        double end = length.HasValue ? first + XRound(length.Value) : double.PositiveInfinity;
         return new SubsequenceIterator(source, first, double.IsNaN(end) ? double.NegativeInfinity : end);
     }
 
@@ -265,12 +265,16 @@ internal static partial class StandardFunctions
         SequenceIterator it = Sequences.Atomize(sequence.Iterate(c));
         var cc = new ComparisonContext(collation, c.ImplicitTimezoneMinutes);
         AtomicValue? best = null;
+        AtomicValue? bestOriginal = null;
+        bool allUri = true;
         NumericKind top = NumericKind.Integer;
         bool numeric = false;
         bool nan = false;
         while (it.MoveNext())
         {
-            AtomicValue v = (AtomicValue)it.Current;
+            AtomicValue original = (AtomicValue)it.Current;
+            AtomicValue v = original;
+            allUri &= original.Type.IsSameOrDerivedFrom(BuiltInTypes.AnyURI);
             if (v.Type.IsSameOrDerivedFrom(BuiltInTypes.UntypedAtomic))
             {
                 v = AtomicCaster.Cast(v, BuiltInTypes.Double, CastContext.Default);
@@ -291,9 +295,16 @@ internal static partial class StandardFunctions
                 }
             }
 
+            // A value must have an order, even when it is the only one (F&O 1.0 §15.4.4, §15.4.5).
+            if (!ValueComparer.AreComparable(v, v, equalityOnly: false))
+            {
+                throw ErrorCodes.CreateException(ErrorCodes.FORG0006, "fn:" + (max ? "max" : "min") + " is not defined for values of type " + v.Type.DisplayName + ".");
+            }
+
             if (best is null)
             {
                 best = v;
+                bestOriginal = original;
                 continue;
             }
 
@@ -306,6 +317,7 @@ internal static partial class StandardFunctions
             if (order is int o && (max ? o > 0 : o < 0))
             {
                 best = v;
+                bestOriginal = original;
             }
         }
 
@@ -319,7 +331,8 @@ internal static partial class StandardFunctions
             return PromoteTo(best, top);
         }
 
-        return best;
+        // xs:anyURI values are compared as strings; the result is an xs:anyURI only if every value was one.
+        return allUri && bestOriginal is not null ? bestOriginal : best;
     }
 
     private static AtomicValue PromoteTo(AtomicValue v, NumericKind kind)

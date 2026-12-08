@@ -6,7 +6,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15239 | 101 | 101 | 2026-12-08 |
+| QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
 | QT3 | `XQ10` | 0 | 22010 | 22010 | 2026-12-06 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
@@ -22,13 +22,14 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | `xs:decimal` precision | F&O 1.0 §17.1.1 (FOCA0006) | `System.Decimal`: 28–29 significant digits. Longer lexical values are rounded to nearest; FOCA0006 is never raised. Values beyond ±79228162514264337593543950335 raise FOAR0002 (from a string) or FOCA0001 (from a number). |
 | `xs:integer` range | XSD 1.1 Part 2 §3.4.13 | Unbounded: `long` fast path, `BigInteger` beyond it. |
 | Float/double to `xs:decimal` | F&O 1.0 §17.1.3.3 | The decimal written by the shortest digit string that round-trips the float or double (so `xs:decimal(0.1e0)` is `0.1`), rather than the exact binary value. |
-| `xs:double` to `xs:float` | F&O 1.0 §17.1.3.1 | Mantissa truncated toward zero, as F&O 1.0 specifies (not IEEE round-to-nearest, which F&O 3.x uses). |
+| `xs:double` to `xs:float` | F&O 1.0 §17.1.3.1; XSD 1.1 Part 2 §3.3.6 | Rounded to the nearest float (IEEE round-half-even), as QT3 expects (`fn-floor-float-6`, `CastAs206`). An earlier build truncated the mantissa. |
 | Year range of date/time values | F&O 1.0 §17.1.1 (FODT0001) | Years within ±2,147,483,646; outside that, FODT0001. |
 | `xs:anyURI` validation | F&O 1.0 §17.1.1 | No lexical check: every string is accepted, as in XSD 1.1. |
 | Name characters | XSD 1.1 Part 2 §3.4.4–3.4.6 | XML 1.0 Fifth Edition `NameStartChar`/`NameChar` for `xs:Name`, `xs:NCName`, `xs:NMTOKEN` and derived types, under both XSD versions. |
 | Unicode version | F&O 1.0 §1.4; XSLT 2.0 §2.6 | The Unicode tables of the .NET runtime (Unicode 15.0 on `net8.0`; older on .NET Framework). Catalog tests pinned to one Unicode version (QT3 `unicode-version`, XSLT `unicode-version` 6.0 and 9.0) are not applicable. |
 | Normalization forms | F&O 1.0 §7.4.6 | `fn:normalize-unicode` supports NFC, NFD, NFKC, NFKD and the empty form; `FULLY-NORMALIZED` raises FOCH0003, so QT3 tests that need it are not applicable. |
-| Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
+| Regular-expression extensions | F&O 1.0 §7.6.1 | A hyphen after a range inside a class (`[0-9-.]`) is a literal, as QT3 expects. Case-insensitive matching folds literals and ranges (including the Kelvin and long-s signs) but not `p{..}` escapes. In multi-line mode `^` does not match after a newline that ends the input. |
+| Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, XML 1.0 (tests that need XML 1.1 are not applicable), codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
 | QT3 adapter for XPath 2.0 | QT3 catalog `environment`, `assert-xml` | The test set file is the static base URI unless the environment sets one; the implicit timezone is UTC; documents and collections are served only from the environment (`source`, `resource`, `collection`). `assert-xml` is checked by `deep-equal` over parsed nodes, not by serializing; serialization assertions (`assert-serialization`, `serialization-matches`) are not run until the serializer is wired in. |
 | Document order across trees | XDM 1.0 §2.4 | Stable and implementation-dependent: trees order by creation. Within a tree, an element is followed by its namespace nodes (by binding index, `xml` first), then its attributes, then its children. |
 | Expression nesting depth | XPath 2.0 §2 (no limit stated) | The parser accepts 200 levels of nested parentheses, predicates and the like (`ParserOptions.MaxNesting`); the compiler walks at most 1000 levels of AST, so a very long left-nested chain such as 1,000+ operands joined by `or` raises XPST0003 (static) instead of overflowing the stack. Evaluation depth is separately capped by `DynamicContext.MaxDepth` (FOER0000). |

@@ -117,33 +117,9 @@ internal static class NumericFormat
     }
 
     /// <summary>
-    /// F&amp;O 1.0 §17.1.3.1: a double becomes a float by truncating its mantissa toward zero (not by
-    /// rounding); an exponent above the float range gives infinity and below it gives zero.
+    /// A double becomes the nearest float (XSD 1.1 Part 2 §3.3.6); a magnitude above the float range gives infinity.
     /// </summary>
-    public static float DoubleToFloat(double value)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value) || value == 0d)
-        {
-            return (float)value;
-        }
-
-        double abs = Math.Abs(value);
-        if (abs >= 3.4028236692093846346e38)
-        {
-            // m x 2^e with a 24-bit m and e above 104: positive or negative infinity.
-            return value > 0 ? float.PositiveInfinity : float.NegativeInfinity;
-        }
-
-        float nearest = (float)value;
-        if (float.IsInfinity(nearest) || Math.Abs((double)nearest) > abs)
-        {
-            // Rounding to nearest moved away from zero; step back one unit in the last place.
-            int bits = FloatingPoint.SingleToInt32Bits(float.IsInfinity(nearest) ? (value > 0 ? float.PositiveInfinity : float.NegativeInfinity) : nearest);
-            nearest = FloatingPoint.Int32BitsToSingle(bits - 1);
-        }
-
-        return nearest;
-    }
+    public static float DoubleToFloat(double value) => (float)value;
 
     /// <summary>
     /// Lays out the digits of a shortest round-trip string either as a decimal (no exponent) or in

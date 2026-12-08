@@ -77,6 +77,9 @@ internal static class XmlReaderParser
                     case XmlNodeType.EndElement:
                         sink.EndElement();
                         break;
+                    case XmlNodeType.Whitespace when reader.Depth == 0:
+                        // White space between top-level nodes is not content (XML 1.0 §2.1 "Misc"; XDM 1.0 §6.2).
+                        break;
                     case XmlNodeType.Text:
                     case XmlNodeType.CDATA:
                     case XmlNodeType.Whitespace:

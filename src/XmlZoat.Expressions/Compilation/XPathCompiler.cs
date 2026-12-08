@@ -501,6 +501,9 @@ internal sealed class XPathCompiler
             allowsMany: t.Occurrence is Occurrence.ZeroOrMore or Occurrence.OneOrMore);
     }
 
+    private static bool IsStringOrUntyped(SequenceType type) =>
+        type.Item is AtomicItemType { Type: AtomicType t } && (t.IsSameOrDerivedFrom(BuiltInTypes.String) || t.IsSameOrDerivedFrom(BuiltInTypes.UntypedAtomic));
+
     private Expression CompileTypeOperator(TypeOperatorNode t)
     {
         Expression operand = Compile(t.Operand);
@@ -513,6 +516,21 @@ internal sealed class XPathCompiler
             }
 
             bool allowsEmpty = t.Type.Occurrence == Occurrence.ZeroOrOne;
+
+            // A string or untyped value can be cast to xs:QName or xs:NOTATION only when it is a string literal, since
+            // only then are the in-scope namespaces known (F&O 1.0 §17.1.1).
+            if (target.CastPrimitiveCode is TypeCodes.QName or TypeCodes.Notation
+                && t.Operand is not LiteralNode
+                && IsStringOrUntyped(operand.StaticType))
+            {
+                if (t.Operator == TypeOperator.CastableAs)
+                {
+                    return new ConstantExpression(BooleanValue.False);
+                }
+
+                throw _context.StaticError(ErrorCodes.XPTY0004, "A value can be cast to " + target.DisplayName + " only from a string literal.", t);
+            }
+
             var cc = new CastContext(_context.XsdVersion, _context);
             return t.Operator == TypeOperator.CastAs
                 ? new CastExpression(operand, target, allowsEmpty, cc)

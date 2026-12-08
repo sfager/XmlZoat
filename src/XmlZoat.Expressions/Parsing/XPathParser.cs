@@ -783,8 +783,7 @@ internal sealed class XPathParser
                 KindTestNode? inner = null;
                 if (_sc.Current != ')')
                 {
-                    _sc.PeekQName(out LexicalName innerName, out int innerEnd);
-                    if (innerName.HasPrefix || (innerName.Local != "element" && innerName.Local != "schema-element"))
+                    if (!_sc.PeekQName(out LexicalName innerName, out int innerEnd) || innerName.HasPrefix || (innerName.Local != "element" && innerName.Local != "schema-element"))
                     {
                         throw Fail("Expected element(...) or schema-element(...)" + _sc.Found() + ".");
                     }
@@ -1094,7 +1093,7 @@ internal sealed class XPathParser
         {
             return At(new LiteralNode(AtomicCaster.CastString(lexical, type, CastContext.Default)), start);
         }
-        catch (XmlZoatException ex)
+        catch (XmlZoatException ex) when (ex.ErrorCode.LocalName != "FOAR0002")
         {
             throw _sc.Error("The numeric literal '" + lexical + "' is out of range: " + ex.Message, start);
         }
