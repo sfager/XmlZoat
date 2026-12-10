@@ -464,6 +464,12 @@ internal sealed class XPathCompiler
                 SchemaType? type = k.TypeName is null ? null : ResolveSchemaType(k.TypeName.Value, k);
                 return new NodeItemType(element ? NodeKind.Element : NodeKind.Attribute, code, null, type, k.Nillable, null);
             default:
+                if (k.Name is { HasPrefix: true } declared)
+                {
+                    // An unbound prefix is XPST0081 before the missing declaration is XPST0008.
+                    _context.ResolvePrefix(declared.Prefix, k);
+                }
+
                 throw _context.StaticError(
                     ErrorCodes.XPST0008,
                     (k.Kind == KindTestKind.SchemaElement ? "schema-element" : "schema-attribute") + "(" + k.Name + ") names a declaration that is not in the in-scope schema components.",

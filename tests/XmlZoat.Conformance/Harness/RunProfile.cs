@@ -58,7 +58,7 @@ public sealed class RunProfile
         {
             "schemaImport", "schemaValidation", "moduleImport", "serialization", "namespace-axis",
             "infoset-dtd", "xpath-1.0-compatibility", "schema-location-hint", "typedData",
-            "collection-stability", "non_empty_sequence_collection", "directory-as-collection-uri",
+            "collection-stability", "non_empty_sequence_collection",
         };
 
         var other = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal)

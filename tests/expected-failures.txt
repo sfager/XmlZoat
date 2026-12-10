@@ -8,48 +8,33 @@
 # A failing test that is not listed fails CI. A test listed by exact id that passes also fails CI
 # until its line is removed.
 #
-# qt3/xp20: the first full run of the QT3 adapter (Phase 2). Each entry lists the failure message as its reason;
-# group them by cause and fix them in the next slices (schema-dependent tests, generate-id, element-with-id, special casing, serialization).
+# qt3/xp20: remaining failures after the Phase 2 fixes. They need schema validation (Phase 3) or are F&O 3.0 functions.
 
-qt3/xp20/fn-adjust-date-to-timezone/K-AdjDateToTimezoneFunc-10 | Expected true() but got (false)
-qt3/xp20/fn-adjust-date-to-timezone/K-AdjDateToTimezoneFunc-12 | Expected true() but got (false)
-qt3/xp20/fn-collection/collection-010 | None of the alternatives held: Unexpected error FODC0002: The collection 'file:///C:/Code/dotnet/XmlZoat/tests
-qt3/xp20/fn-doc/K2-SeqDocFunc-14 | Expected error FODC0005 but got FODC0002: The document 'file:///C:/Code/dotnet/XmlZoat/tests/suites/qt3/fn/:/'
-qt3/xp20/fn-doc/K2-SeqDocFunc-4 | Expected error FODC0002 but got FODC0005: The relative URI '/example.com/example.org/does/not/exist/doesNotExi
-qt3/xp20/fn-element-with-id/fn-element-with-id-1 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
-qt3/xp20/fn-element-with-id/fn-element-with-id-2 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
-qt3/xp20/fn-element-with-id/fn-element-with-id-3 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
-qt3/xp20/fn-element-with-id/fn-element-with-id-4 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
-qt3/xp20/fn-element-with-id/fn-element-with-id-5 | Unexpected error XPST0017: There is no function named element-with-id in the static context.
-qt3/xp20/fn-generate-id/generate-id-007 | Unexpected error XPST0017: There is no function named generate-id in the static context.
-qt3/xp20/fn-generate-id/generate-id-011 | Unexpected error XPST0003: Unexpected text after the end of the expression but found '$nodes := ...'.
-qt3/xp20/fn-generate-id/generate-id-018 | Unexpected error XPST0017: There is no function named generate-id in the static context.
-qt3/xp20/fn-lower-case/fn-lower-case-21 | Expected (deep-equal) 105, 775 but got (304)
-qt3/xp20/fn-nilled/fn-nilled-33 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-35 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-38 | Expected the empty sequence but got ()
-qt3/xp20/fn-nilled/fn-nilled-39 | Expected the empty sequence but got ()
-qt3/xp20/fn-nilled/fn-nilled-42 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-43 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-46 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-47 | Expected the empty sequence but got ()
-qt3/xp20/fn-nilled/fn-nilled-50 | Expected true() but got (false)
-qt3/xp20/fn-nilled/fn-nilled-51 | Expected the empty sequence but got ()
-qt3/xp20/fn-normalize-space/fn-normalize-space-23 | Expected "ns:barns:bar2ns:barDerivurn1test1test2" but got (ns:bar ns:bar2 ns:barDeriv urn1 test1 test2)
-qt3/xp20/fn-normalize-space/fn-normalize-space-24 | Expected error FOTY0012 but the test succeeded.
-qt3/xp20/fn-normalize-space/fn-normalize-space-25 | Unexpected error XPTY0004: The argument does not match the required type: xs:date is not xs:string.
-qt3/xp20/fn-string-length/fn-string-length-22 | Expected 38 but got (55)
-qt3/xp20/fn-string-length/fn-string-length-23 | Expected error FOTY0012 but the test succeeded.
-qt3/xp20/fn-string-length/fn-string-length-24 | Unexpected error XPTY0004: The argument does not match the required type: xs:integer is not xs:string.
-qt3/xp20/fn-string/fn-string-22 | Expected "ns:barns:bar2ns:barDerivurn1test1test2" but got (      ns:bar  ns:bar2  ns:barDeriv  urn1  test1  te
-qt3/xp20/fn-upper-case/fn-upper-case-18 | Expected (deep-equal)              160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 
-qt3/xp20/fn-upper-case/fn-upper-case-21 | Expected (deep-equal) 83, 83 but got (223)
-qt3/xp20/fn-upper-case/fn-upper-case-22 | Expected (deep-equal) 1348, 1341 but got (64279)
-qt3/xp20/prod-NameTest/K2-NameTest-35 | Expected error XPST0081 but got XPST0008: schema-element(notDeclared:ncname) names a declaration that is not i
-qt3/xp20/prod-NameTest/K2-NameTest-36 | Expected error XPST0081 but got XPST0008: schema-attribute(notDeclared:ncname) names a declaration that is not
-qt3/xp20/prod-NodeTest/K2-NodeTest-25 | Expected error XPST0081 but got XPST0008: schema-element(notBound:ncname) names a declaration that is not in t
-qt3/xp20/prod-NodeTest/K2-NodeTest-26 | Expected error XPST0081 but got XPST0008: schema-element(notBound:ncname) names a declaration that is not in t
-qt3/xp20/prod-NodeTest/K2-NodeTest-27 | Expected error XPST0081 but got XPST0008: schema-attribute(notBound:ncname) names a declaration that is not in
+qt3/xp20/fn-element-with-id/fn-element-with-id-1 | fn:element-with-id is an F&O 3.0 function (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-element-with-id/fn-element-with-id-2 | fn:element-with-id is an F&O 3.0 function (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-element-with-id/fn-element-with-id-3 | fn:element-with-id is an F&O 3.0 function (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-element-with-id/fn-element-with-id-4 | fn:element-with-id is an F&O 3.0 function (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-element-with-id/fn-element-with-id-5 | fn:element-with-id is an F&O 3.0 function (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-generate-id/generate-id-007 | fn:generate-id and the let expression are F&O 3.0 and XPath 3.0 features (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-generate-id/generate-id-011 | fn:generate-id and the let expression are F&O 3.0 and XPath 3.0 features (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-generate-id/generate-id-018 | fn:generate-id and the let expression are F&O 3.0 and XPath 3.0 features (post-v1 roadmap); the test set has no spec dependency
+qt3/xp20/fn-nilled/fn-nilled-33 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-35 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-38 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-39 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-42 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-43 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-46 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-47 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-50 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-nilled/fn-nilled-51 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-normalize-space/fn-normalize-space-23 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-normalize-space/fn-normalize-space-24 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-normalize-space/fn-normalize-space-25 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-string-length/fn-string-length-22 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-string-length/fn-string-length-23 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-string-length/fn-string-length-24 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
+qt3/xp20/fn-string/fn-string-22 | Needs a schema-validated source document (PSVI); blocked on Phase 3 schema validation
 qt3/xq10/* | Phase 4 (XQuery 1.0) not implemented yet
 xslt/xslt20/* | Phase 5 (XSLT 2.0) not implemented yet
 xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet

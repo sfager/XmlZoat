@@ -30,8 +30,8 @@ internal static partial class StandardFunctions
         RegisterCollated(r);
 
         // fn:upper-case (§7.4.7), fn:lower-case (§7.4.8).
-        r.Add("upper-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Str(a[0], c).ToUpperInvariant()) }, Dependencies.None, Sig.StringOpt);
-        r.Add("lower-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Str(a[0], c).ToLowerInvariant()) }, Dependencies.None, Sig.StringOpt);
+        r.Add("upper-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(CaseMapping.ToUpper(Str(a[0], c))) }, Dependencies.None, Sig.StringOpt);
+        r.Add("lower-case", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(CaseMapping.ToLower(Str(a[0], c))) }, Dependencies.None, Sig.StringOpt);
 
         // fn:normalize-unicode (§7.4.6).
         r.Add("normalize-unicode", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeUnicode(Str(a[0], c), "NFC")) }, Dependencies.None, Sig.StringOpt);

@@ -180,7 +180,11 @@ internal static partial class StandardFunctions
             DateTimeArithmetic.CivilFromDays(XsDateTime.DaysFromCivil(year, month, day) + dayCarry, out year, out month, out day);
         }
 
-        var shifted = new XsDateTime(DateTimeArithmetic.ToInt(year), month, day, (int)(minutes / 60), (int)(minutes % 60), v.Second, (short)newTz, v.Xsd10Years);
+        // A date keeps only the date part of the adjusted dateTime (F&O 1.0 §10.7.2).
+        bool isDate = primitive == TypeCodes.Date;
+        var shifted = isDate
+            ? new XsDateTime(DateTimeArithmetic.ToInt(year), month, day, 0, 0, 0m, (short)newTz, v.Xsd10Years)
+            : new XsDateTime(DateTimeArithmetic.ToInt(year), month, day, (int)(minutes / 60), (int)(minutes % 60), v.Second, (short)newTz, v.Xsd10Years);
         return new DateTimeValue(shifted, value.Type.CastPrimitive);
     }
 

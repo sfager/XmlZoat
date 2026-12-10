@@ -110,6 +110,10 @@ public class ConformanceFixTests2
     [TestCase("for $v in 'ABC' return $v castable as xs:QName", "false")]
     [TestCase("'ABC' castable as xs:QName", "true")]
     [TestCase("string(xs:float(-12345678.56789e0))", "-1.2345679E7")]
+    [TestCase("adjust-date-to-timezone(xs:date('2002-03-07-07:00'), xs:dayTimeDuration('-PT10H'))", "2002-03-06-10:00")]
+    [TestCase("adjust-date-to-timezone(xs:date('2002-03-07-07:00'), xs:dayTimeDuration('-PT5H'))", "2002-03-07-05:00")]
+    [TestCase("string-to-codepoints(upper-case(codepoints-to-string((223, 181))))", "83|83|924")]
+    [TestCase("string-to-codepoints(lower-case(codepoints-to-string(304)))", "105|775")]
     public void Evaluates(string expression, string expected) =>
         Assert.That(Run(expression), Is.EqualTo(expected));
 
@@ -119,6 +123,9 @@ public class ConformanceFixTests2
     [TestCase("document-node(1)", "XPST0003")]
     [TestCase("document-node(*)", "XPST0003")]
     [TestCase("document-uri()", "XPST0017")]
+    [TestCase("schema-element(notBound:ncname)", "XPST0081")]
+    [TestCase("document-node(schema-element(notBound:ncname))", "XPST0081")]
+    [TestCase("doc(':/')", "FODC0005")]
     [TestCase("999999999999999999999999999999999999999999999999.1", "FOAR0002")]
     public void RaisesErrors(string expression, string code) =>
         Assert.That(ErrorOf(expression), Is.EqualTo(code));
