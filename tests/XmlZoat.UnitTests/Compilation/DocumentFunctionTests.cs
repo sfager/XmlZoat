@@ -84,11 +84,11 @@ public class DocumentFunctionTests
     }
 
     [Test]
-    public void Doc_WithARelativeUriAndNoBase_RaisesFODC0005()
+    public void Doc_WithARelativeUriAndNoBase_RaisesFODC0002()
     {
         var ex = Assert.Catch<XmlZoatException>(() => Run("doc('a.xml')", Resolver()));
 
-        Assert.That(ex!.ErrorCode.LocalName, Is.EqualTo("FODC0005"));
+        Assert.That(ex!.ErrorCode.LocalName, Is.EqualTo("FODC0002"));
     }
 
     [Test]

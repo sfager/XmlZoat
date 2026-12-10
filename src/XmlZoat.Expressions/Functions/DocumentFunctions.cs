@@ -39,13 +39,17 @@ internal static partial class StandardFunctions
         {
             absolute = uri;
         }
+        else if (IsInvalidReference(uri))
+        {
+            throw ErrorCodes.CreateException(error, "'" + uri + "' is not a valid URI.");
+        }
         else if (c.StaticBaseUri is string baseUri && UriResolver.IsAbsolute(baseUri))
         {
             absolute = UriResolver.Resolve(uri, baseUri);
         }
         else
         {
-            throw ErrorCodes.CreateException(error, "The relative URI '" + uri + "' cannot be resolved because the static base URI is not defined.");
+            throw ErrorCodes.CreateException(ErrorCodes.FODC0002, "The relative URI '" + uri + "' cannot be resolved because the static base URI is not defined.");
         }
 
         if (!Uri.TryCreate(absolute, UriKind.Absolute, out _))
@@ -54,6 +58,19 @@ internal static partial class StandardFunctions
         }
 
         return absolute;
+    }
+
+    /// <summary>True for a reference with an empty scheme or a colon in its first path segment, which RFC 3986 forbids.</summary>
+    private static bool IsInvalidReference(string uri)
+    {
+        int colon = uri.IndexOf(':');
+        if (colon < 0)
+        {
+            return false;
+        }
+
+        int slash = uri.IndexOf('/');
+        return slash < 0 || colon < slash;
     }
 
     private static NodeItem? LoadDocument(DynamicContext c, string uri, bool failIfMissing)
