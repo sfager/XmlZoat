@@ -151,7 +151,7 @@ internal sealed class StaticContext : INamespaceResolver
     public ICollation DefaultCollation { get; set; } = CodepointCollation.Instance;
 
     /// <summary>The statically known collations, which a collation argument may name.</summary>
-    public CollationRegistry Collations { get; set; } = CollationRegistry.CreateDefault();
+    public ICollationRegistry Collations { get; set; } = CollationRegistry.Create();
 
     /// <summary>The resolver given to each dynamic context created from this static context.</summary>
     public IResourceResolver? ResourceResolver { get; set; }

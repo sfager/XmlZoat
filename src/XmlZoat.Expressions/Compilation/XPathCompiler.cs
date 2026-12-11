@@ -189,7 +189,7 @@ internal sealed class XPathCompiler
     }
 
     /// <summary>Pre-evaluates a context-free expression into a constant (design.md Section 8, optimiser). Errors are left to runtime: the expression may sit in a branch that never runs.</summary>
-    private static Expression Fold(Expression e)
+    private Expression Fold(Expression e)
     {
         if (e is ConstantExpression || e.Dependencies != Dependencies.None || e is RangeExpression)
         {
@@ -198,7 +198,14 @@ internal sealed class XPathCompiler
 
         try
         {
-            SequenceIterator it = e.Iterate(new DynamicContext());
+            // The folding context carries the static context's collations and base URI, or a collation-sensitive call would fold with the wrong ones.
+            var folding = new DynamicContext
+            {
+                DefaultCollation = _context.DefaultCollation,
+                Collations = _context.Collations,
+                StaticBaseUri = _context.BaseUri,
+            };
+            SequenceIterator it = e.Iterate(folding);
             var items = new List<Item>();
             while (it.MoveNext())
             {

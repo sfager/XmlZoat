@@ -1,25 +1,5 @@
 namespace XmlZoat.Core.Types.Comparison;
 
-/// <summary>A collation: string ordering and equality identified by a URI (F&amp;O 1.0 §7.3.1).</summary>
-internal interface ICollation
-{
-    /// <summary>The collation URI.</summary>
-    string Uri { get; }
-
-    /// <summary>Returns a negative number, zero or a positive number as <paramref name="x"/> sorts before, with or after <paramref name="y"/>.</summary>
-    int Compare(string x, string y);
-
-    /// <summary>Whether the two strings are equal under this collation.</summary>
-    bool AreEqual(string x, string y);
-
-    /// <summary>
-    /// Finds the first substring of <paramref name="source"/> at or after <paramref name="startIndex"/> that this
-    /// collation considers equal to <paramref name="value"/> (F&amp;O 1.0 §7.5). Returns its index, or -1, and the
-    /// length of the matched substring, which can differ from <c>value.Length</c> under a linguistic collation.
-    /// </summary>
-    int IndexOf(string source, string value, int startIndex, out int matchLength);
-}
-
 /// <summary>
 /// The Unicode codepoint collation (F&amp;O 1.0 §7.3.2): strings compare by Unicode code point, not
 /// by UTF-16 code unit, so a supplementary character sorts after U+E000-U+FFFF.
@@ -181,28 +161,4 @@ internal sealed class CultureCollation : ICollation
         matchLength = value.Length;
         return first;
     }
-}
-
-/// <summary>Collations known by URI (F&amp;O 1.0 §7.3.1, XPath 2.0 §2.1.1 "statically known collations").</summary>
-internal sealed class CollationRegistry
-{
-    private readonly System.Collections.Generic.Dictionary<string, ICollation> _byUri = new(System.StringComparer.Ordinal);
-
-    /// <summary>The registry every context starts from: the codepoint and HTML ASCII case-insensitive collations.</summary>
-    public static CollationRegistry Default { get; } = CreateDefault();
-
-    /// <summary>Creates a registry containing the standard collations.</summary>
-    public static CollationRegistry CreateDefault()
-    {
-        var r = new CollationRegistry();
-        r.Register(CodepointCollation.Instance);
-        r.Register(HtmlAsciiCaseInsensitiveCollation.Instance);
-        return r;
-    }
-
-    /// <summary>Makes <paramref name="collation"/> available under its URI.</summary>
-    public void Register(ICollation collation) => _byUri[collation.Uri] = collation;
-
-    /// <summary>Finds the collation with this URI, or null if it is not known.</summary>
-    public ICollation? Find(string uri) => _byUri.TryGetValue(uri, out ICollation? c) ? c : null;
 }

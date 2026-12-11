@@ -60,7 +60,7 @@ internal sealed class DynamicContext
     public ICollation DefaultCollation { get; set; } = CodepointCollation.Instance;
 
     /// <summary>The collations a collation argument can name. A compiled expression sets this from its static context.</summary>
-    public CollationRegistry Collations { get; set; } = CollationRegistry.Default;
+    public ICollationRegistry Collations { get; set; } = CollationRegistry.Default;
 
     /// <summary>Resolves the collation named by <paramref name="uri"/>, raising FOCH0002 if it is not known.</summary>
     public ICollation ResolveCollation(string uri)
