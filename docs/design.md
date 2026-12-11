@@ -518,7 +518,7 @@ processor.XInclude.Process("book.xml", Serializer.ToFile("book.merged.xml"));
 
 ## 13. Performance strategy
 
-Performance comes from four places, in order of impact: the compact node store, avoiding work through static analysis, allocation discipline, and fast template dispatch. Numeric targets are set after the Phase 2 baseline, not guessed now.
+Performance comes from four places, in order of impact: the compact node store, avoiding work through static analysis, allocation discipline, and fast template dispatch. The Phase 2 baseline and the proposed numeric targets are in [benchmarks.md](benchmarks.md).
 
 ### Principles
 

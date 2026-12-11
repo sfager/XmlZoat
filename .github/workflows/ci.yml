@@ -83,6 +83,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      # Checks every benchmark still runs. Regression thresholds are added once Phase 2 sets the baseline.
+      # Checks every benchmark still runs. The regression thresholds proposed in docs/benchmarks.md are not gated in CI yet.
       - name: Run benchmarks once
         run: dotnet run --configuration Release --project bench/XmlZoat.Benchmarks/XmlZoat.Benchmarks.csproj --framework net8.0 -- --filter "*" --job Dry
