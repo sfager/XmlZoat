@@ -42,3 +42,22 @@ XmlZoat.ResourceRequest.Accept.get -> string?
 XmlZoat.ResourceRequest.AcceptLanguage.get -> string?
 XmlZoat.ResourceRequest.AbsoluteUri.get -> string!
 XmlZoat.ResourceRequest.ResourceRequest(string! absoluteUri, string? accept = null, string? acceptLanguage = null) -> void
+XmlZoat.CollationRegistry
+XmlZoat.CollationRegistry.Find(string! uri) -> XmlZoat.ICollation?
+XmlZoat.CollationRegistry.Register(XmlZoat.ICollation! collation) -> void
+XmlZoat.CollationRegistry.Uris.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+XmlZoat.ICollation
+XmlZoat.ICollation.AreEqual(string! x, string! y) -> bool
+XmlZoat.ICollation.Compare(string! x, string! y) -> int
+XmlZoat.ICollation.IndexOf(string! source, string! value, int startIndex, out int matchLength) -> int
+XmlZoat.ICollation.Uri.get -> string!
+XmlZoat.ICollationRegistry
+XmlZoat.ICollationRegistry.Find(string! uri) -> XmlZoat.ICollation?
+XmlZoat.ICollationRegistry.Register(XmlZoat.ICollation! collation) -> void
+XmlZoat.ICollationRegistry.Uris.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+XmlZoat.StandardCollations
+static XmlZoat.CollationRegistry.Create() -> XmlZoat.CollationRegistry!
+static XmlZoat.CollationRegistry.Default.get -> XmlZoat.CollationRegistry!
+static XmlZoat.StandardCollations.Codepoint.get -> XmlZoat.ICollation!
+static XmlZoat.StandardCollations.ForCulture(string! uri, System.Globalization.CultureInfo! culture, System.Globalization.CompareOptions options = System.Globalization.CompareOptions.None) -> XmlZoat.ICollation!
+static XmlZoat.StandardCollations.HtmlAsciiCaseInsensitive.get -> XmlZoat.ICollation!
