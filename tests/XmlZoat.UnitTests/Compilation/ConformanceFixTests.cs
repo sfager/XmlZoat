@@ -114,6 +114,10 @@ public class ConformanceFixTests2
     [TestCase("adjust-date-to-timezone(xs:date('2002-03-07-07:00'), xs:dayTimeDuration('-PT5H'))", "2002-03-07-05:00")]
     [TestCase("string-to-codepoints(upper-case(codepoints-to-string((223, 181))))", "83|83|924")]
     [TestCase("string-to-codepoints(lower-case(codepoints-to-string(304)))", "105|775")]
+    [TestCase("string-to-codepoints(lower-case(codepoints-to-string((453, 456, 459, 498))))", "454|457|460|499")]
+    [TestCase("string-to-codepoints(upper-case(codepoints-to-string((453, 456, 459, 498))))", "452|455|458|497")]
+    [TestCase("string-to-codepoints(normalize-unicode(codepoints-to-string((101, 64976, 770))))", "101|64976|770")]
+    [TestCase("string-to-codepoints(normalize-unicode(codepoints-to-string((101, 770, 64976, 101, 770))))", "234|64976|234")]
     public void Evaluates(string expression, string expected) =>
         Assert.That(Run(expression), Is.EqualTo(expected));
 

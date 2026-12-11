@@ -53,7 +53,7 @@ internal static class CaseMapping
             }
             else
             {
-                sb.Append(char.ToUpperInvariant(c));
+                sb.Append(UpperChar(c));
             }
         }
 
@@ -63,8 +63,7 @@ internal static class CaseMapping
     /// <summary>Lower-cases a string; U+0130 becomes <c>i</c> followed by U+0307.</summary>
     public static string ToLower(string s)
     {
-        int dotted = s.IndexOf('İ');
-        if (dotted < 0)
+        if (!NeedsSpecialLower(s))
         {
             return s.ToLowerInvariant();
         }
@@ -78,10 +77,43 @@ internal static class CaseMapping
             }
             else
             {
-                sb.Append(char.ToLowerInvariant(c));
+                sb.Append(LowerChar(c));
             }
         }
 
         return sb.ToString();
+    }
+
+    // .NET Framework leaves the title-case digraphs (U+01C5, U+01C8, U+01CB, U+01F2) unchanged under the invariant
+    // mapping; .NET 8 maps them. Mapping them here gives every target the Unicode simple case mappings.
+    private static char UpperChar(char c) => c switch
+    {
+        'ǅ' => 'Ǆ',
+        'ǈ' => 'Ǉ',
+        'ǋ' => 'Ǌ',
+        'ǲ' => 'Ǳ',
+        _ => char.ToUpperInvariant(c),
+    };
+
+    private static char LowerChar(char c) => c switch
+    {
+        'ǅ' => 'ǆ',
+        'ǈ' => 'ǉ',
+        'ǋ' => 'ǌ',
+        'ǲ' => 'ǳ',
+        _ => char.ToLowerInvariant(c),
+    };
+
+    private static bool NeedsSpecialLower(string s)
+    {
+        foreach (char c in s)
+        {
+            if (c == 'İ' || c == 'ǅ' || c == 'ǈ' || c == 'ǋ' || c == 'ǲ')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

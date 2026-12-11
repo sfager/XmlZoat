@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using XmlZoat.Core.Platform;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
@@ -234,7 +235,7 @@ internal static partial class StandardFunctions
 
         try
         {
-            return value.Normalize(target);
+            return UnicodeNormalization.Normalize(value, target);
         }
         catch (ArgumentException)
         {
