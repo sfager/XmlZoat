@@ -59,3 +59,9 @@ None recorded yet. Use this format:
 
 | Test | Spec and section | What XmlZoat does | Why |
 | --- | --- | --- | --- |
+
+## XPath 1.0 differential suite (Phase 3)
+
+XPath 1.0 has no W3C suite (docs/design.md Section 14). `tests/XmlZoat.UnitTests/Differential/XPath10DifferentialTests.cs` runs about 365 expressions through `System.Xml.XPath` and through XmlZoat at `LanguageLevel.XPath10`, grouped by XPath 1.0 section: location paths and axes (§2), expressions (§3), the core function library (§4) and syntax that XPath 2.0 added and 1.0 must reject. It runs on `net8.0` and `net48` in the unit-test job.
+
+Status: the driver is marked `[Explicit]` until the 1.0 dialect lands (Phase 3 slice 2); on the current 2.0 evaluator 208 of the 365 rows fail on both runtimes. Disagreements with `System.Xml` that are accepted go in `KnownDifferences` in that file, with the reason, and in `docs/compatibility.md`.
