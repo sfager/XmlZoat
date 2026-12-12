@@ -100,6 +100,19 @@ internal static partial class StandardFunctions
     private static SequenceIterator Lookup(DynamicContext c, Expression[] a, bool idrefs)
     {
         var node = (NodeItem)a[1].EvaluateItem(c)!;
+        var values = new List<string>();
+        SequenceIterator args = a[0].Iterate(c);
+        while (args.MoveNext())
+        {
+            values.Add(args.Current.GetStringValue());
+        }
+
+        return LookupValues(node, values, idrefs);
+    }
+
+    /// <summary>Finds the elements whose ID is a token of <paramref name="values"/> (or the IDREF holders), in document order.</summary>
+    private static SequenceIterator LookupValues(NodeItem node, List<string> values, bool idrefs)
+    {
         NodeItem root = node;
         while (root.Parent is NodeItem p)
         {
@@ -114,10 +127,9 @@ internal static partial class StandardFunctions
         TreeIdIndex index = IdIndexes.GetValue(node.Tree, t => new TreeIdIndex(t));
         Dictionary<string, List<NodeItem>> map = idrefs ? index.IdRefs : index.Ids;
         var found = new List<NodeItem>();
-        SequenceIterator args = a[0].Iterate(c);
-        while (args.MoveNext())
+        foreach (string value in values)
         {
-            foreach (string token in args.Current.GetStringValue().Split(Whitespace,StringSplitOptions.RemoveEmptyEntries))
+            foreach (string token in value.Split(Whitespace,StringSplitOptions.RemoveEmptyEntries))
             {
                 if (map.TryGetValue(token, out List<NodeItem>? hits))
                 {
