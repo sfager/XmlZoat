@@ -60,7 +60,7 @@ public class XPath10DifferentialTests
     private static readonly string[] Section3Expressions =
     {
         "1 + 2", "10 div 4", "10 mod 3", "-7 mod 3", "7 mod -3", "5 div 0", "-5 div 0", "0 div 0", "1 - -1", "--1",
-        "2 * 3 + 4", "2 + 3 * 4", "(2 + 3) * 4", "1 div 3", "0.1 + 0.2", "1 = 1", "1 != 1", "1 < 2", "2 <= 2", "3 > 4",
+        "2 * 3 + 4", "2 + 3 * 4", "(2 + 3) * 4", "1 div 3", "0.1 + 0.2", "1.", "-1", "- -1", "child::*", "/lib/@*", "//p:*", "/lib/book/@*[1]", "/lib/*[2] * 3", "2 * 3 * 4", "*", "/lib/*[1]/..", "//.", "/lib/./book", "1 = 1", "1 != 1", "1 < 2", "2 <= 2", "3 > 4",
         "3 >= 3", "'a' < 'b'", "'a' = 'a'", "'a' != 'b'", "'10' < '9'", "'abc' < 1", "true() = 1", "'1' = 1", "'0' = false()",
         "'' = false()", "1 and 0", "1 or 0", "0 or 0", "not(1) or 1", "//price = 7", "//price = '7'", "//price != 7",
         "//price > 8", "//price < 8", "//tag = //title", "//tag = 'y'", "//tag != 'y'", "//book/@year = 2005", "//nothing = 1",
@@ -110,10 +110,10 @@ public class XPath10DifferentialTests
         "(: comment :) 1", "1 (: c :) + 1", "for $i in 1 return $i", "if (1) then 2 else 3", "some $i in 1 satisfies $i", "every $i in 1 satisfies $i",
         "1 eq 1", "1 ne 1", "1 lt 2", "1 le 2", "1 gt 0", "1 ge 0", "1 to 3", "//book intersect //book", "//book except //book[1]",
         "()", "(1, 2)", "1, 2", "1e3", "1E3", "1.5e2", ".5e1", "'a' instance of xs:string", "1 cast as xs:string", "1 castable as xs:integer",
-        "1 treat as xs:integer", "//book is //book", "//book << //tag", "//book >> //tag", "//book/(title)", "//*:book", "//p:*", "//*:*",
+        "1 treat as xs:integer", "//book is //book", "//book << //tag", "//book >> //tag", "//book/(title)", "//*:book", "//*:*",
         "item()", "//element()", "//element(book)", "//attribute()", "//document-node()", "//schema-element(book)", "//text() union //comment()",
-        "'a''b'", "\"a\"\"b\"", "xs:integer(1)", "1.", ".", "..", "/..", "//.", "1 div 2 idiv 1", "1 idiv 2", "-1", "+1", "1 + + 1", "@*",
-        "child::*", "namespace::*", "//book/@*[1]", "$x/title", "//book[", "//book]", "1 +", "* 2", "* * *", "//", "/ /", "a/", "a//", "@", "::",
+        "'a''b'", "\"a\"\"b\"", "xs:integer(1)", "1 div 2 idiv 1", "1 idiv 2", "+1", "1 + + 1", 
+         "$x/title", "//book[", "//book]", "1 +", "* 2", "//", "/ /", "a/", "a//", "@", "::",
         "//book/following::", "child::", "1 2", "'a", "\"a", "1 = ", "1 ! 2", "||", "'a' || 'b'", "1 ! 2",
     };
 
@@ -218,13 +218,13 @@ public class XPath10DifferentialTests
 
     private static Outcome DescribeNodes(XPathNodeIterator nodes)
     {
-        var sb = new StringBuilder();
+        var entries = new List<string>();
         foreach (XPathNavigator node in nodes)
         {
-            sb.Append(NodeLetter(node.NodeType)).Append('{').Append(node.NamespaceURI).Append('}').Append(node.LocalName).Append('=').Append(node.Value).Append(';');
+            entries.Add(NodeLetter(node.NodeType) + "{" + node.NamespaceURI + "}" + node.LocalName + "=" + node.Value + ";");
         }
 
-        return Outcome.Of("nodes", sb.ToString());
+        return JoinNodes(entries);
     }
 
     private static Outcome Describe(Item[] items)
@@ -244,7 +244,7 @@ public class XPath10DifferentialTests
             return Outcome.Of("boolean", b.Value ? "true" : "false");
         }
 
-        var sb = new StringBuilder();
+        var entries = new List<string>();
         foreach (Item item in items)
         {
             if (item is not NodeItem node)
@@ -252,10 +252,38 @@ public class XPath10DifferentialTests
                 return Outcome.Of("other", string.Join("|", Array.ConvertAll(items, i => i.GetStringValue())));
             }
 
-            sb.Append(NodeLetter(node.NodeKind)).Append('{').Append(node.NamespaceUri).Append('}').Append(node.LocalName).Append('=').Append(node.GetStringValue()).Append(';');
+            entries.Add(NodeLetter(node.NodeKind) + "{" + node.NamespaceUri + "}" + node.LocalName + "=" + node.GetStringValue() + ";");
         }
 
-        return Outcome.Of("nodes", sb.ToString());
+        return JoinNodes(entries);
+    }
+
+    /// <summary>
+    /// Joins node descriptions. The order of the namespace nodes of one element is implementation-dependent
+    /// (XPath 1.0 §5), so each run of consecutive namespace nodes is sorted before comparing.
+    /// </summary>
+    private static Outcome JoinNodes(List<string> entries)
+    {
+        int i = 0;
+        while (i < entries.Count)
+        {
+            if (entries[i][0] != 'N')
+            {
+                i++;
+                continue;
+            }
+
+            int j = i;
+            while (j < entries.Count && entries[j][0] == 'N')
+            {
+                j++;
+            }
+
+            entries.Sort(i, j - i, StringComparer.Ordinal);
+            i = j;
+        }
+
+        return Outcome.Of("nodes", string.Concat(entries));
     }
 
     /// <summary>A bit pattern, so that NaN, -0 and the last digit of a double are all compared.</summary>

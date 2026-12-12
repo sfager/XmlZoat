@@ -23,6 +23,9 @@ internal sealed class Scanner
     }
 
     /// <summary>The current offset. Callers skip trivia themselves via <see cref="SkipTrivia"/>.</summary>
+    /// <summary>Whether <c>(: ... :)</c> comments are skipped; false for XPath 1.0, which has none.</summary>
+    public bool AllowComments { get; set; } = true;
+
     public int Pos { get; set; }
 
     public string Text => _text;
@@ -40,7 +43,7 @@ internal sealed class Scanner
             {
                 p++;
             }
-            else if (c == '(' && p + 1 < _text.Length && _text[p + 1] == ':')
+            else if (AllowComments && c == '(' && p + 1 < _text.Length && _text[p + 1] == ':')
             {
                 int start = p;
                 int depth = 1;

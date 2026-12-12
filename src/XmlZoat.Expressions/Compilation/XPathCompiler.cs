@@ -143,7 +143,7 @@ internal sealed class XPathCompiler
         switch (node)
         {
             case LiteralNode l:
-                return new ConstantExpression(l.Value);
+                return new ConstantExpression(_context.Level == LanguageLevel.XPath10 && l.Value is NumericValue number ? DoubleValue.Of(number.ToDouble()) : l.Value);
             case VarRefNode v:
                 return CompileVariable(v);
             case ContextItemNode:
@@ -155,7 +155,7 @@ internal sealed class XPathCompiler
             case BinaryNode b:
                 return CompileBinary(b);
             case UnaryNode u:
-                return new UnaryExpression(u.Negate, Compile(u.Operand));
+                return _context.Level == LanguageLevel.XPath10 && u.Negate ? new XPath10NegateExpression(Compile(u.Operand)) : new UnaryExpression(u.Negate, Compile(u.Operand));
             case RootNode:
                 return new RootExpression();
             case PathNode p:
@@ -303,7 +303,9 @@ internal sealed class XPathCompiler
             case BinaryOperator.Divide:
             case BinaryOperator.IntegerDivide:
             case BinaryOperator.Modulo:
-                return new ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right));
+                return _context.Level == LanguageLevel.XPath10
+                    ? new XPath10ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right))
+                    : new ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right));
             default:
                 return CompileComparison(b);
         }
@@ -319,10 +321,25 @@ internal sealed class XPathCompiler
         _ => ArithmeticOperator.Modulo,
     };
 
+    private static ComparisonOperator MapComparison(BinaryOperator op) => op switch
+    {
+        BinaryOperator.GeneralEq or BinaryOperator.ValueEq => ComparisonOperator.Eq,
+        BinaryOperator.GeneralNe or BinaryOperator.ValueNe => ComparisonOperator.Ne,
+        BinaryOperator.GeneralLt or BinaryOperator.ValueLt => ComparisonOperator.Lt,
+        BinaryOperator.GeneralLe or BinaryOperator.ValueLe => ComparisonOperator.Le,
+        BinaryOperator.GeneralGt or BinaryOperator.ValueGt => ComparisonOperator.Gt,
+        _ => ComparisonOperator.Ge,
+    };
+
     private Expression CompileComparison(BinaryNode b)
     {
         Expression left = Compile(b.Left);
         Expression right = Compile(b.Right);
+        if (_context.Level == LanguageLevel.XPath10)
+        {
+            return new XPath10ComparisonExpression(MapComparison(b.Operator), left, right);
+        }
+
         switch (b.Operator)
         {
             case BinaryOperator.GeneralEq:
