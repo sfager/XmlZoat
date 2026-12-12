@@ -18,12 +18,13 @@ internal delegate Expression FunctionFactory(Expression[] arguments, StaticConte
 /// <summary>An entry in the function library: one function name over a range of arities (XPath 2.0 §3.1.5).</summary>
 internal sealed class FunctionDefinition
 {
-    public FunctionDefinition(XdmQName name, int minArity, int maxArity, LanguageLevel minLevel, FunctionFactory create)
+    public FunctionDefinition(XdmQName name, int minArity, int maxArity, LanguageLevel minLevel, FunctionFactory create, LanguageLevel maxLevel = (LanguageLevel)int.MaxValue)
     {
         Name = name;
         MinArity = minArity;
         MaxArity = maxArity;
         MinLevel = minLevel;
+        MaxLevel = maxLevel;
         Create = create;
     }
 
@@ -36,6 +37,9 @@ internal sealed class FunctionDefinition
 
     /// <summary>The lowest language level that has this function; XPath 1.0 has fewer functions than 2.0.</summary>
     public LanguageLevel MinLevel { get; }
+
+    /// <summary>The highest language level that has this definition; a name can have a different definition at XPath 1.0 (XPath 1.0 §4).</summary>
+    public LanguageLevel MaxLevel { get; }
 
     public FunctionFactory Create { get; }
 }
@@ -61,7 +65,7 @@ internal sealed class FunctionLibrary
 
         foreach (FunctionDefinition existing in list)
         {
-            if (existing.MinArity <= definition.MaxArity && definition.MinArity <= existing.MaxArity)
+            if (existing.MinArity <= definition.MaxArity && definition.MinArity <= existing.MaxArity && existing.MinLevel <= definition.MaxLevel && definition.MinLevel <= existing.MaxLevel)
             {
                 throw new InvalidOperationException("Function " + key + " is registered twice for an overlapping arity.");
             }
@@ -78,7 +82,7 @@ internal sealed class FunctionLibrary
         {
             foreach (FunctionDefinition d in list)
             {
-                if (arity >= d.MinArity && arity <= d.MaxArity && level >= d.MinLevel)
+                if (arity >= d.MinArity && arity <= d.MaxArity && level >= d.MinLevel && level <= d.MaxLevel)
                 {
                     definition = d;
                     return true;

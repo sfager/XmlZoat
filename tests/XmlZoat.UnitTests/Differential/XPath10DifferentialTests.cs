@@ -23,7 +23,6 @@ namespace XmlZoat.UnitTests.Differential;
 /// </summary>
 [TestFixture]
 [Category("Differential")]
-[Explicit("The XPath 1.0 dialect is built in Phase 3 slice 2; this driver fails until then. Remove this attribute when it lands.")]
 public class XPath10DifferentialTests
 {
     private const string Source =
@@ -39,8 +38,21 @@ public class XPath10DifferentialTests
         "<ws>  spaced \t out  </ws>" +
         "</lib>";
 
-    /// <summary>Test id to the reason XmlZoat and System.Xml are allowed to disagree. Empty until the dialect exists.</summary>
-    private static readonly Dictionary<string, string> KnownDifferences = new();
+    /// <summary>
+    /// Expressions on which System.Xml departs from XPath 1.0. XmlZoat follows the specification, so the row asserts the
+    /// specified result instead of System.Xml's, with the reason; each is recorded in docs/compatibility.md.
+    /// </summary>
+    private static readonly Dictionary<string, (string Expected, string Reason)> KnownDifferences = new()
+    {
+        ["string(100000000000000000000)"] = ("string:100000000000000000000", "§4.2: a number is never written with an exponent; System.Xml gives 1E+20."),
+        ["string(0.000001)"] = ("string:0.000001", "§4.2: a number is never written with an exponent; System.Xml gives 1E-06."),
+        ["string(1 div 3)"] = ("string:0.3333333333333333", "§4.2: the shortest decimal that identifies the double; System.Xml on .NET Framework writes 17 digits (0.33333333333333331)."),
+        ["string(-0)"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
+        ["string(round(-0.4))"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
+        ["string(ceiling(-0.5))"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
+        ["string-length('\U0001D11E')"] = ("number:3FF0000000000000", "§4.2: string-length counts characters (code points); System.Xml counts UTF-16 units and gives 2."),
+        ["substring('a\U0001D11Eb', 2, 1)"] = ("string:\U0001D11E", "§4.2: substring positions count characters (code points); System.Xml splits the surrogate pair."),
+    };
 
     private static readonly string[] Section2PathsAndAxes =
     {
@@ -149,11 +161,6 @@ public class XPath10DifferentialTests
     {
         Outcome reference = Reference(expression);
         Outcome actual = XmlZoatResult(expression);
-        if (KnownDifferences.TryGetValue(id, out string? known))
-        {
-            Assert.Ignore(known);
-        }
-
         // System.Xml is not the oracle for every row (it accepts a few things that are not XPath 1.0), so the
         // assertion is on the specification: none of these are XPath 1.0 expressions.
         Assert.That(actual.IsError, Is.True, "XPath 1.0 must reject '" + expression + "' but XmlZoat returned " + actual + " (System.Xml: " + reference + ")");
@@ -161,12 +168,14 @@ public class XPath10DifferentialTests
 
     private static void AssertAgrees(string id, string expression)
     {
-        Outcome reference = Reference(expression);
         Outcome actual = XmlZoatResult(expression);
-        if (KnownDifferences.TryGetValue(id, out string? reason))
+        if (KnownDifferences.TryGetValue(expression, out (string Expected, string Reason) known))
         {
-            Assert.Ignore(reason);
+            Assert.That(actual.ToString(), Is.EqualTo(known.Expected), "'" + expression + "' (System.Xml differs: " + known.Reason + ")");
+            return;
         }
+
+        Outcome reference = Reference(expression);
 
         Assert.That(actual.ToString(), Is.EqualTo(reference.ToString()), "'" + expression + "'");
     }

@@ -1,4 +1,5 @@
 using System;
+using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Platform;
 using XmlZoat.Core.Types;
@@ -82,6 +83,35 @@ internal static class XPath10Conversions
     {
         SequenceIterator it = expression.Iterate(context);
         return it.MoveNext() ? ItemToNumber(it.Current) : double.NaN;
+    }
+
+    /// <summary>
+    /// The string value of an item (XPath 1.0 §4.2, <c>string</c>): a number is written without an exponent, a
+    /// boolean is <c>true</c> or <c>false</c>, and a node is its string-value.
+    /// </summary>
+    public static string ItemToString(Item item) =>
+        item is NumericValue n ? NumericFormat.FormatDoubleXPath10(n.ToDouble()) : item.GetStringValue();
+
+    /// <summary>The string value of a result: empty for an empty node-set, otherwise that of the first item (XPath 1.0 §4.2).</summary>
+    public static string ToStringValue(Expression expression, DynamicContext context)
+    {
+        SequenceIterator it = expression.Iterate(context);
+        return it.MoveNext() ? ItemToString(it.Current) : string.Empty;
+    }
+
+    /// <summary>
+    /// The nodes of an argument that must be a node-set. A string, number or boolean is a type error
+    /// (XPath 1.0 §3.1: no conversion to a node-set exists).
+    /// </summary>
+    public static Item[] ToNodeSet(Expression expression, DynamicContext context)
+    {
+        Item[] items = expression.Iterate(context).ToArray();
+        if (items.Length == 1 && items[0] is not NodeItem)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The argument must be a node-set, not " + items[0].GetStringValue() + ".");
+        }
+
+        return items;
     }
 
     private static bool IsSpace(char c) => c == ' ' || c == (char)9 || c == (char)13 || c == (char)10;
