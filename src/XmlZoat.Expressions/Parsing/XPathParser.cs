@@ -31,6 +31,7 @@ internal sealed class XPathParser
         _sc = new Scanner(source, options.ModuleUri);
         _options = options;
         _is20 = options.Level != LanguageLevel.XPath10;
+        _sc.AllowComments = _is20;
     }
 
     /// <summary>Parses a complete expression. Raises <see cref="XmlZoatStaticException"/> (XPST0003) on a syntax error.</summary>
@@ -229,6 +230,11 @@ internal sealed class XPathParser
 
     private AstNode ParseComparison()
     {
+        if (!_is20)
+        {
+            return ParseEquality10();
+        }
+
         _sc.SkipTrivia();
         int start = _sc.Pos;
         AstNode left = ParseRange();
@@ -238,6 +244,51 @@ internal sealed class XPathParser
         }
 
         return left;
+    }
+
+    /// <summary>XPath 1.0 §3.4: equality operators are left-associative and bind looser than the relational ones, which are left-associative too.</summary>
+    private AstNode ParseEquality10()
+    {
+        _sc.SkipTrivia();
+        int start = _sc.Pos;
+        AstNode left = ParseRelational10();
+        while (TryComparison10(equality: true, out BinaryOperator op))
+        {
+            left = At(new BinaryNode(op, left, ParseRelational10()), start);
+        }
+
+        return left;
+    }
+
+    private AstNode ParseRelational10()
+    {
+        _sc.SkipTrivia();
+        int start = _sc.Pos;
+        AstNode left = ParseRange();
+        while (TryComparison10(equality: false, out BinaryOperator op))
+        {
+            left = At(new BinaryNode(op, left, ParseRange()), start);
+        }
+
+        return left;
+    }
+
+    /// <summary>Reads the next comparison operator if it belongs to the requested precedence level; otherwise leaves the position unchanged.</summary>
+    private bool TryComparison10(bool equality, out BinaryOperator op)
+    {
+        _sc.SkipTrivia();
+        int save = _sc.Pos;
+        if (TryComparisonOperator(out op))
+        {
+            bool isEquality = op == BinaryOperator.GeneralEq || op == BinaryOperator.GeneralNe;
+            if (isEquality == equality)
+            {
+                return true;
+            }
+        }
+
+        _sc.Pos = save;
+        return false;
     }
 
     private bool TryComparisonOperator(out BinaryOperator op)
@@ -497,7 +548,7 @@ internal sealed class XPathParser
             {
                 negate = !negate;
             }
-            else if (c != '+')
+            else if (c != '+' || !_is20)
             {
                 break;
             }
@@ -549,24 +600,48 @@ internal sealed class XPathParser
 
     private AstNode ParseRelativePath(AstNode? left, int start)
     {
-        AstNode current = left is null ? ParseStep() : At(new PathNode(left, ParseStep()), start);
+        AstNode current = left is null ? ParseStep() : At(new PathNode(left, ParseLaterStep()), start);
         while (true)
         {
             if (_sc.TryEat("//"))
             {
                 AstNode expanded = At(new PathNode(current, DescendantOrSelfStep(_sc.Pos)), start);
-                current = At(new PathNode(expanded, ParseStep()), start);
+                current = At(new PathNode(expanded, ParseLaterStep()), start);
             }
             else if (_sc.Current == '/')
             {
                 _sc.Pos++;
-                current = At(new PathNode(current, ParseStep()), start);
+                current = At(new PathNode(current, ParseLaterStep()), start);
             }
             else
             {
                 return current;
             }
         }
+    }
+
+    /// <summary>A step after the first: XPath 1.0 allows only axis steps there (a filter expression can only start a path, XPath 1.0 §3.3).</summary>
+    private AstNode ParseLaterStep()
+    {
+        if (!_is20)
+        {
+            _sc.SkipTrivia();
+            char c = _sc.Current;
+            bool startsPrimary = (c >= '0' && c <= '9') || c == '"' || c == '\'' || c == '$' || c == '('
+                || (c == '.' && _sc.At(_sc.Pos + 1) >= '0' && _sc.At(_sc.Pos + 1) <= '9');
+            if (!startsPrimary && _sc.PeekQName(out LexicalName name, out int end))
+            {
+                int after = _sc.SkipTriviaFrom(end);
+                startsPrimary = _sc.At(after) == '(' && !(!name.HasPrefix && IsKindTestName(name.Local));
+            }
+
+            if (startsPrimary)
+            {
+                throw _sc.Error("Only an axis step can follow '/' in XPath 1.0.", _sc.Pos);
+            }
+        }
+
+        return ParseStep();
     }
 
     private AstNode ParseStep()
@@ -1024,7 +1099,7 @@ internal sealed class XPathParser
             char ch = _sc.Text[i];
             if (ch == quote)
             {
-                if (_sc.At(i + 1) == quote)
+                if (_is20 && _sc.At(i + 1) == quote)
                 {
                     sb.Append(quote);
                     i += 2;
