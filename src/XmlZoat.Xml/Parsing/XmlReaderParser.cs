@@ -57,6 +57,9 @@ internal static class XmlReaderParser
         return Build(reader, baseUri);
     }
 
+    /// <summary>Parses the document that <paramref name="reader"/> is positioned before, using the reader as configured by the caller.</summary>
+    public static TinyTree Load(XmlReader reader, string? baseUri = null) => Build(reader, baseUri);
+
     /// <summary>Sends the events of a whole document to <paramref name="sink"/>.</summary>
     public static void Parse(XmlReader reader, IXdmEventSink sink, string? baseUri)
     {

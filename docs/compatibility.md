@@ -24,6 +24,24 @@ The XPath 1.0 dialect (`LanguageLevel.XPath10`) follows XPath 1.0. `System.Xml.X
 | `string-length('𝄞')` | `2` (UTF-16 units) | `1` (one character) | §4.2: counts characters |
 | `substring('a𝄞b', 2, 1)` | half of a surrogate pair | `𝄞` | §4.2: positions count characters |
 
+## XmlZoat.XPath API compared with System.Xml.XPath
+
+`XmlZoat.XPath` mirrors the names and shapes of `System.Xml.XPath`, so that code can move with a namespace change, but it is a look-alike, not a subclass.
+
+| Area | `System.Xml.XPath` | `XmlZoat.XPath` | Why |
+| --- | --- | --- | --- |
+| `XPathNavigator` | abstract; can be subclassed over any store | sealed; always over an `XPathDocument` | the navigator is a view of the compact tree (design.md Section 5); a subclass hook would force a virtual call on every move |
+| `XPathDocument(string uri)` | loads a file or URL | not provided; use `XPathDocument.Parse(xml)` or a stream, reader or `XmlReader` you opened | no file or network access by default (CLAUDE.md); resolving is the caller's decision |
+| DTD and external entities | per the `XmlReader` given; the `TextReader` and `Stream` constructors use the BCL defaults | the `TextReader` and `Stream` constructors never read external entities; an `XmlReader` is used as configured by the caller | the same rule as the rest of the library |
+| `XPathExpression.SetContext` | mutable | not provided; pass the `IXmlNamespaceResolver` to `Compile` | compiled expressions are immutable and thread-safe |
+| Variables and custom functions (`XsltContext`) | supported | not provided in this slice | arrives with extension functions |
+| `OuterXml`, `InnerXml`, `WriteSubtree`, `AppendChild` and the other editing members | present | not provided | serialization is a separate component; the document is read-only |
+| Whitespace nodes | `Whitespace` and `SignificantWhitespace` node types | reported as `Text` | XPath 1.0 §5.7 has only text nodes |
+| `IsEmptyElement` | true only for `<a/>` | true for any element with no children | the tree does not record the lexical form |
+| `XPathNodeType`, `XPathResultType` | `System.Xml.XPath` enums | own enums in `XmlZoat.XPath` | no `System.Xml.XPath` types in the public surface; `XmlNodeOrder` and `IXmlNamespaceResolver` are reused |
+| `MoveToFirstNamespace(scope)` | takes an `XPathNamespaceScope` | no argument; always the in-scope set including `xml` | the scope variants are not used by XPath 1.0 |
+| `XPathNodeIterator.Current` | one navigator that moves | a new navigator on each access | iterators are not shared between threads |
+
 ## Not supported
 
 | Feature | Reason |
