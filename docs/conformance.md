@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 17536 | 4458 | 4458 | 2026-12-13 |
+| QT3 | `XQ10` | 18227 | 3767 | 3767 | 2026-12-13 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -102,3 +102,19 @@ QT3 `XQ10`: 17,536 of 21,994 applicable tests pass (15,860 at the start of Phase
 | Imports | `import schema` is XQST0009 and `import module` is XQST0016 until the module slice and Phases 7 and 8; the syntax is parsed, so malformed imports are XPST0003. | XQuery 1.0 §4.13, §4.14 |
 
 **Deviation: recursion.** A user function call runs on the evaluator's stack and counts against the evaluation depth guard (1,000 levels), after which it raises FOER0000, a catchable error. The trampoline and tail-call elimination that `docs/design.md` Section 9 requires for recursive functions are not built yet; they belong to Phase 9 (performance) unless a conformance test needs them earlier.
+
+### Slice 3: FLWOR expressions
+
+At `LanguageLevel.XQuery10`, `for` and `let` start a FLWOR expression (`FlworNode`) with the full XQuery 1.0 form: several `for` and `let` clauses in any order, one `where`, `order by` (`stable`, `ascending`, `descending`, `empty greatest|least`, `collation`) and `return`. `for` takes `as` types and `at` positional variables. `some` and `every` accept `as` types. At XPath 2.0 the `for` expression is unchanged.
+
+QT3 `XQ10`: 18,227 of 21,994 applicable tests pass (17,536 after slice 2). The 3,767 failures are in 147 test sets. The FLWOR sets that remain on the list fail only because their queries use constructors or `typeswitch`, or need a schema (`import schema`, or a source document validated against one).
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| Tuple stream | The clauses generate tuples by backtracking, lazily when there is no `order by`. A `where` that is false skips the tuple. | XQuery 1.0 §3.8 |
+| Declared types | A `for` type must match each item and a `let` type the whole value, without conversion: XPTY0004 otherwise. The positional variable is `xs:integer`. | XQuery 1.0 §3.8.1, §3.8.2 |
+| Duplicate variable | A positional variable with the same name as its item variable is XQST0089. | XQuery 1.0 §3.8.1 |
+| Order keys | A key is atomized; more than one item is XPTY0004, `xs:untypedAtomic` compares as `xs:string`, and values with no order between them are XPTY0004. Empty and NaN keys are placed by `empty greatest` or `empty least` (the prolog's `declare default order` when the key has none; least if neither is given); `descending` reverses the whole order including that placement. | XQuery 1.0 §3.8.3 |
+| Stability | The sort is always stable, so `stable` changes nothing observable. | XQuery 1.0 §3.8.3 |
+| Collation | An unknown `collation` URI is XQST0076; a relative one resolves against the static base URI. The default is the prolog's default collation. | XQuery 1.0 §3.8.3 |
+| Evaluation order | With `order by`, every tuple's keys and `return` value are computed before the first item is returned, so a `return` error appears even if the consumer reads no items. | XQuery 1.0 §3.8.3 |

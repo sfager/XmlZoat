@@ -345,7 +345,11 @@ public class XPathParserTests
 
     [Test]
     public void XQuery10Level_UsesTheXPath20Grammar() =>
-        Assert.That(Parse("for $x in a return $x", LanguageLevel.XQuery10), Is.EqualTo("(for [$x in child::a] return $x)"));
+        Assert.That(Parse("for $x in a return $x", LanguageLevel.XQuery10), Is.EqualTo("(flwor [for $x in child::a] return $x)"));
+
+    [Test]
+    public void XQuery10Level_ParsesFlwor() =>
+        Assert.That(Parse("for $x at $i in a let $y := $x where $y order by $y descending return $i", LanguageLevel.XQuery10), Is.EqualTo("(flwor [for $x at $i in child::a] [let $y := $x] [where $y] [order by $y descending] return $i)"));
 
     [TestCase("namespace::p")]
     [TestCase("a/namespace::*")]

@@ -98,9 +98,11 @@ internal sealed class QuantifiedExpression : Expression
     private readonly int _slot;
     private readonly Expression _source;
     private readonly Expression _condition;
+    private readonly SequenceType? _type;
 
-    public QuantifiedExpression(bool every, int slot, Expression source, Expression condition)
+    public QuantifiedExpression(bool every, int slot, Expression source, Expression condition, SequenceType? declaredType = null)
     {
+        _type = declaredType;
         _every = every;
         _slot = slot;
         _source = source;
@@ -118,6 +120,11 @@ internal sealed class QuantifiedExpression : Expression
         SequenceIterator it = _source.Iterate(context);
         while (it.MoveNext())
         {
+            if (_type is { } declared && !declared.Matches(new[] { it.Current }))
+            {
+                throw XmlZoat.Core.Errors.ErrorCodes.CreateException(XmlZoat.Core.Errors.ErrorCodes.XPTY0004, "The value bound to the variable does not match the declared type " + declared + ".");
+            }
+
             context.Variables[_slot] = new SequenceValue(new[] { it.Current });
             if (_condition.EffectiveBooleanValue(context) != _every)
             {

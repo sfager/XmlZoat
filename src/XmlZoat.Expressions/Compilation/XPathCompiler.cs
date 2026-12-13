@@ -181,6 +181,8 @@ internal sealed partial class XPathCompiler
                 return CompileFilter(fl);
             case TypeOperatorNode t:
                 return CompileTypeOperator(t);
+            case FlworNode fw:
+                return CompileFlwor(fw);
             case ForNode fo:
                 return CompileFor(fo);
             case QuantifiedNode q:
@@ -619,6 +621,89 @@ internal sealed partial class XPathCompiler
         return operand.StaticType.IsSubtypeOf(type) ? operand : new TreatExpression(operand, type);
     }
 
+    /// <summary>
+    /// A FLWOR expression (XQuery 1.0 §3.8). Each clause's expression is compiled before its variables come
+    /// into scope, and every variable that is bound stays in scope for the later clauses and the return.
+    /// </summary>
+    private FlworExpression CompileFlwor(FlworNode f)
+    {
+        int mark = _scope.Count;
+        var clauses = new List<FlworClause>();
+        foreach (FlworClauseNode c in f.Clauses)
+        {
+            Expression source = Compile(c.Expression);
+            SequenceType? declared = c.Type is null ? null : CompileSequenceType(c.Type);
+            switch (c.Kind)
+            {
+                case FlworClauseKind.Where:
+                    clauses.Add(FlworClause.Where(source));
+                    break;
+                case FlworClauseKind.Let:
+                    clauses.Add(FlworClause.Let(BindVariable(c.Variable, c, declared ?? source.StaticType), source, declared));
+                    break;
+                default:
+                    SequenceType one = declared is not null
+                        ? new SequenceType(declared.Item ?? ItemType.AnyItem, allowsZero: false, allowsMany: false)
+                        : new SequenceType(source.StaticType.Item ?? ItemType.AnyItem, allowsZero: false, allowsMany: false);
+                    int slot = BindVariable(c.Variable, c, one);
+                    int positionSlot = -1;
+                    if (c.PositionVariable is { } pv)
+                    {
+                        if (pv.Prefix == c.Variable.Prefix && pv.Local == c.Variable.Local)
+                        {
+                            throw _context.StaticError(ErrorCodes.XQST0089, "The variable $" + pv + " is used for both the item and its position.", c);
+                        }
+
+                        positionSlot = BindVariable(pv, c, SequenceType.Integer);
+                    }
+
+                    clauses.Add(FlworClause.For(slot, positionSlot, source, declared));
+                    break;
+            }
+        }
+
+        FlworOrderSpec[]? order = null;
+        if (f.OrderBy is { } specs)
+        {
+            order = new FlworOrderSpec[specs.Count];
+            for (int i = 0; i < order.Length; i++)
+            {
+                OrderSpecNode s = specs[i];
+                ICollation collation = _context.DefaultCollation;
+                if (s.Collation is { } uri)
+                {
+                    collation = FindCollation(uri) ?? throw _context.StaticError(ErrorCodes.XQST0076, "The collation '" + uri + "' is not supported.", s);
+                }
+
+                order[i] = new FlworOrderSpec(Compile(s.Expression), s.Descending, s.EmptyGreatest ?? !_context.EmptyLeast, collation);
+            }
+        }
+
+        Expression result = Compile(f.Return);
+        Unbind(mark);
+        return new FlworExpression(clauses.ToArray(), order, result);
+    }
+
+    private ICollation? FindCollation(string uri)
+    {
+        ICollation? found = _context.Collations.Find(uri);
+        if (found is null && !Functions.UriResolver.IsAbsolute(uri) && _context.BaseUri is string baseUri && Functions.UriResolver.IsAbsolute(baseUri))
+        {
+            found = _context.Collations.Find(Functions.UriResolver.Resolve(uri, baseUri));
+        }
+
+        return found;
+    }
+
+    /// <summary>Brings a variable into scope with the next frame slot and the given static type.</summary>
+    private int BindVariable(LexicalName name, AstNode at, SequenceType type)
+    {
+        int slot = _nextSlot++;
+        _maxSlot = Math.Max(_maxSlot, _nextSlot);
+        _scope.Add(new ScopeEntry(_context.ResolveUnprefixedName(name, at), slot, type));
+        return slot;
+    }
+
     private Expression CompileFor(ForNode f)
     {
         int mark = _scope.Count;
@@ -643,16 +728,19 @@ internal sealed partial class XPathCompiler
     {
         int mark = _scope.Count;
         var bindings = new List<KeyValuePair<int, Expression>>();
+        var types = new List<SequenceType?>();
         foreach (BindingNode b in q.Bindings)
         {
             Expression source = Compile(b.Source);
-            bindings.Add(new KeyValuePair<int, Expression>(Bind(b, source), source));
+            SequenceType? declared = b.Type is null ? null : CompileSequenceType(b.Type);
+            types.Add(declared);
+            bindings.Add(new KeyValuePair<int, Expression>(Bind(b, source, declared), source));
         }
 
         Expression result = Compile(q.Condition);
         for (int i = bindings.Count - 1; i >= 0; i--)
         {
-            result = new QuantifiedExpression(q.Every, bindings[i].Key, bindings[i].Value, result);
+            result = new QuantifiedExpression(q.Every, bindings[i].Key, bindings[i].Value, result, types[i]);
         }
 
         Unbind(mark);
@@ -660,13 +748,10 @@ internal sealed partial class XPathCompiler
     }
 
     /// <summary>Brings a range variable into scope, giving it the next frame slot; its type is one item of the source's item type.</summary>
-    private int Bind(BindingNode b, Expression source)
+    private int Bind(BindingNode b, Expression source, SequenceType? declared = null)
     {
-        int slot = _nextSlot++;
-        _maxSlot = Math.Max(_maxSlot, _nextSlot);
-        SequenceType st = source.StaticType;
-        _scope.Add(new ScopeEntry(_context.ResolveUnprefixedName(b.Variable, b), slot, new SequenceType(st.Item ?? ItemType.AnyItem, allowsZero: false, allowsMany: false)));
-        return slot;
+        SequenceType st = declared ?? source.StaticType;
+        return BindVariable(b.Variable, b, new SequenceType(st.Item ?? ItemType.AnyItem, allowsZero: false, allowsMany: false));
     }
 
     /// <summary>

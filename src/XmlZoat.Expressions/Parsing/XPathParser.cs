@@ -99,6 +99,11 @@ internal sealed partial class XPathParser
             int start = _sc.Pos;
             if (_is20)
             {
+                if (_isXQuery && (PeekKeywordThen("for", '$') || PeekKeywordThen("let", '$')))
+                {
+                    return ParseFlwor(start);
+                }
+
                 if (PeekKeywordThen("for", '$'))
                 {
                     return ParseFor(start);
@@ -183,8 +188,9 @@ internal sealed partial class XPathParser
             int at = _sc.Pos;
             _sc.Expect("$");
             LexicalName variable = _sc.ReadQName("a variable name");
+            SequenceTypeNode? type = _isXQuery && TryEatKeyword("as") ? ParseSequenceType() : null;
             ExpectKeyword("in");
-            bindings.Add(At(new BindingNode(variable, ParseExprSingle()), at));
+            bindings.Add(At(new BindingNode(variable, ParseExprSingle()) { Type = type }, at));
         }
         while (_sc.TryEat(","));
         return bindings;

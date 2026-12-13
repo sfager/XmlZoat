@@ -74,6 +74,10 @@ internal static class ErrorCodes
 
     /// <summary>A function declaration has two parameters with the same name (XQuery 1.0 §4.15).</summary>
     public static readonly XdmQName XQST0039 = Err("XQST0039");
+    /// <summary>An order by clause names an unsupported collation (XQuery 1.0 §3.8.3).</summary>
+    public static readonly XdmQName XQST0076 = Err("XQST0076");
+    /// <summary>A for clause binds the same variable name as its positional variable (XQuery 1.0 §3.8.1).</summary>
+    public static readonly XdmQName XQST0089 = Err("XQST0089");
 
     /// <summary>A function is declared in a reserved namespace (XQuery 1.0 §4.15).</summary>
     public static readonly XdmQName XQST0045 = Err("XQST0045");

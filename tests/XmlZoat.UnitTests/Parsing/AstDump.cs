@@ -95,6 +95,32 @@ internal static class AstDump
                 Write(fo.Body, sb);
                 sb.Append(')');
                 break;
+            case FlworNode fw:
+                sb.Append("(flwor");
+                foreach (FlworClauseNode c in fw.Clauses)
+                {
+                    sb.Append(c.Kind == FlworClauseKind.Where ? " [where " : c.Kind == FlworClauseKind.Let ? " [let $" + c.Variable + " := " : " [for $" + c.Variable + (c.PositionVariable is { } p ? " at $" + p : string.Empty) + " in ");
+                    Write(c.Expression, sb);
+                    sb.Append(']');
+                }
+
+                if (fw.OrderBy is { } order)
+                {
+                    sb.Append(" [order by");
+                    foreach (OrderSpecNode o in order)
+                    {
+                        sb.Append(' ');
+                        Write(o.Expression, sb);
+                        sb.Append(o.Descending ? " descending" : string.Empty);
+                    }
+
+                    sb.Append(']');
+                }
+
+                sb.Append(" return ");
+                Write(fw.Return, sb);
+                sb.Append(')');
+                break;
             case QuantifiedNode q:
                 sb.Append(q.Every ? "(every" : "(some");
                 WriteBindings(q.Bindings, sb);
