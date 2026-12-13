@@ -88,7 +88,7 @@ internal static partial class StandardFunctions
         // substring(string, number, number?) (§4.2): the characters whose position is in [round(start), round(start)+round(length)).
         Add("substring", 2, 3, StringResult, new FunctionBody
         {
-            Scalar = (c, a) => StringValue.Of(Substring(Text(a[0], c), XPath10Conversions.ToNumber(a[1], c), a.Length == 3 ? XPath10Conversions.ToNumber(a[2], c) : double.PositiveInfinity)),
+            Scalar = (c, a) => StringValue.Of(Substring(Text(a[0], c), XPath10Conversions.ToNumber(a[1], c), a.Length == 3 ? XPath10Conversions.ToNumber(a[2], c) : double.PositiveInfinity, toEnd: a.Length == 2)),
         });
 
         // string-length(string?) (§4.2), normalize-space(string?) (§4.2), translate(string, string, string) (§4.2).

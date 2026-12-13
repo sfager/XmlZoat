@@ -25,7 +25,7 @@ internal static partial class StandardFunctions
         r.AddWithContextItem("string-length", Sig.Integer, new FunctionBody { Scalar = (c, a) => IntegerValue.Of(CodePointLength(Str(a[0], c))) }, Sig.StringOpt);
 
         // fn:substring (§7.4.3), with positions counted in code points.
-        r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), double.PositiveInfinity)) }, Dependencies.None, Sig.StringOpt, Sig.Double);
+        r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), double.PositiveInfinity, toEnd: true)) }, Dependencies.None, Sig.StringOpt, Sig.Double);
         r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), Dbl(a[2], c))) }, Dependencies.None, Sig.StringOpt, Sig.Double, Sig.Double);
 
         RegisterCollated(r);
@@ -148,15 +148,16 @@ internal static partial class StandardFunctions
     }
 
     /// <summary>fn:substring: the code points at positions p with round(start) &lt;= p &lt; round(start) + round(length) (F&amp;O 1.0 §7.4.3).</summary>
-    private static string Substring(string s, double start, double length)
+    private static string Substring(string s, double start, double length, bool toEnd = false)
     {
-        if (double.IsNaN(start) || double.IsNaN(length))
+        if (double.IsNaN(start) || (!toEnd && double.IsNaN(length)))
         {
             return string.Empty;
         }
 
+        // The two-argument form runs to the end of the string, even when the start is -INF (F&O 1.0 §7.4.3).
         double first = XRound(start);
-        double end = first + XRound(length);
+        double end = toEnd ? double.PositiveInfinity : first + XRound(length);
         if (double.IsNaN(end))
         {
             return string.Empty;

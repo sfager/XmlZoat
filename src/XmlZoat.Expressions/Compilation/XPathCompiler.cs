@@ -163,7 +163,7 @@ internal sealed class XPathCompiler
             case AxisStepNode a:
                 return CompileStep(a, forceDescendant: false);
             case FilterNode fl:
-                return new FilterExpression(Compile(fl.Primary), CompileAll(fl.Predicates));
+                return CompileFilter(fl);
             case TypeOperatorNode t:
                 return CompileTypeOperator(t);
             case ForNode fo:
@@ -175,6 +175,18 @@ internal sealed class XPathCompiler
             default:
                 throw _context.StaticError(ErrorCodes.XPST0003, "Unsupported expression node " + node.GetType().Name + ".", node);
         }
+    }
+
+    /// <summary>A predicate on a primary expression. At XPath 1.0 the primary must be a node-set (§3.3). Kept out of CompileCore so that deep nesting stays within the stack.</summary>
+    private FilterExpression CompileFilter(FilterNode fl)
+    {
+        Expression primary = Compile(fl.Primary);
+        if (_context.Level == LanguageLevel.XPath10)
+        {
+            primary = new XPath10NodeSetExpression(primary);
+        }
+
+        return new FilterExpression(primary, CompileAll(fl.Predicates));
     }
 
     private Expression[] CompileAll(IReadOnlyList<AstNode> nodes)

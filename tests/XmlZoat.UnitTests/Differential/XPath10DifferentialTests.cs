@@ -46,6 +46,11 @@ public class XPath10DifferentialTests
     {
         ["string(100000000000000000000)"] = ("string:100000000000000000000", "§4.2: a number is never written with an exponent; System.Xml gives 1E+20."),
         ["string(0.000001)"] = ("string:0.000001", "§4.2: a number is never written with an exponent; System.Xml gives 1E-06."),
+        ["string(number('Infinity'))"] = ("string:NaN", "§4.4: only digits, a decimal point and a minus sign are a Number, so 'Infinity' is NaN; System.Xml parses it as infinity."),
+        ["string(-0.0000001)"] = ("string:-0.0000001", "§4.2: a number is never written with an exponent; System.Xml gives -1E-07."),
+        ["string(0 * -1)"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
+        ["lang('')"] = ("boolean:false", "§4.3: lang is true only if the context node has an xml:lang; the root node has none, but System.Xml returns true for an empty argument."),
+        ["lang(//nothing)"] = ("boolean:false", "§4.3: an empty node-set converts to the empty string, so the same as lang('')."),
         ["string(1 div 3)"] = ("string:0.3333333333333333", "§4.2: the shortest decimal that identifies the double; System.Xml on .NET Framework writes 17 digits (0.33333333333333331)."),
         ["string(-0)"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
         ["string(round(-0.4))"] = ("string:0", "§4.2: positive and negative zero are both '0'; System.Xml gives -0."),
@@ -129,6 +134,78 @@ public class XPath10DifferentialTests
         "//book/following::", "child::", "1 2", "'a", "\"a", "1 = ", "1 ! 2", "||", "'a' || 'b'", "1 ! 2",
     };
 
+    /// <summary>One operand of each XPath 1.0 type and the awkward values of each (XPath 1.0 §3.1, §3.4, §4).</summary>
+    private static readonly string[] Operands =
+    {
+        "1", "0", "-1", "0.5", "'1'", "'a'", "''", "' 2 '", "true()", "false()", "0 div 0", "1 div 0", "-1 div 0",
+        "//price", "//nothing", "/lib/book[1]/@year", "//title", "//tag", "/lib/ws", "//@id",
+    };
+
+    private static readonly string[] BinaryOperators = { "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "div", "mod", "and", "or", "|" };
+
+    private static readonly string[] Conversions =
+    {
+        "string({0})", "number({0})", "boolean({0})", "not({0})", "floor({0})", "ceiling({0})", "round({0})", "string-length({0})",
+        "normalize-space({0})", "count({0})", "sum({0})", "name({0})", "local-name({0})", "namespace-uri({0})", "lang({0})", "id({0})",
+        "-({0})", "concat({0}, {0})", "starts-with({0}, {0})", "contains({0}, '1')", "substring({0}, 2)", "substring('12345', {0})",
+        "substring-before({0}, 'a')", "translate({0}, '1', 'x')", "{0}[1]", "{0}[. = 1]", "({0})[last()]",
+    };
+
+    private static readonly string[] MorePaths =
+    {
+        "/lib/book[position() = last()]", "/lib/book[last() - 1]", "//book[@year > 2000][1]", "//book[@year > 2000][last()]",
+        "(//book)[2]", "(//book)[last()]/title", "//book[title = 'Beta']/@id", "//book[tag = 'y']", "//book[not(tag)]/@id",
+        "//book[count(tag) = 2]", "//book[price > 8 and price < 11]", "//book[price > 8 or @year = 2010]", "//*[@id][2]",
+        "//*[self::title or self::price]", "//title/../@id", "//title/parent::*/@year", "//tag/ancestor::book/@id",
+        "//tag/ancestor-or-self::*[1]", "//price/preceding-sibling::*", "//price/following-sibling::*", "//price/preceding::title",
+        "//title/following::tag", "//book/descendant::text()", "//book/descendant-or-self::node()[self::tag]", "//@*",
+        "//@*[. = 'y']", "//*[namespace-uri() = 'urn:p']", "//*[local-name() = 'note']", "//p:note/b/preceding::*",
+        "//b/ancestor::*", "//b/following::node()", "//comment()/preceding::node()", "/lib/node()[1]", "/lib/node()[last()]",
+        "/lib/text()", "//text()[. = 'y']", "//text()[normalize-space() = '']", "//book[1]/following-sibling::book[1]/@id",
+        "//book[2]/preceding-sibling::book[1]/@id", "/lib/book[2]/../book[3]/@id", "//book/title | //book/price | //tag",
+        "//tag | //title", "(//tag | //title)[2]", "//book[@id = 'b1' or @id = 'b3']", "//book[@id != 'b1']", "//book[@year = '2005']",
+        "//book[@year = 2005.0]", "//book[@year = //book[1]/@year]", "//book[@year > //book[1]/@year]", "//book[title = //tag]",
+        "//book[tag = //title]", "//*[. = 'y']", "//*[. = 7]", "//book[price = 7]", "//book[price != 7]", "//book[price < 8]",
+        "//book[price]", "//book[title[@lang]]", "//book[title/@lang = 'fr']", "//book[title/@lang]/@id", "//title[@lang = 'fr']/..",
+        "/lib/@xml:lang", "//@xml:lang", "//*[@xml:lang]", "namespace::*", "/lib/namespace::*", "/lib/namespace::p", "//namespace::p",
+        "/lib/p:*", "/lib/*[namespace-uri() = '']", "//@p:*", "//@p:flag", "//p:note//text()", "/descendant::p:note/b",
+        "child::lib/child::book/attribute::id", "/child::lib/descendant::title", "/self::node()", "/lib/self::lib", "/lib/self::book",
+        "/lib/book[1]/parent::lib", "/lib/book[1]/ancestor::node()", "//book[1]/ancestor-or-self::node()", ".//title", "./book", "../*",
+        "//book/@id[. = 'b2']", "//book[@id = 'b2']/title/text()", "/lib/book[2]/title/@lang", "string(//book[2]/title/@lang)",
+        "//book[1]/*[2]", "//book[1]/*[last()]", "//book/*[position() = 1]", "//book/*[1][self::title]", "//*[position() = 2]",
+        "//*[last()]", "/lib/*[position() mod 2 = 0]", "//book[position() mod 2 = 1]/@id", "//book[position() = 1 or position() = 3]/@id",
+        "//book[position() > 1][1]/@id", "//book[1 = 1]/@id", "//book[0]", "//book[1.5]", "//book[-1]", "//book[1 div 0]", "//book[0 div 0]",
+        "//book['x']", "//book['']/@id", "//book[true()]/@id", "//book[false()]", "//book[2 > 1]/@id", "//book[(1)]/@id",
+    };
+
+    private static readonly string[] MoreFunctions =
+    {
+        "string(//book[position() > 1])", "string(/lib/book/@year)", "concat(//title, '-', //price)", "concat('a', //nothing, 'b')",
+        "string-length(//book[2])", "normalize-space(//p:note)", "translate(//p:note, ' ', '_')", "substring(//title, 2, 3)",
+        "substring('hello', 2)", "substring('hello', -1)", "substring('hello', 1.5)", "substring('hello', 0.5, 1.5)", "substring('hello', 2, -1)",
+        "substring('hello', 5, 1)", "substring('hello', 6, 1)", "substring-before('a=b', '=')", "substring-after('a=b=c', '=')",
+        "contains('abc', //nothing)", "starts-with(//title, 'A')", "string(number('  -12.50  '))", "string(number('1.2.3'))", "string(number('-'))",
+        "string(number('.'))", "string(number('-.5'))", "string(number('5.'))", "string(number('0x10'))", "string(number('Infinity'))",
+        "string(number('NaN'))", "string(1 div 3 * 3)", "string(1000000 * 1000000)", "string(0.1 * 3)", "string(1e0)", "string(123456789.123456789)",
+        "string(-0.0000001)", "string(5 mod 3)", "string(-5 mod 3)", "string(5 mod -3)", "string(5.5 mod 2)", "string(-5.5 mod 2)", "string(1 div -0)",
+        "string(0 * -1)", "round(1.5)", "round(-1.5)", "round(0.5)", "round(-0.5)", "round(2.4999)", "round(1e20)", "floor(-0)", "ceiling(0.1)",
+        "ceiling(-0.1)", "floor(1 div 0)", "ceiling(-1 div 0)", "sum(//price) + 1", "sum(//book/@year) div count(//book)", "sum(//title)",
+        "count(//book | //book)", "count(//*)", "count(//@*)", "count(//node())", "count(//text())", "count(/descendant-or-self::node())",
+        "count(//namespace::*)", "count(/lib/namespace::*)", "count(//book/namespace::*)", "name(/lib/namespace::p)", "local-name(/lib/@xml:lang)",
+        "namespace-uri(/lib/@xml:lang)", "name(/lib/@xml:lang)", "name(//@p:flag)", "namespace-uri(//@p:flag)", "namespace-uri(//p:note)",
+        "name(//comment())", "name(/)", "local-name(//text())", "name(//book/@id)", "string(//b)", "string(//p:note)", "string(/lib/p:note/comment())",
+        "boolean(//text())", "boolean('')", "boolean(' ')", "boolean(-1)", "boolean(0 div 0)", "boolean(-0)", "boolean(//@id)", "boolean(/lib/ws)",
+        "lang('en')", "lang('en-gb')", "lang('')", "/lib[lang('en')]", "//book[lang('en')]/@id", "//title[lang('fr')]", "//b[lang('EN')]",
+        "id('b1')/title", "id('b1 b2')/@id", "id(//book/@id)/title", "count(id('b1 b2 b3'))", "id('nothing')",
+        "true() = 1", "false() = 0", "true() = 'a'", "true() != false()", "1 = true()", "'' = false()", "'0' = false()", "//nothing = false()",
+        "//nothing = true()", "//book = true()", "//book = 'x'", "//nothing = ''", "//nothing != ''", "//price = 7", "//price = '7'", "//price != 7",
+        "//price > 10", "//price < 8", "//price >= 10.5", "//price <= 7", "//price > //price", "//price < //price", "//title = //title",
+        "//title != //title", "//title = //tag", "//@year = 2005", "//@year > 2005", "//@year < 2000", "//@year != //@year", "//@id = 'b2'",
+        "1 < 2 < 3", "3 > 2 > 1", "1 = 1 = 1", "2 = 2 = 1", "1 + 2 * 3 - 4 div 2 mod 3", "-1 - -1", "2 * -3", "- - 2", "1 - 1 - 1", "8 div 2 div 2",
+        "7 mod 4 mod 2", "1 or 0 and 0", "(1 or 0) and 0", "0 and 1 or 1", "not(1 and 0)", "1 = 1 and 2 = 2", "1 < 2 and 2 < 3 or 0",
+        "'a' = 'a' and 'b' != 'c'", "//book and //nothing", "//book or //nothing", "//nothing and //book", "not(//nothing or //book)",
+    };
+
     private static IEnumerable<TestCaseData> Cases(string group, string[] expressions)
     {
         int n = 0;
@@ -146,6 +223,53 @@ public class XPath10DifferentialTests
     private static IEnumerable<TestCaseData> FunctionCases() => Cases("s4", Section4Functions);
 
     private static IEnumerable<TestCaseData> SyntaxCases() => Cases("syn", SyntaxNotInXPath10);
+
+    private static IEnumerable<TestCaseData> MorePathCases() => Cases("s2b", MorePaths);
+
+    private static IEnumerable<TestCaseData> MoreFunctionCases() => Cases("s4b", MoreFunctions);
+
+    private static IEnumerable<TestCaseData> OperatorCases()
+    {
+        int n = 0;
+        foreach (string op in BinaryOperators)
+        {
+            foreach (string left in Operands)
+            {
+                foreach (string right in Operands)
+                {
+                    n++;
+                    string expression = "(" + left + ") " + op + " (" + right + ")";
+                    yield return new TestCaseData("op-" + n.ToString("D4", CultureInfo.InvariantCulture), expression).SetArgDisplayNames("op " + expression);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<TestCaseData> ConversionCases()
+    {
+        int n = 0;
+        foreach (string template in Conversions)
+        {
+            foreach (string operand in Operands)
+            {
+                n++;
+                string expression = template.Replace("{0}", operand);
+                yield return new TestCaseData("conv-" + n.ToString("D4", CultureInfo.InvariantCulture), expression).SetArgDisplayNames("conv " + expression);
+            }
+        }
+    }
+
+    [TestCaseSource(nameof(MorePathCases))]
+    public void LocationPaths_More(string id, string expression) => AssertAgrees(id, expression);
+
+    [TestCaseSource(nameof(MoreFunctionCases))]
+    public void CoreFunctions_More(string id, string expression) => AssertAgrees(id, expression);
+
+    [TestCaseSource(nameof(OperatorCases))]
+    public void Operators_EveryOperandPair(string id, string expression) => AssertAgrees(id, expression);
+
+    [TestCaseSource(nameof(ConversionCases))]
+    public void Conversions_EveryOperand(string id, string expression) => AssertAgrees(id, expression);
 
     [TestCaseSource(nameof(PathCases))]
     public void LocationPaths(string id, string expression) => AssertAgrees(id, expression);
