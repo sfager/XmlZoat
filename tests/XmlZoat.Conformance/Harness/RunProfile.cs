@@ -61,6 +61,12 @@ public sealed class RunProfile
             "collection-stability", "non_empty_sequence_collection",
         };
 
+        // XQuery 1.0 has no namespace axis and no XPath 1.0 compatibility mode (XQuery 1.0 §3.2.1.1; XPath 2.0 §3.10.1 is XPath only).
+        if (run == "xq10")
+        {
+            features = features.Where(f => f is not "namespace-axis" and not "xpath-1.0-compatibility").ToArray();
+        }
+
         var other = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal)
         {
             ["xml-version"] = v => v is "1.0" or "1.0:5+",

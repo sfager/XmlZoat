@@ -344,6 +344,14 @@ public class XPathParserTests
         Assert.That(Parse("for $x in a return $x", LanguageLevel.Xslt20), Is.EqualTo("(for [$x in child::a] return $x)"));
 
     [Test]
+    public void XQuery10Level_UsesTheXPath20Grammar() =>
+        Assert.That(Parse("for $x in a return $x", LanguageLevel.XQuery10), Is.EqualTo("(for [$x in child::a] return $x)"));
+
+    [TestCase("namespace::p")]
+    [TestCase("a/namespace::*")]
+    public void XQuery10Level_HasNoNamespaceAxis(string source) => AssertSyntaxError(source, LanguageLevel.XQuery10);
+
+    [Test]
     public void Error_ReportsLineAndColumn()
     {
         var ex = Assert.Throws<XmlZoatStaticException>(() =>
