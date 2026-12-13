@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 0 | 22010 | 22010 | 2026-12-06 |
+| QT3 | `XQ10` | 15860 | 6134 | 6134 | 2026-12-13 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -69,3 +69,17 @@ Status: Phase 3 exit criteria met. All 6,767 rows pass on `net8.0` and `net48`: 
 ### XPath 1.0 public API (Phase 3 slice 4)
 
 `XmlZoat.XPath` has a look-alike of the `System.Xml.XPath` surface: `XPathDocument`, `XPathNavigator`, `XPathExpression`, `XPathNodeIterator`, `XPathNodeType` and `XPathResultType`. `tests/XmlZoat.UnitTests/XPath/XPathNavigatorTests.cs` walks a whole document (every node, attribute and in-scope namespace) with both navigators and requires identical output, and compares the node-sets of eight queries; both run on `net8.0` and `net48`.
+
+## XQuery 1.0 (Phase 4)
+
+Exit criterion: QT3 `XQ10` without schema or static-typing dependencies (`docs/design.md` Section 15). The `XQ10` run uses the same declared features as `XP20` (schema import and validation are declared, so schema tests are applicable and listed as expected failures until Phases 7 and 8), except for two that XQuery 1.0 does not have: `namespace-axis` and `xpath-1.0-compatibility`.
+
+### Slice 1: driver
+
+The XQuery run reuses the XPath adapter (`Qt3XPathEngine(xquery: true)`), which compiles each test at `LanguageLevel.XQuery10`. At the start of Phase 4, 21,994 tests are applicable and 15,860 already pass, because most QT3 tests are shared `XP20+ XQ10+` expressions. The other 6,134 fail in 222 test sets, mostly on the prolog, FLWOR (`let`, `where`, `order by`) and constructors.
+
+`tests/expected-failures.txt` lists those sets by wildcard (`qt3/xq10/<test-set>/*`). Each wildcard is narrowed to exact ids, then removed, by the slice that implements the feature.
+
+| Where | Difference from XPath 2.0 | Spec |
+| --- | --- | --- |
+| `LanguageLevel.XQuery10` | The `namespace::` axis is a syntax error (XPST0003): the XQuery 1.0 grammar has no namespace axis. | XQuery 1.0 §3.2.1.1, A.1.2 |

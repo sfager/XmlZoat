@@ -14,6 +14,9 @@ internal enum LanguageLevel
 
     /// <summary>XPath 2.0 as used in XSLT 2.0 attributes. The expression grammar is XPath 2.0.</summary>
     Xslt20,
+
+    /// <summary>XQuery 1.0 (W3C Recommendation, second edition): the XPath 2.0 grammar plus the XQuery expressions and prolog.</summary>
+    XQuery10,
 }
 
 /// <summary>Options for one parse.</summary>

@@ -721,7 +721,14 @@ internal sealed class XPathParser
             case "preceding-sibling": return AxisKind.PrecedingSibling;
             case "preceding": return AxisKind.Preceding;
             case "ancestor-or-self": return AxisKind.AncestorOrSelf;
-            case "namespace": return AxisKind.Namespace;
+            case "namespace":
+                // The XQuery 1.0 grammar has no namespace axis (XQuery 1.0 §3.2.1.1, A.1.2).
+                if (_options.Level == LanguageLevel.XQuery10)
+                {
+                    throw _sc.Error("The namespace axis is not supported in XQuery 1.0.", pos);
+                }
+
+                return AxisKind.Namespace;
             default: throw _sc.Error("'" + name + "' is not an axis name.", pos);
         }
     }

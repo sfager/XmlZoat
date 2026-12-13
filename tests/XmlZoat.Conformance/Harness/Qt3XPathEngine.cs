@@ -7,6 +7,7 @@ using System.Xml.Linq;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types.Comparison;
 using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Parsing;
 using XmlZoat.Expressions.Runtime;
 using XmlZoat.Xml.Parsing;
 
@@ -21,6 +22,11 @@ public sealed class Qt3XPathEngine : ITestEngine
 {
     private const string ResultVariable = "result";
 
+    private readonly bool _xquery;
+
+    /// <summary>Creates the adapter; <paramref name="xquery"/> compiles each test as XQuery 1.0 instead of XPath 2.0.</summary>
+    public Qt3XPathEngine(bool xquery = false) => _xquery = xquery;
+
     /// <inheritdoc />
     public EngineResult Execute(ConformanceTestCase testCase, RunProfile profile, CancellationToken cancellationToken)
     {
@@ -29,6 +35,7 @@ public sealed class Qt3XPathEngine : ITestEngine
         try
         {
             StaticContext context = setup.CreateStaticContext();
+            context.Level = _xquery ? LanguageLevel.XQuery10 : LanguageLevel.XPath20;
             var slots = new List<KeyValuePair<int, Item[]>>();
             foreach (KeyValuePair<string, Item[]> variable in setup.Variables())
             {
