@@ -181,6 +181,8 @@ internal sealed partial class XPathCompiler
                 return CompileFilter(fl);
             case TypeOperatorNode t:
                 return CompileTypeOperator(t);
+            case ConstructorNode cn:
+                return CompileConstructor(cn);
             case FlworNode fw:
                 return CompileFlwor(fw);
             case ForNode fo:
@@ -619,6 +621,109 @@ internal sealed partial class XPathCompiler
 
         // A `treat as` that the static type already guarantees is a no-op.
         return operand.StaticType.IsSubtypeOf(type) ? operand : new TreatExpression(operand, type);
+    }
+
+    private ConstructionSettings? _constructionSettings;
+
+    private ConstructionSettings ConstructionSettingsForModule() =>
+        _constructionSettings ??= new ConstructionSettings
+        {
+            Strip = !_context.ConstructionPreserve,
+            PreserveNamespaces = _context.CopyNamespacesPreserve,
+            BaseUri = _context.BaseUri,
+        };
+
+    /// <summary>A direct or computed node constructor (XQuery 1.0 §3.7). A direct element's namespace declarations are in scope for its own name, attributes and content.</summary>
+    private Expression CompileConstructor(ConstructorNode n)
+    {
+        ConstructionSettings settings = ConstructionSettingsForModule();
+        NamespaceScope? saved = n.Namespaces is { Count: > 0 } declared ? _context.PushNamespaces(declared) : null;
+        try
+        {
+            switch (n.Kind)
+            {
+                case ConstructorKind.Element:
+                    CheckDuplicateAttributes(n);
+                    return new ElementConstructorExpression(CompileName(n, isAttribute: false), NamespacesOf(n), CompileParts(n), settings);
+                case ConstructorKind.Attribute:
+                    return new AttributeConstructorExpression(CompileName(n, isAttribute: true), CompileParts(n), settings);
+                case ConstructorKind.Text:
+                    return new TextConstructorExpression(CompileContent(n), settings);
+                case ConstructorKind.Comment:
+                    return new CommentConstructorExpression(CompileContent(n), settings);
+                case ConstructorKind.Document:
+                    return new DocumentConstructorExpression(CompileContent(n), settings);
+                default:
+                    return new ProcessingInstructionConstructorExpression(n.Target, n.NameExpression is null ? null : Compile(n.NameExpression), CompileContent(n), settings);
+            }
+        }
+        finally
+        {
+            if (saved is { } scope)
+            {
+                _context.PopNamespaces(scope);
+            }
+        }
+    }
+
+    /// <summary>Two attributes of a direct element constructor with the same expanded name are a static error (XQuery 1.0 §3.7.1.1).</summary>
+    private void CheckDuplicateAttributes(ConstructorNode element)
+    {
+        if (element.Parts is null)
+        {
+            return;
+        }
+
+        var seen = new HashSet<int>();
+        foreach (AstNode part in element.Parts)
+        {
+            if (part is ConstructorNode { Kind: ConstructorKind.Attribute, Name: { } name } attribute && !seen.Add(_context.ResolveUnprefixedName(name, attribute)))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0040, "The attribute " + name + " is specified twice.", attribute);
+            }
+        }
+    }
+
+    private NameSpec CompileName(ConstructorNode n, bool isAttribute)
+    {
+        if (n.Name is { } name)
+        {
+            int code = isAttribute ? _context.ResolveUnprefixedName(name, n) : _context.ResolveElementName(name, n);
+            return NameSpec.Fixed(code, name.Prefix);
+        }
+
+        return NameSpec.Computed(Compile(n.NameExpression!), _context.Snapshot(), isAttribute);
+    }
+
+    private static KeyValuePair<string, string>[] NamespacesOf(ConstructorNode n)
+    {
+        var result = new KeyValuePair<string, string>[n.Namespaces?.Count ?? 0];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = n.Namespaces![i];
+        }
+
+        return result;
+    }
+
+    /// <summary>The content of a computed constructor, or the empty sequence for <c>{}</c>.</summary>
+    private Expression CompileContent(ConstructorNode n) => n.Content is null ? ConstantExpression.Empty : Compile(n.Content);
+
+    /// <summary>The content parts of a constructor: the parts of a direct one, or the single expression of a computed one.</summary>
+    private Expression[] CompileParts(ConstructorNode n)
+    {
+        if (n.Parts is { } parts)
+        {
+            var result = new Expression[parts.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i] = Compile(parts[i]);
+            }
+
+            return result;
+        }
+
+        return n.Content is null ? Array.Empty<Expression>() : new[] { Compile(n.Content) };
     }
 
     /// <summary>

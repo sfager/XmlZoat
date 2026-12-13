@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using XmlZoat.Core;
 using XmlZoat.Core.Errors;
+using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 
 namespace XmlZoat.Expressions.Parsing;
@@ -260,7 +262,12 @@ internal sealed partial class XPathParser
                 throw Fail("Expected 'element', 'function', 'collation' or 'order' after 'declare default'" + _sc.Found() + ".");
 
             case "boundary-space":
-                return new SetterDeclNode(SetterKind.BoundarySpace, ReadChoice("preserve", "strip"));
+            {
+                string mode = ReadChoice("preserve", "strip");
+                _boundarySpacePreserve = mode == "preserve";
+                return new SetterDeclNode(SetterKind.BoundarySpace, mode);
+            }
+
             case "base-uri":
                 return new SetterDeclNode(SetterKind.BaseUri, ReadUriLiteral());
             case "construction":
@@ -582,4 +589,571 @@ internal sealed partial class XPathParser
 
         return At(new OrderSpecNode(key) { Descending = descending, EmptyGreatest = greatest, Collation = collation }, at);
     }
+
+    // ---- Computed constructors (XQuery 1.0 §3.7.3) ----
+
+    /// <summary>
+    /// Whether a computed constructor starts here: <c>element</c>, <c>attribute</c>, <c>processing-instruction</c>
+    /// followed by a name and <c>{</c> or by <c>{</c>, or <c>text</c>, <c>comment</c>, <c>document</c> followed by <c>{</c>.
+    /// Anything else (<c>text()</c>, a step named <c>element</c>) is not a constructor.
+    /// </summary>
+    private bool IsComputedConstructorStart(out ConstructorKind kind)
+    {
+        kind = ConstructorKind.Element;
+        if (!_sc.PeekQName(out LexicalName name, out int end) || name.HasPrefix)
+        {
+            return false;
+        }
+
+        bool named;
+        switch (name.Local)
+        {
+            case "element":
+                kind = ConstructorKind.Element;
+                named = true;
+                break;
+            case "attribute":
+                kind = ConstructorKind.Attribute;
+                named = true;
+                break;
+            case "processing-instruction":
+                kind = ConstructorKind.ProcessingInstruction;
+                named = true;
+                break;
+            case "text":
+                kind = ConstructorKind.Text;
+                named = false;
+                break;
+            case "comment":
+                kind = ConstructorKind.Comment;
+                named = false;
+                break;
+            case "document":
+                kind = ConstructorKind.Document;
+                named = false;
+                break;
+            default:
+                return false;
+        }
+
+        int p = _sc.SkipTriviaFrom(end);
+        if (_sc.At(p) == '{')
+        {
+            return true;
+        }
+
+        if (!named)
+        {
+            return false;
+        }
+
+        int q = _sc.ScanNCName(p);
+        if (q == p)
+        {
+            return false;
+        }
+
+        if (_sc.At(q) == ':' && _sc.ScanNCName(q + 1) > q + 1)
+        {
+            q = _sc.ScanNCName(q + 1);
+        }
+
+        return _sc.At(_sc.SkipTriviaFrom(q)) == '{';
+    }
+
+    private ConstructorNode ParseComputedConstructor(int start, ConstructorKind kind)
+    {
+        _sc.ReadQName("a constructor keyword");
+        LexicalName? name = null;
+        AstNode? nameExpression = null;
+        string? target = null;
+        if (kind is ConstructorKind.Element or ConstructorKind.Attribute or ConstructorKind.ProcessingInstruction)
+        {
+            if (_sc.TryEat("{"))
+            {
+                nameExpression = ParseExpr();
+                _sc.Expect("}");
+            }
+            else
+            {
+                LexicalName written = _sc.ReadQName("a name");
+                if (kind == ConstructorKind.ProcessingInstruction)
+                {
+                    if (written.HasPrefix)
+                    {
+                        throw Fail("A processing instruction target cannot have a prefix.");
+                    }
+
+                    target = written.Local;
+                }
+                else
+                {
+                    name = written;
+                }
+            }
+        }
+
+        _sc.Expect("{");
+        AstNode? content = null;
+        if (_sc.Current != '}')
+        {
+            content = ParseExpr();
+        }
+        else if (kind is ConstructorKind.Text or ConstructorKind.Comment or ConstructorKind.Document)
+        {
+            // XQuery 1.0 requires an expression here; only element, attribute and processing-instruction content may be empty.
+            throw Fail("The content of a " + kind.ToString().ToLowerInvariant() + " constructor must not be empty.");
+        }
+
+        _sc.Expect("}");
+        return At(new ConstructorNode(kind) { Name = name, NameExpression = nameExpression, Target = target, Content = content }, start);
+    }
+
+    // ---- Direct constructors (XQuery 1.0 §3.7.1) ----
+    //
+    // Inside a direct constructor whitespace and "(:" are literal content, so this code reads the text by offset
+    // and returns to the trivia-skipping scanner only inside an enclosed expression.
+
+    private bool _boundarySpacePreserve;
+
+    private void SkipRawWhitespace()
+    {
+        while (XmlChars.IsWhitespace(_sc.At(_sc.Pos)))
+        {
+            _sc.Pos++;
+        }
+    }
+
+    private bool LookingAtRaw(string text) =>
+        string.CompareOrdinal(_sc.Text, _sc.Pos, text, 0, text.Length) == 0;
+
+    /// <summary>A QName at the current offset, with no whitespace or comment skipped before it.</summary>
+    private LexicalName ReadRawQName(string what)
+    {
+        if (_sc.ScanNCName(_sc.Pos) == _sc.Pos)
+        {
+            throw Fail("Expected " + what + _sc.Found() + ".");
+        }
+
+        return _sc.ReadQName(what);
+    }
+
+    /// <summary>Parses a direct constructor starting at <c>&lt;</c>: an element, a comment or a processing instruction.</summary>
+    private ConstructorNode ParseDirectConstructor()
+    {
+        int start = _sc.Pos;
+        if (LookingAtRaw("<!--"))
+        {
+            return ParseDirectComment(start);
+        }
+
+        if (LookingAtRaw("<?"))
+        {
+            return ParseDirectProcessingInstruction(start);
+        }
+
+        if (++_depth > _options.MaxNesting)
+        {
+            throw Fail("The expression is nested too deeply.");
+        }
+
+        try
+        {
+            return ParseDirectElement(start);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private ConstructorNode ParseDirectComment(int start)
+    {
+        _sc.Pos += 4;
+        int end = _sc.Text.IndexOf("-->", _sc.Pos, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            throw _sc.Error("A direct comment constructor is not terminated by '-->'.", start);
+        }
+
+        string content = _sc.Text.Substring(_sc.Pos, end - _sc.Pos);
+        if (content.Contains("--") || content.EndsWith("-", StringComparison.Ordinal))
+        {
+            throw _sc.Error("The content of a direct comment constructor must not contain '--'.", start);
+        }
+
+        _sc.Pos = end + 3;
+        return At(new ConstructorNode(ConstructorKind.Comment) { Content = At(new LiteralNode(StringValue.Of(NormalizeLineEnds(content))), start) }, start);
+    }
+
+    private ConstructorNode ParseDirectProcessingInstruction(int start)
+    {
+        _sc.Pos += 2;
+        LexicalName target = ReadRawQName("a processing instruction target");
+        if (target.HasPrefix)
+        {
+            throw _sc.Error("A processing instruction target cannot have a prefix.", start);
+        }
+
+        if (string.Equals(target.Local, "xml", StringComparison.OrdinalIgnoreCase))
+        {
+            throw _sc.Error("A processing instruction cannot have the target 'xml'.", start);
+        }
+
+        int end = _sc.Text.IndexOf("?>", _sc.Pos, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            throw _sc.Error("A direct processing instruction constructor is not terminated by '?>'.", start);
+        }
+
+        int dataStart = _sc.Pos;
+        SkipRawWhitespace();
+        if (_sc.Pos == dataStart && _sc.Pos < end)
+        {
+            throw _sc.Error("A processing instruction target must be followed by whitespace.", start);
+        }
+
+        string data = _sc.Pos >= end ? string.Empty : _sc.Text.Substring(_sc.Pos, end - _sc.Pos);
+        _sc.Pos = end + 2;
+        return At(new ConstructorNode(ConstructorKind.ProcessingInstruction) { Target = target.Local, Content = At(new LiteralNode(StringValue.Of(NormalizeLineEnds(data))), start) }, start);
+    }
+
+    private ConstructorNode ParseDirectElement(int start)
+    {
+        _sc.Pos++;
+        LexicalName name = ReadRawQName("an element name");
+        var parts = new List<AstNode>();
+        var namespaces = new List<KeyValuePair<string, string>>();
+        var declaredPrefixes = new HashSet<string>(StringComparer.Ordinal);
+
+        while (true)
+        {
+            int beforeSpace = _sc.Pos;
+            SkipRawWhitespace();
+            char c = _sc.At(_sc.Pos);
+            if (c == '>' || (c == '/' && _sc.At(_sc.Pos + 1) == '>'))
+            {
+                break;
+            }
+
+            if (_sc.Pos == beforeSpace)
+            {
+                throw Fail("Expected whitespace, '>' or '/>' in a start tag" + _sc.Found() + ".");
+            }
+
+            int attributeStart = _sc.Pos;
+            LexicalName attribute = ReadRawQName("an attribute name");
+            SkipRawWhitespace();
+            if (_sc.At(_sc.Pos) != '=')
+            {
+                throw Fail("Expected '=' after the attribute name" + _sc.Found() + ".");
+            }
+
+            _sc.Pos++;
+            SkipRawWhitespace();
+            List<AstNode> value = ParseDirectAttributeValue();
+            bool enclosed = _attributeValueHadEnclosed;
+            if ((!attribute.HasPrefix && attribute.Local == "xmlns") || attribute.Prefix == "xmlns")
+            {
+                namespaces.Add(DeclarationOf(attribute, value, enclosed, attributeStart, declaredPrefixes));
+            }
+            else
+            {
+                parts.Add(At(new ConstructorNode(ConstructorKind.Attribute) { Name = attribute, Parts = value }, attributeStart));
+            }
+        }
+
+        if (_sc.At(_sc.Pos) == '/')
+        {
+            _sc.Pos += 2;
+        }
+        else
+        {
+            _sc.Pos++;
+            ParseDirectContent(name, parts);
+        }
+
+        return At(new ConstructorNode(ConstructorKind.Element) { Name = name, Parts = parts, Namespaces = namespaces }, start);
+    }
+
+    /// <summary>A namespace declaration attribute: its value is a plain string (XQuery 1.0 §3.7.1.2).</summary>
+    private KeyValuePair<string, string> DeclarationOf(LexicalName attribute, List<AstNode> value, bool enclosed, int at, HashSet<string> declared)
+    {
+        if (enclosed)
+        {
+            throw Located(ErrorCodes.XQST0022, "The value of a namespace declaration attribute must not contain an enclosed expression.", at);
+        }
+
+        string uri = string.Empty;
+        foreach (AstNode part in value)
+        {
+            if (part is LiteralNode literal)
+            {
+                uri += literal.Value.GetStringValue();
+            }
+            else
+            {
+                throw Located(ErrorCodes.XQST0022, "The value of a namespace declaration attribute must not contain an enclosed expression.", at);
+            }
+        }
+
+        string prefix = attribute.HasPrefix ? attribute.Local : string.Empty;
+        if (!declared.Add(prefix))
+        {
+            throw Located(ErrorCodes.XQST0071, "The namespace prefix '" + prefix + "' is declared twice in one element.", at);
+        }
+
+        if (prefix.Length > 0 && uri.Length == 0)
+        {
+            throw Located(ErrorCodes.XQST0085, "The namespace prefix '" + prefix + "' cannot be bound to the zero-length URI.", at);
+        }
+
+        if (prefix == "xmlns" || (prefix == "xml") != (uri == NamespaceUris.Xml) || uri == NamespaceUris.Xmlns)
+        {
+            throw Located(ErrorCodes.XQST0070, "The namespace declaration for '" + prefix + "' is not allowed.", at);
+        }
+
+        return new KeyValuePair<string, string>(prefix, uri);
+    }
+
+    private bool _attributeValueHadEnclosed;
+
+    private List<AstNode> ParseDirectAttributeValue()
+    {
+        _attributeValueHadEnclosed = false;
+        char quote = _sc.At(_sc.Pos);
+        if (quote != '"' && quote != '\'')
+        {
+            throw Fail("Expected a quoted attribute value" + _sc.Found() + ".");
+        }
+
+        _sc.Pos++;
+        var parts = new List<AstNode>();
+        var text = new StringBuilder();
+        int textStart = _sc.Pos;
+        while (true)
+        {
+            if (_sc.Pos >= _sc.Text.Length)
+            {
+                throw _sc.Error("An attribute value is not terminated.", textStart);
+            }
+
+            char c = _sc.Text[_sc.Pos];
+            if (c == quote)
+            {
+                if (_sc.At(_sc.Pos + 1) == quote)
+                {
+                    text.Append(quote);
+                    _sc.Pos += 2;
+                    continue;
+                }
+
+                _sc.Pos++;
+                break;
+            }
+
+            switch (c)
+            {
+                case '{':
+                    if (_sc.At(_sc.Pos + 1) == '{')
+                    {
+                        text.Append('{');
+                        _sc.Pos += 2;
+                    }
+                    else
+                    {
+                        FlushText(text, parts, textStart);
+                        _attributeValueHadEnclosed = true;
+                        parts.Add(ParseEnclosedExpression());
+                        textStart = _sc.Pos;
+                    }
+
+                    break;
+                case '}':
+                    if (_sc.At(_sc.Pos + 1) != '}')
+                    {
+                        throw Fail("A '}' in an attribute value must be written '}}'.");
+                    }
+
+                    text.Append('}');
+                    _sc.Pos += 2;
+                    break;
+                case '<':
+                    throw Fail("A '<' in an attribute value must be written as '&lt;'.");
+                case '&':
+                    int i = _sc.Pos;
+                    text.Append(ReadReference(ref i));
+                    _sc.Pos = i;
+                    break;
+                case '\r':
+                    // A line end is normalized to one space, as is a tab or newline (XML 1.0 §3.3.3).
+                    text.Append(' ');
+                    _sc.Pos += _sc.At(_sc.Pos + 1) == '\n' ? 2 : 1;
+                    break;
+                case '\n':
+                case '\t':
+                    text.Append(' ');
+                    _sc.Pos++;
+                    break;
+                default:
+                    text.Append(c);
+                    _sc.Pos++;
+                    break;
+            }
+        }
+
+        FlushText(text, parts, textStart);
+        return parts;
+    }
+
+    private static void FlushText(StringBuilder text, List<AstNode> parts, int at)
+    {
+        if (text.Length > 0)
+        {
+            parts.Add(new LiteralNode(StringValue.Of(text.ToString())));
+            text.Clear();
+        }
+    }
+
+    /// <summary>An enclosed expression <c>{ Expr }</c> starting at the <c>{</c>.</summary>
+    private AstNode ParseEnclosedExpression()
+    {
+        _sc.Pos++;
+        AstNode expression = ParseExpr();
+        _sc.Expect("}");
+        return expression;
+    }
+
+    /// <summary>The content of an element up to and including its end tag (XQuery 1.0 §3.7.1, A.2).</summary>
+    private void ParseDirectContent(LexicalName name, List<AstNode> parts)
+    {
+        var text = new StringBuilder();
+        bool protectedText = false;
+        int textStart = _sc.Pos;
+        while (true)
+        {
+            if (_sc.Pos >= _sc.Text.Length)
+            {
+                throw _sc.Error("The element <" + name + "> is not closed.", textStart);
+            }
+
+            char c = _sc.Text[_sc.Pos];
+            switch (c)
+            {
+                case '<':
+                    if (_sc.At(_sc.Pos + 1) == '/')
+                    {
+                        FlushContentText(text, ref protectedText, parts, textStart);
+                        _sc.Pos += 2;
+                        LexicalName closing = ReadRawQName("an element name");
+                        SkipRawWhitespace();
+                        if (_sc.At(_sc.Pos) != '>')
+                        {
+                            throw Fail("Expected '>' to end the end tag" + _sc.Found() + ".");
+                        }
+
+                        _sc.Pos++;
+                        if (closing.Prefix != name.Prefix || closing.Local != name.Local)
+                        {
+                            throw Fail("The end tag </" + closing + "> does not match the start tag <" + name + ">.");
+                        }
+
+                        return;
+                    }
+
+                    if (LookingAtRaw("<![CDATA["))
+                    {
+                        int end = _sc.Text.IndexOf("]]>", _sc.Pos, StringComparison.Ordinal);
+                        if (end < 0)
+                        {
+                            throw Fail("A CDATA section is not terminated by ']]>'.");
+                        }
+
+                        text.Append(NormalizeLineEnds(_sc.Text.Substring(_sc.Pos + 9, end - _sc.Pos - 9)));
+                        protectedText = true;
+                        _sc.Pos = end + 3;
+                        break;
+                    }
+
+                    FlushContentText(text, ref protectedText, parts, textStart);
+                    parts.Add(ParseDirectConstructor());
+                    textStart = _sc.Pos;
+                    break;
+                case '{':
+                    if (_sc.At(_sc.Pos + 1) == '{')
+                    {
+                        text.Append('{');
+                        _sc.Pos += 2;
+                        protectedText = true;
+                    }
+                    else
+                    {
+                        FlushContentText(text, ref protectedText, parts, textStart);
+                        parts.Add(ParseEnclosedExpression());
+                        textStart = _sc.Pos;
+                    }
+
+                    break;
+                case '}':
+                    if (_sc.At(_sc.Pos + 1) != '}')
+                    {
+                        throw Fail("A '}' in element content must be written '}}'.");
+                    }
+
+                    text.Append('}');
+                    _sc.Pos += 2;
+                    protectedText = true;
+                    break;
+                case '&':
+                    int i = _sc.Pos;
+                    text.Append(ReadReference(ref i));
+                    _sc.Pos = i;
+                    protectedText = true;
+                    break;
+                case '\r':
+                    text.Append('\n');
+                    _sc.Pos += _sc.At(_sc.Pos + 1) == '\n' ? 2 : 1;
+                    break;
+                default:
+                    text.Append(c);
+                    _sc.Pos++;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ends a run of literal content. A run of only whitespace is boundary whitespace and is dropped under
+    /// <c>declare boundary-space strip</c> unless a character reference or CDATA section was part of it (XQuery 1.0 §3.7.1.4).
+    /// </summary>
+    private void FlushContentText(StringBuilder text, ref bool protectedText, List<AstNode> parts, int at)
+    {
+        if (text.Length > 0)
+        {
+            string value = text.ToString();
+            if (_boundarySpacePreserve || protectedText || !IsAllWhitespace(value))
+            {
+                parts.Add(new LiteralNode(StringValue.Of(value)));
+            }
+        }
+
+        text.Clear();
+        protectedText = false;
+    }
+
+    private static bool IsAllWhitespace(string s)
+    {
+        foreach (char ch in s)
+        {
+            if (!XmlChars.IsWhitespace(ch))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string NormalizeLineEnds(string s) =>
+        s.IndexOf('\r') < 0 ? s : s.Replace("\r\n", "\n").Replace('\r', '\n');
 }
