@@ -1,1 +1,67 @@
 #nullable enable
+XmlZoat.XPath.XPathDocument
+XmlZoat.XPath.XPathDocument.CreateNavigator() -> XmlZoat.XPath.XPathNavigator!
+XmlZoat.XPath.XPathDocument.XPathDocument(System.IO.Stream! stream) -> void
+XmlZoat.XPath.XPathDocument.XPathDocument(System.IO.TextReader! text) -> void
+XmlZoat.XPath.XPathDocument.XPathDocument(System.Xml.XmlReader! reader) -> void
+static XmlZoat.XPath.XPathDocument.Parse(string! xml) -> XmlZoat.XPath.XPathDocument!
+XmlZoat.XPath.XPathExpression
+XmlZoat.XPath.XPathExpression.Expression.get -> string!
+XmlZoat.XPath.XPathExpression.ReturnType.get -> XmlZoat.XPath.XPathResultType
+override XmlZoat.XPath.XPathExpression.ToString() -> string!
+static XmlZoat.XPath.XPathExpression.Compile(string! xpath, System.Xml.IXmlNamespaceResolver? namespaces = null) -> XmlZoat.XPath.XPathExpression!
+XmlZoat.XPath.XPathNavigator
+XmlZoat.XPath.XPathNavigator.BaseURI.get -> string!
+XmlZoat.XPath.XPathNavigator.Clone() -> XmlZoat.XPath.XPathNavigator!
+XmlZoat.XPath.XPathNavigator.ComparePosition(XmlZoat.XPath.XPathNavigator! other) -> System.Xml.XmlNodeOrder
+XmlZoat.XPath.XPathNavigator.Evaluate(string! xpath, System.Xml.IXmlNamespaceResolver? namespaces = null) -> object!
+XmlZoat.XPath.XPathNavigator.Evaluate(XmlZoat.XPath.XPathExpression! expression) -> object!
+XmlZoat.XPath.XPathNavigator.GetAttribute(string! localName, string! namespaceUri) -> string!
+XmlZoat.XPath.XPathNavigator.HasAttributes.get -> bool
+XmlZoat.XPath.XPathNavigator.HasChildren.get -> bool
+XmlZoat.XPath.XPathNavigator.IsEmptyElement.get -> bool
+XmlZoat.XPath.XPathNavigator.IsSamePosition(XmlZoat.XPath.XPathNavigator! other) -> bool
+XmlZoat.XPath.XPathNavigator.LocalName.get -> string!
+XmlZoat.XPath.XPathNavigator.MoveTo(XmlZoat.XPath.XPathNavigator! other) -> bool
+XmlZoat.XPath.XPathNavigator.MoveToAttribute(string! localName, string! namespaceUri) -> bool
+XmlZoat.XPath.XPathNavigator.MoveToFirst() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToFirstAttribute() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToFirstChild() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToFirstNamespace() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToNext() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToNextAttribute() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToNextNamespace() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToParent() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToPrevious() -> bool
+XmlZoat.XPath.XPathNavigator.MoveToRoot() -> void
+XmlZoat.XPath.XPathNavigator.Name.get -> string!
+XmlZoat.XPath.XPathNavigator.NamespaceURI.get -> string!
+XmlZoat.XPath.XPathNavigator.NodeType.get -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNavigator.Prefix.get -> string!
+XmlZoat.XPath.XPathNavigator.Select(string! xpath, System.Xml.IXmlNamespaceResolver? namespaces = null) -> XmlZoat.XPath.XPathNodeIterator!
+XmlZoat.XPath.XPathNavigator.Select(XmlZoat.XPath.XPathExpression! expression) -> XmlZoat.XPath.XPathNodeIterator!
+XmlZoat.XPath.XPathNavigator.SelectSingleNode(string! xpath, System.Xml.IXmlNamespaceResolver? namespaces = null) -> XmlZoat.XPath.XPathNavigator?
+XmlZoat.XPath.XPathNavigator.SelectSingleNode(XmlZoat.XPath.XPathExpression! expression) -> XmlZoat.XPath.XPathNavigator?
+override XmlZoat.XPath.XPathNavigator.ToString() -> string!
+XmlZoat.XPath.XPathNavigator.Value.get -> string!
+XmlZoat.XPath.XPathNodeIterator
+XmlZoat.XPath.XPathNodeIterator.Clone() -> XmlZoat.XPath.XPathNodeIterator!
+XmlZoat.XPath.XPathNodeIterator.Count.get -> int
+XmlZoat.XPath.XPathNodeIterator.Current.get -> XmlZoat.XPath.XPathNavigator!
+XmlZoat.XPath.XPathNodeIterator.CurrentPosition.get -> int
+XmlZoat.XPath.XPathNodeIterator.GetEnumerator() -> System.Collections.Generic.IEnumerator<XmlZoat.XPath.XPathNavigator!>!
+XmlZoat.XPath.XPathNodeIterator.MoveNext() -> bool
+XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Attribute = 2 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Comment = 6 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Element = 1 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Namespace = 3 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.ProcessingInstruction = 5 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Root = 0 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathNodeType.Text = 4 -> XmlZoat.XPath.XPathNodeType
+XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathResultType.Any = 4 -> XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathResultType.Boolean = 2 -> XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathResultType.NodeSet = 3 -> XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathResultType.Number = 0 -> XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathResultType.String = 1 -> XmlZoat.XPath.XPathResultType
