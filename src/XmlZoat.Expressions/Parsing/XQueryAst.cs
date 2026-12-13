@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+
+namespace XmlZoat.Expressions.Parsing;
+
+/// <summary>A main module: the version declaration, the prolog and the query body (XQuery 1.0 §4, A.1.1).</summary>
+internal sealed class ModuleNode : AstNode
+{
+    public ModuleNode(string? version, string? encoding, IReadOnlyList<PrologDeclNode> declarations, AstNode body)
+    {
+        Version = version;
+        Encoding = encoding;
+        Declarations = declarations;
+        Body = body;
+    }
+
+    /// <summary>The declared version, or null if there is no version declaration.</summary>
+    public string? Version { get; }
+
+    public string? Encoding { get; }
+
+    public IReadOnlyList<PrologDeclNode> Declarations { get; }
+
+    public AstNode Body { get; }
+}
+
+/// <summary>One declaration of a prolog.</summary>
+internal abstract class PrologDeclNode : AstNode
+{
+}
+
+/// <summary><c>declare namespace p = "uri"</c> (XQuery 1.0 §4.11).</summary>
+internal sealed class NamespaceDeclNode : PrologDeclNode
+{
+    public NamespaceDeclNode(string prefix, string uri)
+    {
+        Prefix = prefix;
+        Uri = uri;
+    }
+
+    public string Prefix { get; }
+
+    public string Uri { get; }
+}
+
+/// <summary><c>declare default element|function namespace "uri"</c> (XQuery 1.0 §4.11).</summary>
+internal sealed class DefaultNamespaceDeclNode : PrologDeclNode
+{
+    public DefaultNamespaceDeclNode(bool isElement, string uri)
+    {
+        IsElement = isElement;
+        Uri = uri;
+    }
+
+    public bool IsElement { get; }
+
+    public string Uri { get; }
+}
+
+internal enum SetterKind
+{
+    BoundarySpace,
+    BaseUri,
+    DefaultCollation,
+    Construction,
+    Ordering,
+    EmptyOrder,
+    CopyNamespaces,
+}
+
+/// <summary>
+/// A setter of the prolog (XQuery 1.0 §4.2–4.9). <see cref="Value"/> is the word or URI; a
+/// copy-namespaces declaration keeps its two words in <see cref="Value"/> and <see cref="Second"/>.
+/// </summary>
+internal sealed class SetterDeclNode : PrologDeclNode
+{
+    public SetterDeclNode(SetterKind kind, string value, string? second = null)
+    {
+        Kind = kind;
+        Value = value;
+        Second = second;
+    }
+
+    public SetterKind Kind { get; }
+
+    public string Value { get; }
+
+    public string? Second { get; }
+}
+
+/// <summary><c>declare option name "value"</c> (XQuery 1.0 §4.16).</summary>
+internal sealed class OptionDeclNode : PrologDeclNode
+{
+    public OptionDeclNode(LexicalName name, string value)
+    {
+        Name = name;
+        Value = value;
+    }
+
+    public LexicalName Name { get; }
+
+    public string Value { get; }
+}
+
+/// <summary><c>declare variable $v as T := e</c> or <c>external</c> (XQuery 1.0 §4.12).</summary>
+internal sealed class VarDeclNode : PrologDeclNode
+{
+    public VarDeclNode(LexicalName name, SequenceTypeNode? type, AstNode? value)
+    {
+        Name = name;
+        Type = type;
+        Value = value;
+    }
+
+    public LexicalName Name { get; }
+
+    public SequenceTypeNode? Type { get; }
+
+    /// <summary>The initializing expression; null for an external variable.</summary>
+    public AstNode? Value { get; }
+}
+
+/// <summary>A parameter of a function declaration.</summary>
+internal sealed class ParamNode : AstNode
+{
+    public ParamNode(LexicalName name, SequenceTypeNode? type)
+    {
+        Name = name;
+        Type = type;
+    }
+
+    public LexicalName Name { get; }
+
+    public SequenceTypeNode? Type { get; }
+}
+
+/// <summary><c>declare function f($p as T) as R { body }</c> or <c>external</c> (XQuery 1.0 §4.15).</summary>
+internal sealed class FunctionDeclNode : PrologDeclNode
+{
+    public FunctionDeclNode(LexicalName name, IReadOnlyList<ParamNode> parameters, SequenceTypeNode? returnType, AstNode? body)
+    {
+        Name = name;
+        Parameters = parameters;
+        ReturnType = returnType;
+        Body = body;
+    }
+
+    public LexicalName Name { get; }
+
+    public IReadOnlyList<ParamNode> Parameters { get; }
+
+    public SequenceTypeNode? ReturnType { get; }
+
+    /// <summary>The body; null for an external function.</summary>
+    public AstNode? Body { get; }
+}
+
+/// <summary><c>import schema</c> or <c>import module</c> with its optional prefix and location hints (XQuery 1.0 §4.13, §4.14).</summary>
+internal sealed class ImportDeclNode : PrologDeclNode
+{
+    public ImportDeclNode(bool isSchema, string? prefix, bool defaultElementNamespace, string uri, IReadOnlyList<string> locations)
+    {
+        IsSchema = isSchema;
+        Prefix = prefix;
+        DefaultElementNamespace = defaultElementNamespace;
+        Uri = uri;
+        Locations = locations;
+    }
+
+    public bool IsSchema { get; }
+
+    /// <summary>The prefix bound to the imported namespace, or null.</summary>
+    public string? Prefix { get; }
+
+    /// <summary>Whether a schema import is <c>default element namespace</c>.</summary>
+    public bool DefaultElementNamespace { get; }
+
+    public string Uri { get; }
+
+    public IReadOnlyList<string> Locations { get; }
+}

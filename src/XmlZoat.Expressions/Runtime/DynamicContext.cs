@@ -4,6 +4,7 @@ using System.Threading;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types.Comparison;
+using XmlZoat.Expressions.Runtime.Nodes;
 
 namespace XmlZoat.Expressions.Runtime;
 
@@ -48,7 +49,7 @@ internal sealed class DynamicContext
     public ICollectionResolver? CollectionResolver { get; set; }
 
     /// <summary>The documents loaded during this execution, so <c>fn:doc</c> returns the same node for the same URI (F&amp;O 1.0 §15.5.4).</summary>
-    internal Dictionary<string, NodeItem> DocumentPool { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, NodeItem> DocumentPool { get; private set; } = new(StringComparer.Ordinal);
 
     /// <summary>Receives the label and value of each <c>fn:trace</c> call; null discards them (F&amp;O 1.0 §3.2.2, output is implementation-dependent).</summary>
     public Action<string, Item[]>? TraceHandler { get; set; }
@@ -171,6 +172,120 @@ internal sealed class DynamicContext
         }
 
         return new DepthScope(this);
+    }
+
+    // ---- Frames and prolog variables (XQuery 1.0 §4.12, §4.15) ----
+
+    private DynamicContext? _root;
+    private GlobalVariable[]? _globalDefinitions;
+    private SequenceValue[]? _globalValues;
+    private byte[]? _globalState;
+
+    /// <summary>The context a query started in; its frame holds the host-supplied variables. Null in the root itself.</summary>
+    private DynamicContext Root => _root ?? this;
+
+    /// <summary>Declares the variables of the prolog for this execution.</summary>
+    internal void SetGlobals(GlobalVariable[] definitions)
+    {
+        _globalDefinitions = definitions;
+        _globalValues = new SequenceValue[definitions.Length];
+        _globalState = new byte[definitions.Length];
+    }
+
+    /// <summary>
+    /// Creates the context for one call of a user function: a fresh frame of <paramref name="slots"/> variables and no
+    /// focus, sharing everything else (the clock, resolvers, document pool and prolog variables) with this one.
+    /// </summary>
+    internal DynamicContext CreateFrame(int slots)
+    {
+        var frame = new DynamicContext(slots)
+        {
+            CurrentDateTime = CurrentDateTime,
+            ImplicitTimezoneMinutes = ImplicitTimezoneMinutes,
+            StaticBaseUri = StaticBaseUri,
+            ResourceResolver = ResourceResolver,
+            CollectionResolver = CollectionResolver,
+            DocumentPool = DocumentPool,
+            TraceHandler = TraceHandler,
+            CancellationToken = CancellationToken,
+            DefaultCollation = DefaultCollation,
+            Collations = Collations,
+            MaxDepth = MaxDepth,
+        };
+        frame._depth = _depth;
+        frame._root = Root;
+        frame._globalDefinitions = _globalDefinitions;
+        frame._globalValues = _globalValues;
+        frame._globalState = _globalState;
+        return frame;
+    }
+
+    /// <summary>Evaluates every initialized prolog variable in declaration order, so an error in one is raised even if nothing reads it.</summary>
+    internal void InitializeGlobals()
+    {
+        if (_globalDefinitions is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _globalDefinitions.Length; i++)
+        {
+            if (_globalDefinitions[i].Init is not null)
+            {
+                GetGlobal(i);
+            }
+        }
+    }
+
+    /// <summary>The value of a prolog variable, evaluated on first use. A variable that depends on itself is XQST0054.</summary>
+    internal Item[] GetGlobal(int index)
+    {
+        GlobalVariable definition = _globalDefinitions![index];
+        if (_globalState![index] == 2)
+        {
+            return _globalValues![index].Items;
+        }
+
+        if (_globalState[index] == 1)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQST0054, "The variable $" + definition.Name.LocalName + " depends on itself.");
+        }
+
+        Item[] items;
+        _globalState[index] = 1;
+        try
+        {
+            if (definition.Init is null)
+            {
+                if (definition.ExternalSlot < 0)
+                {
+                    throw ErrorCodes.CreateException(ErrorCodes.XPDY0002, "No value was supplied for the external variable $" + definition.Name.LocalName + ".");
+                }
+
+                Item[] supplied = Root.Variables[definition.ExternalSlot].Items;
+                items = new ArgumentConversion(new ConstantExpression(supplied), definition.Type).Iterate(this).ToArray();
+            }
+            else
+            {
+                DynamicContext frame = CreateFrame(definition.SlotCount);
+                DynamicContext start = Root;
+                if (start.HasFocus)
+                {
+                    frame.SetFocus(start.ContextItem, start.Position, start._size, start._sizeProvider);
+                }
+
+                items = definition.Init.Iterate(frame).ToArray();
+            }
+        }
+        catch
+        {
+            _globalState[index] = 0;
+            throw;
+        }
+
+        _globalValues![index] = new SequenceValue(items);
+        _globalState[index] = 2;
+        return items;
     }
 
     /// <summary>Throws if cancellation was requested.</summary>

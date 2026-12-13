@@ -42,7 +42,7 @@ public sealed class Qt3XPathEngine : ITestEngine
                 slots.Add(new KeyValuePair<int, Item[]>(context.DeclareVariable(new XdmQName(string.Empty, variable.Key)), variable.Value));
             }
 
-            CompiledExpression compiled = XPathCompiler.Compile(query, context);
+            CompiledExpression compiled = _xquery ? XPathCompiler.CompileModule(query, context) : XPathCompiler.Compile(query, context);
             DynamicContext dynamic = compiled.CreateDynamicContext();
             dynamic.CancellationToken = cancellationToken;
             foreach (KeyValuePair<int, Item[]> slot in slots)
