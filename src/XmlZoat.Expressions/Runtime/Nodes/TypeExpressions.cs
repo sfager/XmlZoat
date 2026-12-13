@@ -141,3 +141,36 @@ internal sealed class CastableExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context) => SequenceIterator.Of(BooleanValue.Of(EffectiveBooleanValue(context)));
 }
+
+/// <summary>
+/// Checks that a value matches a declared sequence type without converting it, as the type of a variable
+/// declaration or binding requires (XQuery 1.0 §4.12). A mismatch is XPTY0004.
+/// </summary>
+internal sealed class TypeMatchExpression : Expression
+{
+    private readonly Expression _operand;
+    private readonly SequenceType _type;
+
+    public TypeMatchExpression(Expression operand, SequenceType type)
+    {
+        _operand = operand;
+        _type = type;
+    }
+
+    public override SequenceType StaticType => _type;
+
+    public override OrderProperties Order => _operand.Order;
+
+    public override Expression[] Children => new[] { _operand };
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        Item[] items = _operand.Iterate(context).ToArray();
+        if (!_type.Matches(items))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The value does not match the declared type " + _type + ".");
+        }
+
+        return SequenceIterator.Of(items);
+    }
+}

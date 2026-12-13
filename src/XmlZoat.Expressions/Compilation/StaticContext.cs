@@ -110,7 +110,7 @@ internal sealed class FunctionLibrary
 /// </summary>
 internal sealed class StaticContext : INamespaceResolver
 {
-    private readonly Dictionary<string, string> _namespaces = new(StringComparer.Ordinal)
+    private Dictionary<string, string> _namespaces = new(StringComparer.Ordinal)
     {
         ["xml"] = NamespaceUris.Xml,
         ["xs"] = NamespaceUris.Xs,
@@ -120,7 +120,7 @@ internal sealed class StaticContext : INamespaceResolver
         ["err"] = NamespaceUris.Err,
     };
 
-    private readonly List<ExternalVariable> _externals = new();
+    private List<ExternalVariable> _externals = new();
 
     /// <summary>A variable the host supplies a value for.</summary>
     public readonly struct ExternalVariable
@@ -166,14 +166,48 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The functions available.</summary>
     public FunctionLibrary Functions { get; set; } = new(XmlZoat.Expressions.Functions.StandardFunctions.Library);
 
+    /// <summary>Whether boundary whitespace in element content is kept (<c>declare boundary-space preserve</c>, XQuery 1.0 §4.3). The default is strip.</summary>
+    public bool BoundarySpacePreserve { get; set; }
+
+    /// <summary>Whether constructed nodes keep their type annotations (<c>declare construction preserve</c>, XQuery 1.0 §4.6). The default is strip.</summary>
+    public bool ConstructionPreserve { get; set; }
+
+    /// <summary>The ordering mode (<c>declare ordering</c>, XQuery 1.0 §4.7). The default is ordered.</summary>
+    public bool OrderingOrdered { get; set; } = true;
+
+    /// <summary>Whether an empty sort key sorts as least (<c>declare default order empty</c>, XQuery 1.0 §4.8). The implementation-defined default is least.</summary>
+    public bool EmptyLeast { get; set; } = true;
+
+    /// <summary>Whether a copied element keeps its in-scope namespaces (<c>declare copy-namespaces</c>, XQuery 1.0 §4.9). The default is preserve.</summary>
+    public bool CopyNamespacesPreserve { get; set; } = true;
+
+    /// <summary>Whether a copied element's namespaces are inherited by its children. The default is inherit.</summary>
+    public bool CopyNamespacesInherit { get; set; } = true;
+
     /// <summary>Which XSD version governs casts.</summary>
     public XsdVersion XsdVersion { get; set; } = XsdVersion.Xsd11;
 
     /// <summary>The variables the host supplies, in slot order. Their slots come first in the frame.</summary>
     public IReadOnlyList<ExternalVariable> ExternalVariables => _externals;
 
+    /// <summary>
+    /// A copy to which a query's prolog can add declarations without changing this one: it has its own namespaces
+    /// and function library (falling back to this library), and the same external variables.
+    /// </summary>
+    public StaticContext Clone()
+    {
+        var copy = (StaticContext)MemberwiseClone();
+        copy._namespaces = new Dictionary<string, string>(_namespaces, StringComparer.Ordinal);
+        copy._externals = new List<ExternalVariable>(_externals);
+        copy.Functions = new FunctionLibrary(Functions);
+        return copy;
+    }
+
     /// <summary>Binds <paramref name="prefix"/> to <paramref name="uri"/>.</summary>
     public void DeclareNamespace(string prefix, string uri) => _namespaces[prefix] = uri;
+
+    /// <summary>Removes the binding of <paramref name="prefix"/>, as a zero-length namespace declaration does (XQuery 1.0 §4.11).</summary>
+    public void UndeclareNamespace(string prefix) => _namespaces.Remove(prefix);
 
     /// <summary>Declares an external variable and returns its frame slot.</summary>
     public int DeclareVariable(XdmQName name, SequenceType? type = null)

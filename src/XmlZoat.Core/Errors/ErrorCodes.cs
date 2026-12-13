@@ -54,6 +54,72 @@ internal static class ErrorCodes
     /// <summary>Syntax error in an expression (XPath 2.0 §2.3, err:XPST0003).</summary>
     public static readonly XdmQName XPST0003 = Err("XPST0003");
 
+    /// <summary>A character reference in a string literal names a character that is not a legal XML character (XQuery 1.0 §3.1.1).</summary>
+    public static readonly XdmQName XQST0090 = Err("XQST0090");
+
+    /// <summary>The version in the version declaration is not supported (XQuery 1.0 §4.1).</summary>
+    public static readonly XdmQName XQST0031 = Err("XQST0031");
+
+    /// <summary>More than one base URI declaration in a prolog (XQuery 1.0 §4.5).</summary>
+    public static readonly XdmQName XQST0032 = Err("XQST0032");
+
+    /// <summary>A prefix is bound twice in one prolog (XQuery 1.0 §4.11).</summary>
+    public static readonly XdmQName XQST0033 = Err("XQST0033");
+
+    /// <summary>A function name and arity is declared twice (XQuery 1.0 §4.15).</summary>
+    public static readonly XdmQName XQST0034 = Err("XQST0034");
+
+    /// <summary>A default collation is declared twice, or names a collation that is not supported (XQuery 1.0 §4.4).</summary>
+    public static readonly XdmQName XQST0038 = Err("XQST0038");
+
+    /// <summary>A function declaration has two parameters with the same name (XQuery 1.0 §4.15).</summary>
+    public static readonly XdmQName XQST0039 = Err("XQST0039");
+
+    /// <summary>A function is declared in a reserved namespace (XQuery 1.0 §4.15).</summary>
+    public static readonly XdmQName XQST0045 = Err("XQST0045");
+
+    /// <summary>A variable is declared twice in a prolog (XQuery 1.0 §4.12).</summary>
+    public static readonly XdmQName XQST0049 = Err("XQST0049");
+
+    /// <summary>More than one copy-namespaces declaration in a prolog (XQuery 1.0 §4.9).</summary>
+    public static readonly XdmQName XQST0055 = Err("XQST0055");
+
+    /// <summary>A function is declared without a namespace (XQuery 1.0 §4.15).</summary>
+    public static readonly XdmQName XQST0060 = Err("XQST0060");
+
+    /// <summary>More than one ordering mode declaration in a prolog (XQuery 1.0 §4.7).</summary>
+    public static readonly XdmQName XQST0065 = Err("XQST0065");
+
+    /// <summary>More than one default element or function namespace declaration in a prolog (XQuery 1.0 §4.11).</summary>
+    public static readonly XdmQName XQST0066 = Err("XQST0066");
+
+    /// <summary>More than one construction declaration in a prolog (XQuery 1.0 §4.6).</summary>
+    public static readonly XdmQName XQST0067 = Err("XQST0067");
+
+    /// <summary>More than one boundary-space declaration in a prolog (XQuery 1.0 §4.3).</summary>
+    public static readonly XdmQName XQST0068 = Err("XQST0068");
+
+    /// <summary>More than one empty order declaration in a prolog (XQuery 1.0 §4.8).</summary>
+    public static readonly XdmQName XQST0069 = Err("XQST0069");
+
+    /// <summary>The prefix xml or xmlns is redeclared, or xml is bound to another namespace (XQuery 1.0 §4.11).</summary>
+    public static readonly XdmQName XQST0070 = Err("XQST0070");
+
+    /// <summary>A prefix is bound to the empty namespace (XQuery 1.0 §4.11).</summary>
+    public static readonly XdmQName XQST0085 = Err("XQST0085");
+
+    /// <summary>The encoding in the version declaration is not a valid EncName (XQuery 1.0 §4.1).</summary>
+    public static readonly XdmQName XQST0087 = Err("XQST0087");
+
+    /// <summary>Schema import is not supported by this build (XQuery 1.0 §4.13).</summary>
+    public static readonly XdmQName XQST0009 = Err("XQST0009");
+
+    /// <summary>Module import is not supported by this build (XQuery 1.0 §4.14).</summary>
+    public static readonly XdmQName XQST0016 = Err("XQST0016");
+
+    /// <summary>A variable depends on itself, directly or through the functions it calls (XQuery 1.0 §4.12).</summary>
+    public static readonly XdmQName XQST0054 = Err("XQST0054");
+
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
     public static readonly XdmQName XQDY0025 = Err("XQDY0025");
 

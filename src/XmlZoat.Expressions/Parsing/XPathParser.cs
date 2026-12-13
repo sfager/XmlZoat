@@ -13,7 +13,7 @@ namespace XmlZoat.Expressions.Parsing;
 /// XPath 1.0 subset selected by <see cref="LanguageLevel.XPath10"/>). 3.0 syntax such as <c>||</c> and
 /// <c>!</c> is rejected with XPST0003 (design.md Section 2).
 /// </summary>
-internal sealed class XPathParser
+internal sealed partial class XPathParser
 {
     private static readonly HashSet<string> ReservedFunctionNames = new(StringComparer.Ordinal)
     {
@@ -24,6 +24,7 @@ internal sealed class XPathParser
     private readonly Scanner _sc;
     private readonly ParserOptions _options;
     private readonly bool _is20;
+    private readonly bool _isXQuery;
     private int _depth;
 
     private XPathParser(string source, ParserOptions options)
@@ -31,6 +32,7 @@ internal sealed class XPathParser
         _sc = new Scanner(source, options.ModuleUri);
         _options = options;
         _is20 = options.Level != LanguageLevel.XPath10;
+        _isXQuery = options.Level == LanguageLevel.XQuery10;
         _sc.AllowComments = _is20;
     }
 
@@ -1115,6 +1117,12 @@ internal sealed class XPathParser
 
                 _sc.Pos = i + 1;
                 return sb.ToString();
+            }
+
+            if (ch == '&' && _isXQuery)
+            {
+                sb.Append(ReadReference(ref i));
+                continue;
             }
 
             sb.Append(ch);

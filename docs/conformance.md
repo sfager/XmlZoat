@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 15860 | 6134 | 6134 | 2026-12-13 |
+| QT3 | `XQ10` | 17536 | 4458 | 4458 | 2026-12-13 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -83,3 +83,22 @@ The XQuery run reuses the XPath adapter (`Qt3XPathEngine(xquery: true)`), which 
 | Where | Difference from XPath 2.0 | Spec |
 | --- | --- | --- |
 | `LanguageLevel.XQuery10` | The `namespace::` axis is a syntax error (XPST0003): the XQuery 1.0 grammar has no namespace axis. | XQuery 1.0 §3.2.1.1, A.1.2 |
+
+### Slice 2: prolog, user functions and prolog variables
+
+`XPathCompiler.CompileModule` compiles an XQuery 1.0 main module: the version declaration, every prolog declaration, user-declared functions and variables, and the query body. The prolog changes a copy of the host's static context (`StaticContext.Clone`), so one static context can compile several queries.
+
+QT3 `XQ10`: 17,536 of 21,994 applicable tests pass (15,860 at the start of Phase 4). The 4,458 failures are in 180 test sets, which `tests/expected-failures.txt` lists by wildcard. What is left needs direct and computed constructors (most of the prolog test sets use them in their query bodies), FLWOR `let`, `where` and `order by`, `typeswitch`, module import and serialization.
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| Prolog order | Imports, setters and namespace declarations come first, then variables, functions and options; any other order is XPST0003. | XQuery 1.0 §4, A.1.1 |
+| Duplicate and reserved declarations | XQST0032, 0033, 0034, 0038, 0039, 0045, 0049, 0055, 0060, 0065–0070 are raised at compile time. | XQuery 1.0 §4.3–4.15 |
+| String literals | `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` and character references are expanded at XQuery 1.0 only; a reference to a character that is not a legal XML character is XQST0090, an unknown entity XPST0003. | XQuery 1.0 §3.1.1 |
+| Prolog variables | An initializer sees the variables declared before it and the context item of the query; functions see every prolog variable. All initialized variables are evaluated before the body, in declaration order, so an error in one is raised even if the body never reads it. | XQuery 1.0 §4.12 |
+| Variable cycles | A variable that reaches itself through the variables and functions its initializer uses is XQST0054, found at compile time. | XQuery 1.0 §4.12 |
+| External variables | A variable the host declared is visible in every function. `declare variable $x external` takes the host's value, converted to the declared type by the function conversion rules; with no host value, reading it is XPDY0002. | XQuery 1.0 §4.12 |
+| Declared types | A variable's initializer must already match its declared type (no promotion or atomization): XPTY0004 otherwise. Function arguments and results use the function conversion rules. | XQuery 1.0 §3.8.1, §4.12, §4.15 |
+| Imports | `import schema` is XQST0009 and `import module` is XQST0016 until the module slice and Phases 7 and 8; the syntax is parsed, so malformed imports are XPST0003. | XQuery 1.0 §4.13, §4.14 |
+
+**Deviation: recursion.** A user function call runs on the evaluator's stack and counts against the evaluation depth guard (1,000 levels), after which it raises FOER0000, a catchable error. The trampoline and tail-call elimination that `docs/design.md` Section 9 requires for recursive functions are not built yet; they belong to Phase 9 (performance) unless a conformance test needs them earlier.

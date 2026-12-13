@@ -18,12 +18,16 @@ namespace XmlZoat.Expressions.Compilation;
 /// <summary>An expression ready to evaluate, with the size of the variable frame it needs.</summary>
 internal sealed class CompiledExpression
 {
-    public CompiledExpression(Expression root, int slotCount, StaticContext context)
+    public CompiledExpression(Expression root, int slotCount, StaticContext context, GlobalVariable[]? globals = null)
     {
+        Globals = globals ?? Array.Empty<GlobalVariable>();
         Root = root;
         SlotCount = slotCount;
         Context = context;
     }
+
+    /// <summary>The variables declared in the prolog of an XQuery module, in declaration order.</summary>
+    public GlobalVariable[] Globals { get; }
 
     /// <summary>The executable expression tree.</summary>
     public Expression Root { get; }
@@ -49,6 +53,11 @@ internal sealed class CompiledExpression
             context.ResourceResolver = Context.ResourceResolver;
         }
 
+        if (Globals.Length > 0)
+        {
+            context.SetGlobals(Globals);
+        }
+
         return context;
     }
 
@@ -56,6 +65,7 @@ internal sealed class CompiledExpression
     public Item[] Evaluate(DynamicContext context)
     {
         context.EnsureSlots(SlotCount);
+        context.InitializeGlobals();
         return Root.Iterate(context).ToArray();
     }
 }
@@ -65,7 +75,7 @@ internal sealed class CompiledExpression
 /// variables to frame slots, infers static types and applies the first optimiser rewrites
 /// (design.md Section 8, "Static analysis").
 /// </summary>
-internal sealed class XPathCompiler
+internal sealed partial class XPathCompiler
 {
     /// <summary>The deepest AST the compiler will walk, so a hostile expression raises an error instead of overflowing the stack.</summary>
     public const int MaxDepth = 1000;
@@ -78,6 +88,11 @@ internal sealed class XPathCompiler
     private int _nextSlot;
     private int _maxSlot;
     private int _depth;
+
+    // Prolog variables (XQuery 1.0 §4.12): visible to every function, and to initializers declared after them.
+    private readonly List<GlobalVariable> _globalDefinitions = new();
+    private readonly List<int> _globalCodes = new();
+    private int _globalVisible;
 
     private readonly struct ScopeEntry
     {
@@ -237,7 +252,7 @@ internal sealed class XPathCompiler
         }
     }
 
-    private VariableReference CompileVariable(VarRefNode v)
+    private Expression CompileVariable(VarRefNode v)
     {
         int code = _context.ResolveUnprefixedName(v.Name, v);
         for (int i = _scope.Count - 1; i >= 0; i--)
@@ -245,6 +260,15 @@ internal sealed class XPathCompiler
             if (_scope[i].NameCode == code)
             {
                 return new VariableReference(_scope[i].Slot, _scope[i].Type);
+            }
+        }
+
+        for (int i = _globalVisible - 1; i >= 0; i--)
+        {
+            if (_globalCodes[i] == code)
+            {
+                NoteDependency(_globalDefinitions[i]);
+                return new GlobalVariableReference(i, _globalDefinitions[i].Type);
             }
         }
 
@@ -280,7 +304,13 @@ internal sealed class XPathCompiler
 
         if (_context.Functions.TryResolve(uri, f.Name.Local, args.Length, _context.Level, out FunctionDefinition? def))
         {
-            return def!.Create(args, _context);
+            Expression created = def!.Create(args, _context);
+            if (created is UserFunctionCall call)
+            {
+                NoteDependency(call.Function);
+            }
+
+            return created;
         }
 
         string known = _context.Functions.HasName(uri, f.Name.Local) ? " with " + args.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " arguments" : string.Empty;
