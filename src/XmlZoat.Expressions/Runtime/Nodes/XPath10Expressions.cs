@@ -310,3 +310,21 @@ internal sealed class XPath10ComparisonExpression : Expression
         };
     }
 }
+
+/// <summary>
+/// The primary expression of a filter expression at XPath 1.0 (§3.3): a predicate applies only to a node-set, so a
+/// number, string or boolean there is a type error.
+/// </summary>
+internal sealed class XPath10NodeSetExpression : Expression
+{
+    private readonly Expression _operand;
+
+    public XPath10NodeSetExpression(Expression operand) => _operand = operand;
+
+    public override SequenceType StaticType => _operand.StaticType;
+
+    public override Expression[] Children => new[] { _operand };
+
+    public override SequenceIterator Iterate(DynamicContext context) =>
+        SequenceIterator.Of(XPath10Conversions.ToNodeSet(_operand, context));
+}

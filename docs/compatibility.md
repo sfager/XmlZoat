@@ -23,6 +23,9 @@ The XPath 1.0 dialect (`LanguageLevel.XPath10`) follows XPath 1.0. `System.Xml.X
 | `string(1 div 3)` | on .NET Framework 17 digits, `0.33333333333333331`; on .NET 8 `0.3333333333333333` | `0.3333333333333333` on every runtime | §4.2: as many digits as are needed to distinguish the value |
 | `string-length('𝄞')` | `2` (UTF-16 units) | `1` (one character) | §4.2: counts characters |
 | `substring('a𝄞b', 2, 1)` | half of a surrogate pair | `𝄞` | §4.2: positions count characters |
+| `number('Infinity')`, `string(number('Infinity'))` | `Infinity` | `NaN` | §4.4: only digits, a point and a minus sign form a Number |
+| `string(-0.0000001)`, `string(0 * -1)` | `-1E-07`, `-0` | `-0.0000001`, `0` | §4.2, as above |
+| `lang('')`, `lang(//nothing)` with a context node that has no `xml:lang` | `true` | `false` | §4.3: no language is declared |
 
 ## XmlZoat.XPath API compared with System.Xml.XPath
 

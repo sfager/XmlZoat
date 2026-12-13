@@ -32,6 +32,7 @@ public enum XPathResultType
     Number,
 
     /// <summary>A string.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "Mirrors System.Xml.XPath.XPathResultType.String.")]
     String,
 
     /// <summary>A boolean.</summary>

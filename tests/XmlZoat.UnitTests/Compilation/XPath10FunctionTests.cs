@@ -90,6 +90,26 @@ public class XPath10FunctionTests
     public void CoreFunction_FollowsXPath10(string expression, string expected) =>
         Assert.That(Run(expression), Is.EqualTo(expected));
 
+    [TestCase("1[1]")]
+    [TestCase("'a'[. = 'a']")]
+    [TestCase("(1 div 0)[last()]")]
+    [TestCase("true()[1]")]
+    public void Predicate_OnANonNodeSet_IsRejected(string expression) =>
+        Assert.That(() => Run(expression), Throws.InstanceOf<XmlZoatException>());
+
+    [Test]
+    public void Predicate_OnANodeSet_Works() =>
+        Assert.That(Run("(/r/a)[last()]"), Is.EqualTo("2"));
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Substring_WithTwoArguments_RunsToTheEndEvenFromMinusInfinity(bool xpath20) =>
+        Assert.That(xpath20 ? Run("substring('12345', xs:double('-INF'))", LanguageLevel.XPath20) : Run("substring('12345', -1 div 0)"), Is.EqualTo("12345"));
+
+    [Test]
+    public void XPath20_AllowsAPredicateOnAnAtomicValue() =>
+        Assert.That(Run("(1, 2, 3)[2]", LanguageLevel.XPath20), Is.EqualTo("2"));
+
     [Test]
     public void StringLength_CountsCodePoints() =>
         Assert.That(Run("string-length('a\U0001D11Eb')"), Is.EqualTo("3"));
