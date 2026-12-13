@@ -163,6 +163,7 @@ internal static partial class StandardFunctions
         RegisterQNameAndUriFunctions(r);
         RegisterIdLangErrorTrace(r);
         RegisterDocumentFunctions(r);
+        RegisterXPath10(library);
         return library;
     }
 

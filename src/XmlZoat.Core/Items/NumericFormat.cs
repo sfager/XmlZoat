@@ -48,6 +48,25 @@ internal static class NumericFormat
         return s.Substring(0, end);
     }
 
+    /// <summary>
+    /// XPath 1.0 §4.2 <c>string</c> for a number: <c>NaN</c>, <c>Infinity</c> and <c>-Infinity</c>; zero (positive or
+    /// negative) is <c>0</c>; otherwise decimal notation with no exponent and no trailing fraction zeros.
+    /// </summary>
+    public static string FormatDoubleXPath10(double value)
+    {
+        if (double.IsNaN(value))
+        {
+            return "NaN";
+        }
+
+        if (double.IsInfinity(value))
+        {
+            return value > 0 ? "Infinity" : "-Infinity";
+        }
+
+        return value == 0d ? "0" : FormatDigits(FloatingPoint.ToShortestRoundTrip(value), asDecimal: true);
+    }
+
     /// <summary>F&amp;O 1.0 §17.1.2 rules for casting <c>xs:double</c> to <c>xs:string</c>.</summary>
     public static string FormatDouble(double value)
     {
