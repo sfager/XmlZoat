@@ -178,3 +178,63 @@ internal sealed class ImportDeclNode : PrologDeclNode
 
     public IReadOnlyList<string> Locations { get; }
 }
+
+internal enum FlworClauseKind
+{
+    For,
+    Let,
+    Where,
+}
+
+/// <summary>One clause of a FLWOR expression: <c>for</c>, <c>let</c> or <c>where</c> (XQuery 1.0 §3.8).</summary>
+internal sealed class FlworClauseNode : AstNode
+{
+    public FlworClauseNode(FlworClauseKind kind, AstNode expression)
+    {
+        Kind = kind;
+        Expression = expression;
+    }
+
+    public FlworClauseKind Kind { get; }
+
+    /// <summary>The binding sequence of a for or let clause, or the condition of a where clause.</summary>
+    public AstNode Expression { get; }
+
+    public LexicalName Variable { get; init; }
+
+    public LexicalName? PositionVariable { get; init; }
+
+    public SequenceTypeNode? Type { get; init; }
+}
+
+/// <summary>One sort key of an <c>order by</c> clause (XQuery 1.0 §3.8.3).</summary>
+internal sealed class OrderSpecNode : AstNode
+{
+    public OrderSpecNode(AstNode expression) => Expression = expression;
+
+    public AstNode Expression { get; }
+
+    public bool Descending { get; init; }
+
+    /// <summary>True for <c>empty greatest</c>, false for <c>empty least</c>, null when the prolog's default applies.</summary>
+    public bool? EmptyGreatest { get; init; }
+
+    public string? Collation { get; init; }
+}
+
+/// <summary>A FLWOR expression (XQuery 1.0 §3.8).</summary>
+internal sealed class FlworNode : AstNode
+{
+    public FlworNode(IReadOnlyList<FlworClauseNode> clauses, IReadOnlyList<OrderSpecNode>? orderBy, AstNode result)
+    {
+        Clauses = clauses;
+        OrderBy = orderBy;
+        Return = result;
+    }
+
+    public IReadOnlyList<FlworClauseNode> Clauses { get; }
+
+    public IReadOnlyList<OrderSpecNode>? OrderBy { get; }
+
+    public AstNode Return { get; }
+}

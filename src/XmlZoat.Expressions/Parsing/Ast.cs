@@ -280,6 +280,9 @@ internal sealed class BindingNode : AstNode
         Source = source;
     }
 
+    /// <summary>The declared type of each item (XQuery 1.0 §3.8.1, §3.11), or null.</summary>
+    public SequenceTypeNode? Type { get; init; }
+
     public LexicalName Variable { get; }
 
     public AstNode Source { get; }

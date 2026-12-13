@@ -426,4 +426,160 @@ internal sealed partial class XPathParser
 
     private static bool IsXmlChar(int cp) =>
         cp == 0x9 || cp == 0xA || cp == 0xD || (cp >= 0x20 && cp <= 0xD7FF) || (cp >= 0xE000 && cp <= 0xFFFD) || (cp >= 0x10000 && cp <= 0x10FFFF);
+
+    // ---- FLWOR expressions (XQuery 1.0 §3.8) ----
+
+    /// <summary>FLWORExpr ::= (ForClause | LetClause)+ WhereClause? OrderByClause? "return" ExprSingle.</summary>
+    private FlworNode ParseFlwor(int start)
+    {
+        var clauses = new List<FlworClauseNode>();
+        while (true)
+        {
+            _sc.SkipTrivia();
+            if (PeekKeywordThen("for", '$'))
+            {
+                ExpectKeyword("for");
+                do
+                {
+                    clauses.Add(ParseForBinding());
+                }
+                while (_sc.TryEat(","));
+            }
+            else if (PeekKeywordThen("let", '$'))
+            {
+                ExpectKeyword("let");
+                do
+                {
+                    clauses.Add(ParseLetBinding());
+                }
+                while (_sc.TryEat(","));
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        _sc.SkipTrivia();
+        if (PeekKeywordNotOperator("where"))
+        {
+            int at = _sc.Pos;
+            ExpectKeyword("where");
+            clauses.Add(At(new FlworClauseNode(FlworClauseKind.Where, ParseExprSingle()), at));
+        }
+
+        List<OrderSpecNode>? order = null;
+        _sc.SkipTrivia();
+        bool stable = false;
+        if (PeekTwoKeywords("stable", "order"))
+        {
+            ExpectKeyword("stable");
+            stable = true;
+        }
+
+        if (stable || PeekTwoKeywords("order", "by"))
+        {
+            ExpectKeyword("order");
+            ExpectKeyword("by");
+            order = new List<OrderSpecNode>();
+            do
+            {
+                order.Add(ParseOrderSpec());
+            }
+            while (_sc.TryEat(","));
+        }
+
+        ExpectKeyword("return");
+        return At(new FlworNode(clauses, order, ParseExprSingle()), start);
+    }
+
+    /// <summary>True if the next token is the unprefixed name <paramref name="keyword"/>.</summary>
+    private bool PeekKeywordNotOperator(string keyword) =>
+        _sc.PeekQName(out LexicalName name, out _) && !name.HasPrefix && name.Local == keyword;
+
+    private bool PeekTwoKeywords(string first, string second)
+    {
+        if (!_sc.PeekQName(out LexicalName a, out int end) || a.HasPrefix || a.Local != first)
+        {
+            return false;
+        }
+
+        int p = _sc.SkipTriviaFrom(end);
+        int e = _sc.ScanNCName(p);
+        return e > p && string.CompareOrdinal(_sc.Text, p, second, 0, second.Length) == 0 && e - p == second.Length;
+    }
+
+    private FlworClauseNode ParseForBinding()
+    {
+        _sc.SkipTrivia();
+        int at = _sc.Pos;
+        _sc.Expect("$");
+        LexicalName variable = _sc.ReadQName("a variable name");
+        SequenceTypeNode? type = null;
+        if (TryEatKeyword("as"))
+        {
+            type = ParseSequenceType();
+        }
+
+        LexicalName? position = null;
+        if (TryEatKeyword("at"))
+        {
+            _sc.Expect("$");
+            position = _sc.ReadQName("a variable name");
+        }
+
+        ExpectKeyword("in");
+        return At(new FlworClauseNode(FlworClauseKind.For, ParseExprSingle()) { Variable = variable, PositionVariable = position, Type = type }, at);
+    }
+
+    private FlworClauseNode ParseLetBinding()
+    {
+        _sc.SkipTrivia();
+        int at = _sc.Pos;
+        _sc.Expect("$");
+        LexicalName variable = _sc.ReadQName("a variable name");
+        SequenceTypeNode? type = null;
+        if (TryEatKeyword("as"))
+        {
+            type = ParseSequenceType();
+        }
+
+        _sc.Expect(":=");
+        return At(new FlworClauseNode(FlworClauseKind.Let, ParseExprSingle()) { Variable = variable, Type = type }, at);
+    }
+
+    private OrderSpecNode ParseOrderSpec()
+    {
+        _sc.SkipTrivia();
+        int at = _sc.Pos;
+        AstNode key = ParseExprSingle();
+        bool descending = false;
+        if (TryEatKeyword("descending"))
+        {
+            descending = true;
+        }
+        else
+        {
+            TryEatKeyword("ascending");
+        }
+
+        bool? greatest = null;
+        if (PeekTwoKeywords("empty", "greatest") || PeekTwoKeywords("empty", "least"))
+        {
+            ExpectKeyword("empty");
+            greatest = TryEatKeyword("greatest");
+            if (greatest == false)
+            {
+                ExpectKeyword("least");
+            }
+        }
+
+        string? collation = null;
+        if (TryEatKeyword("collation"))
+        {
+            collation = ReadUriLiteral();
+        }
+
+        return At(new OrderSpecNode(key) { Descending = descending, EmptyGreatest = greatest, Collation = collation }, at);
+    }
 }
