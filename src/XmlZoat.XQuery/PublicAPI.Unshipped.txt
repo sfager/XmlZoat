@@ -1,1 +1,33 @@
 #nullable enable
+override XmlZoat.XQuery.XQueryExecutable.ToString() -> string!
+static XmlZoat.XQuery.XQueryExecutable.Compile(string! query, XmlZoat.XQuery.XQueryOptions? options = null) -> XmlZoat.XQuery.XQueryExecutable!
+XmlZoat.XQuery.IXQueryModuleResolver
+XmlZoat.XQuery.IXQueryModuleResolver.Resolve(string! namespaceUri, System.Collections.Generic.IReadOnlyList<string!>! locationHints, string? baseUri) -> System.Collections.Generic.IReadOnlyList<XmlZoat.XQuery.XQueryModuleSource!>!
+XmlZoat.XQuery.XQueryEvaluator
+XmlZoat.XQuery.XQueryEvaluator.Evaluate(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> XmlZoat.XdmValue!
+XmlZoat.XQuery.XQueryEvaluator.WithContextItem(XmlZoat.XdmItem! item) -> XmlZoat.XQuery.XQueryEvaluator!
+XmlZoat.XQuery.XQueryEvaluator.WithVariable(XmlZoat.XdmQName! name, XmlZoat.XdmValue! value) -> XmlZoat.XQuery.XQueryEvaluator!
+XmlZoat.XQuery.XQueryExecutable
+XmlZoat.XQuery.XQueryExecutable.CreateEvaluator() -> XmlZoat.XQuery.XQueryEvaluator!
+XmlZoat.XQuery.XQueryExecutable.Query.get -> string!
+XmlZoat.XQuery.XQueryModuleSource
+XmlZoat.XQuery.XQueryModuleSource.BaseUri.get -> string?
+XmlZoat.XQuery.XQueryModuleSource.Text.get -> string!
+XmlZoat.XQuery.XQueryModuleSource.XQueryModuleSource(string! text, string? baseUri = null) -> void
+XmlZoat.XQuery.XQueryOptions
+XmlZoat.XQuery.XQueryOptions.BaseUri.get -> string?
+XmlZoat.XQuery.XQueryOptions.BaseUri.set -> void
+XmlZoat.XQuery.XQueryOptions.CollectionResolver.get -> XmlZoat.ICollectionResolver?
+XmlZoat.XQuery.XQueryOptions.CollectionResolver.set -> void
+XmlZoat.XQuery.XQueryOptions.ExternalVariables.get -> System.Collections.Generic.IList<XmlZoat.XdmQName!>!
+XmlZoat.XQuery.XQueryOptions.ModuleResolver.get -> XmlZoat.XQuery.IXQueryModuleResolver?
+XmlZoat.XQuery.XQueryOptions.ModuleResolver.set -> void
+XmlZoat.XQuery.XQueryOptions.Namespaces.get -> System.Collections.Generic.IDictionary<string!, string!>!
+XmlZoat.XQuery.XQueryOptions.Resolver.get -> XmlZoat.IResourceResolver?
+XmlZoat.XQuery.XQueryOptions.Resolver.set -> void
+XmlZoat.XQuery.XQueryOptions.XQueryOptions() -> void
+XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.TextWriter! writer) -> void
+XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.TextWriter! writer, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters, System.Threading.CancellationToken cancellationToken) -> void
+XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.Stream! stream) -> void
+XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.Stream! stream, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters, System.Threading.CancellationToken cancellationToken) -> void
+XmlZoat.XQuery.XQueryEvaluator.SerializeToString(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> string!

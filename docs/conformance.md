@@ -208,3 +208,18 @@ QT3 `XQ10`: 21,483 of 21,994 applicable tests pass (21,472 after slice 6). The 5
 | `use-character-maps` | `XmlZoat.Serialization` applies a character map, but there is no XQuery syntax for one, so only XSLT will supply it (Phase 5). |
 | `fully-normalized` | Raises SESU0011. It is scheduled for Phase 10 (design.md Section 15). |
 | XML 1.1 serialization | The `version="1.1"` declaration and the reference form of control characters are written, but no QT3 `XQ10` test run with XML 1.1 is in the profile, so they are covered by unit tests only. |
+
+### Slice 8: public XQuery API
+
+`XmlZoat.XQuery` has its public API: `XQueryExecutable.Compile(query, XQueryOptions?)` returns an immutable executable, and `CreateEvaluator()` returns a single-threaded `XQueryEvaluator` with `WithContextItem`, `WithVariable`, `Evaluate` (an `XdmValue`) and `Serialize`/`SerializeToString` (Serialization 1.0). `XQueryOptions` holds the base URI, predeclared namespaces, the external variables the host will supply, a module resolver (`IXQueryModuleResolver`), and the resource and collection resolvers. The public value types `XdmValue`, `XdmItem`, `XdmAtomicValue`, `XdmNode` and `XdmNodeKind` are in `XmlZoat.Core`, so XSLT can share them, and `XdmDocument` in `XmlZoat.Xml` loads a document into an `XdmNode`.
+
+There is no change to the QT3 results: `XQ10` stays at 21,483 of 21,994 applicable tests. The 18 tests in `XQueryApiTests` cover the API.
+
+| Where | Behaviour |
+| --- | --- |
+| Static and dynamic errors | Compile raises `XmlZoatStaticException`; `Evaluate` raises `XmlZoatDynamicException`; serialization raises `XmlZoatSerializationException`. |
+| External variables | A variable must be listed in `XQueryOptions.ExternalVariables` to be suppliable. If the prolog declares it `external` and the evaluator is given no value, `Evaluate` raises XPDY0002. |
+| Serialization parameters | The `declare option output:...` declarations of the query, replaced by the dictionary passed to `Serialize`, validated before the query runs (SEPM0016 and the other codes of slice 7). |
+| Cancellation | `Evaluate` and `Serialize` take a `CancellationToken` and raise `OperationCanceledException`. |
+
+**Deviations from design.md Section 12.** The `XmlProcessor` facade (`processor.XQuery.Compile`, `processor.Documents.Load`) does not exist yet, so `XQueryExecutable.Compile` and `XdmDocument.Load` stand alone; the facade will call them. `XdmNode` has no `BaseUri`, no namespace nodes and no `XmlReader` or `XDocument` interop yet, and `XdmValue` has no `AsInt64()` shortcut for a single item. These arrive with the facade.

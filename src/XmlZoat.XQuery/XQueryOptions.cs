@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+
+namespace XmlZoat.XQuery;
+
+/// <summary>The text of a library module and where it was found.</summary>
+public sealed class XQueryModuleSource
+{
+    /// <summary>Creates a module source.</summary>
+    /// <param name="text">The query text of the library module.</param>
+    /// <param name="baseUri">The absolute URI the module was read from, which is its static base URI, or null.</param>
+    public XQueryModuleSource(string text, string? baseUri = null)
+    {
+        Text = text ?? throw new ArgumentNullException(nameof(text));
+        BaseUri = baseUri;
+    }
+
+    /// <summary>The query text.</summary>
+    public string Text { get; }
+
+    /// <summary>The module's base URI, or null.</summary>
+    public string? BaseUri { get; }
+}
+
+/// <summary>Finds the library modules for an <c>import module</c> declaration (XQuery 1.0 §4.12).</summary>
+public interface IXQueryModuleResolver
+{
+    /// <summary>Returns the modules that serve <paramref name="namespaceUri"/>, in the order of the location hints; an empty list if there are none.</summary>
+    /// <param name="namespaceUri">The target namespace of the import.</param>
+    /// <param name="locationHints">The <c>at</c> URIs of the import, as written.</param>
+    /// <param name="baseUri">The static base URI of the importing module, or null.</param>
+    IReadOnlyList<XQueryModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri);
+}
+
+/// <summary>What the host tells the compiler about the static context of a query (XQuery 1.0 §2.1.1).</summary>
+public sealed class XQueryOptions
+{
+    /// <summary>The static base URI, or null for none. A <c>declare base-uri</c> in the prolog replaces it.</summary>
+    public string? BaseUri { get; set; }
+
+    /// <summary>
+    /// The variables the host will supply with <see cref="XQueryEvaluator.WithVariable"/>. A prolog
+    /// <c>declare variable $v external</c> takes its value from the one declared here.
+    /// </summary>
+    public IList<XdmQName> ExternalVariables { get; } = new List<XdmQName>();
+
+    /// <summary>Namespace bindings in scope before the prolog, from prefix to namespace URI.</summary>
+    public IDictionary<string, string> Namespaces { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Finds library modules. If null, each location hint is read through <see cref="Resolver"/>.</summary>
+    public IXQueryModuleResolver? ModuleResolver { get; set; }
+
+    /// <summary>Reads documents for <c>fn:doc</c> and, without a <see cref="ModuleResolver"/>, modules. If null, nothing can be read.</summary>
+    public IResourceResolver? Resolver { get; set; }
+
+    /// <summary>Supplies the documents of <c>fn:collection</c>. If null, there are no collections.</summary>
+    public ICollectionResolver? CollectionResolver { get; set; }
+}
