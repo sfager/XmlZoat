@@ -277,3 +277,66 @@ internal sealed class ConstructorNode : AstNode
     /// <summary>The namespace declarations of a direct element constructor, in order.</summary>
     public IReadOnlyList<KeyValuePair<string, string>>? Namespaces { get; init; }
 }
+
+/// <summary>One <c>case</c> clause of a typeswitch (XQuery 1.0 §3.12): an optional variable, a sequence type and a result.</summary>
+internal sealed class TypeswitchCaseNode : AstNode
+{
+    public TypeswitchCaseNode(LexicalName? variable, SequenceTypeNode? type, AstNode result)
+    {
+        Variable = variable;
+        Type = type;
+        Result = result;
+    }
+
+    public LexicalName? Variable { get; }
+
+    /// <summary>The type to match, or null for the <c>default</c> clause.</summary>
+    public SequenceTypeNode? Type { get; }
+
+    public AstNode Result { get; }
+}
+
+/// <summary><c>typeswitch (operand) case ... default ...</c> (XQuery 1.0 §3.12.1).</summary>
+internal sealed class TypeswitchNode : AstNode
+{
+    public TypeswitchNode(AstNode operand, IReadOnlyList<TypeswitchCaseNode> cases, TypeswitchCaseNode defaultCase)
+    {
+        Operand = operand;
+        Cases = cases;
+        Default = defaultCase;
+    }
+
+    public AstNode Operand { get; }
+
+    public IReadOnlyList<TypeswitchCaseNode> Cases { get; }
+
+    public TypeswitchCaseNode Default { get; }
+}
+
+/// <summary>An extension expression: one or more pragmas and an optional enclosed expression (XQuery 1.0 §3.13).</summary>
+internal sealed class ExtensionNode : AstNode
+{
+    public ExtensionNode(IReadOnlyList<LexicalName> pragmas, AstNode? expression)
+    {
+        Pragmas = pragmas;
+        Expression = expression;
+    }
+
+    public IReadOnlyList<LexicalName> Pragmas { get; }
+
+    public AstNode? Expression { get; }
+}
+
+/// <summary><c>validate [strict|lax] { expr }</c> (XQuery 1.0 §3.14).</summary>
+internal sealed class ValidateNode : AstNode
+{
+    public ValidateNode(bool strict, AstNode operand)
+    {
+        Strict = strict;
+        Operand = operand;
+    }
+
+    public bool Strict { get; }
+
+    public AstNode Operand { get; }
+}

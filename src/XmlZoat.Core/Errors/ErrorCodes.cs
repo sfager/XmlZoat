@@ -163,6 +163,18 @@ internal static class ErrorCodes
     /// <summary>A direct element constructor declares the same namespace prefix twice (XQuery 1.0 §3.7.1.2).</summary>
     public static readonly XdmQName XQST0071 = Err("XQST0071");
 
+    /// <summary>The operand of <c>validate</c> is not exactly one element or document node (XQuery 1.0 §3.14).</summary>
+    public static readonly XdmQName XQTY0030 = Err("XQTY0030");
+
+    /// <summary>Strict validation found no top-level element declaration, or the node is not valid (XQuery 1.0 §3.14).</summary>
+    public static readonly XdmQName XQDY0084 = Err("XQDY0084");
+
+    /// <summary>The validated node is not valid against its schema (XQuery 1.0 §3.14).</summary>
+    public static readonly XdmQName XQDY0027 = Err("XQDY0027");
+
+    /// <summary>An extension expression has no recognized pragma and no enclosed expression (XQuery 1.0 §3.13).</summary>
+    public static readonly XdmQName XQST0079 = Err("XQST0079");
+
 
     /// <summary>A variable or other name that is not in the static context (XPath 2.0 §2.3).</summary>
     public static readonly XdmQName XPST0008 = Err("XPST0008");

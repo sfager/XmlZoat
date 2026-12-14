@@ -37,7 +37,7 @@ public sealed class Qt3XPathEngine : ITestEngine
             StaticContext context = setup.CreateStaticContext();
             context.Level = _xquery ? LanguageLevel.XQuery10 : LanguageLevel.XPath20;
             var slots = new List<KeyValuePair<int, Item[]>>();
-            foreach (KeyValuePair<string, Item[]> variable in setup.Variables())
+            foreach (KeyValuePair<string, Item[]> variable in setup.Variables(_xquery))
             {
                 slots.Add(new KeyValuePair<int, Item[]>(context.DeclareVariable(new XdmQName(string.Empty, variable.Key)), variable.Value));
             }
@@ -365,7 +365,7 @@ public sealed class Qt3XPathEngine : ITestEngine
         }
 
         /// <summary>The variables the environment defines: documents bound by <c>source role="$x"</c>, and params.</summary>
-        public IEnumerable<KeyValuePair<string, Item[]>> Variables()
+        public IEnumerable<KeyValuePair<string, Item[]>> Variables(bool xquery)
         {
             foreach (KeyValuePair<string, string> v in _sourceVariables)
             {
@@ -377,7 +377,8 @@ public sealed class Qt3XPathEngine : ITestEngine
                 string name = (string?)p.Attribute("name") ?? string.Empty;
                 string select = (string?)p.Attribute("select") ?? "()";
                 StaticContext context = CreateStaticContext();
-                CompiledExpression compiled = XPathCompiler.Compile(select, context);
+                context.Level = xquery ? LanguageLevel.XQuery10 : LanguageLevel.XPath20;
+                CompiledExpression compiled = xquery ? XPathCompiler.CompileModule(select, context) : XPathCompiler.Compile(select, context);
                 yield return new KeyValuePair<string, Item[]>(name, compiled.Evaluate(compiled.CreateDynamicContext()));
             }
 

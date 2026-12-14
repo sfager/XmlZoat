@@ -183,6 +183,12 @@ internal sealed partial class XPathCompiler
                 return CompileTypeOperator(t);
             case ConstructorNode cn:
                 return CompileConstructor(cn);
+            case TypeswitchNode ts:
+                return CompileTypeswitch(ts);
+            case ExtensionNode ex:
+                return CompileExtension(ex);
+            case ValidateNode va:
+                return new ValidateExpression(Compile(va.Operand), va.Strict);
             case FlworNode fw:
                 return CompileFlwor(fw);
             case ForNode fo:
@@ -787,6 +793,56 @@ internal sealed partial class XPathCompiler
         Expression result = Compile(f.Return);
         Unbind(mark);
         return new FlworExpression(clauses.ToArray(), order, result);
+    }
+
+    /// <summary>
+    /// <c>typeswitch</c> (XQuery 1.0 §3.12.1). Each clause's variable is in scope only in that clause's result, and
+    /// has the clause's sequence type (the operand's type for <c>default</c>).
+    /// </summary>
+    private TypeswitchExpression CompileTypeswitch(TypeswitchNode t)
+    {
+        Expression operand = Compile(t.Operand);
+        int count = t.Cases.Count + 1;
+        var types = new SequenceType?[count];
+        var slots = new int[count];
+        var results = new Expression[count];
+        for (int i = 0; i < count; i++)
+        {
+            TypeswitchCaseNode clause = i < t.Cases.Count ? t.Cases[i] : t.Default;
+            SequenceType? type = clause.Type is null ? null : CompileSequenceType(clause.Type);
+            types[i] = type;
+            int mark = _scope.Count;
+            slots[i] = clause.Variable is { } variable ? BindVariable(variable, clause, type ?? operand.StaticType) : -1;
+            results[i] = Compile(clause.Result);
+            Unbind(mark);
+        }
+
+        return new TypeswitchExpression(operand, types, slots, results);
+    }
+
+    /// <summary>
+    /// An extension expression (XQuery 1.0 §3.13). No pragma is recognized, so each is ignored and the enclosed
+    /// expression is evaluated; with no enclosed expression there is nothing to evaluate (XQST0079).
+    /// </summary>
+    private Expression CompileExtension(ExtensionNode e)
+    {
+        foreach (LexicalName pragma in e.Pragmas)
+        {
+            // XQuery 1.0 gives an unprefixed pragma name no namespace to resolve in, which is a static error (XPST0081).
+            if (!pragma.HasPrefix)
+            {
+                throw _context.StaticError(ErrorCodes.XPST0081, "The pragma name '" + pragma + "' has no namespace prefix.", e);
+            }
+
+            _context.ResolvePrefix(pragma.Prefix, e);
+        }
+
+        if (e.Expression is null)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0079, "The extension expression has no recognized pragma and no enclosed expression.", e);
+        }
+
+        return Compile(e.Expression);
     }
 
     private ICollation? FindCollation(string uri)
