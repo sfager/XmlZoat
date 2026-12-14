@@ -61,3 +61,46 @@ static XmlZoat.CollationRegistry.Default.get -> XmlZoat.CollationRegistry!
 static XmlZoat.StandardCollations.Codepoint.get -> XmlZoat.ICollation!
 static XmlZoat.StandardCollations.ForCulture(string! uri, System.Globalization.CultureInfo! culture, System.Globalization.CompareOptions options = System.Globalization.CompareOptions.None) -> XmlZoat.ICollation!
 static XmlZoat.StandardCollations.HtmlAsciiCaseInsensitive.get -> XmlZoat.ICollation!
+XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Attribute = 2 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Comment = 4 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Document = 0 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Element = 1 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Namespace = 6 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.ProcessingInstruction = 5 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNodeKind.Text = 3 -> XmlZoat.XdmNodeKind
+XmlZoat.XdmItem
+XmlZoat.XdmItem.IsAtomic.get -> bool
+XmlZoat.XdmItem.IsNode.get -> bool
+XmlZoat.XdmItem.StringValue.get -> string!
+override XmlZoat.XdmItem.ToString() -> string!
+XmlZoat.XdmAtomicValue
+XmlZoat.XdmAtomicValue.AsBoolean() -> bool
+XmlZoat.XdmAtomicValue.AsDecimal() -> decimal
+XmlZoat.XdmAtomicValue.AsDouble() -> double
+XmlZoat.XdmAtomicValue.AsInt64() -> long
+XmlZoat.XdmAtomicValue.AsString() -> string!
+XmlZoat.XdmAtomicValue.TypeName.get -> XmlZoat.XdmQName!
+static XmlZoat.XdmAtomicValue.FromBoolean(bool value) -> XmlZoat.XdmAtomicValue!
+static XmlZoat.XdmAtomicValue.FromDecimal(decimal value) -> XmlZoat.XdmAtomicValue!
+static XmlZoat.XdmAtomicValue.FromDouble(double value) -> XmlZoat.XdmAtomicValue!
+static XmlZoat.XdmAtomicValue.FromInt64(long value) -> XmlZoat.XdmAtomicValue!
+static XmlZoat.XdmAtomicValue.FromString(string! value) -> XmlZoat.XdmAtomicValue!
+XmlZoat.XdmNode
+XmlZoat.XdmNode.Attributes.get -> System.Collections.Generic.IEnumerable<XmlZoat.XdmNode!>!
+XmlZoat.XdmNode.Children.get -> System.Collections.Generic.IEnumerable<XmlZoat.XdmNode!>!
+XmlZoat.XdmNode.DocumentUri.get -> string?
+XmlZoat.XdmNode.IsSameNode(XmlZoat.XdmNode! other) -> bool
+XmlZoat.XdmNode.Kind.get -> XmlZoat.XdmNodeKind
+XmlZoat.XdmNode.Name.get -> XmlZoat.XdmQName?
+XmlZoat.XdmNode.Parent.get -> XmlZoat.XdmNode?
+override XmlZoat.XdmNode.Equals(object? obj) -> bool
+override XmlZoat.XdmNode.GetHashCode() -> int
+XmlZoat.XdmValue
+XmlZoat.XdmValue.Count.get -> int
+XmlZoat.XdmValue.GetEnumerator() -> System.Collections.Generic.IEnumerator<XmlZoat.XdmItem!>!
+XmlZoat.XdmValue.this[int index].get -> XmlZoat.XdmItem!
+XmlZoat.XdmValue.XdmValue(System.Collections.Generic.IEnumerable<XmlZoat.XdmItem!>! items) -> void
+XmlZoat.XdmValue.XdmValue(XmlZoat.XdmItem! item) -> void
+override XmlZoat.XdmValue.ToString() -> string!
+static readonly XmlZoat.XdmValue.Empty -> XmlZoat.XdmValue!

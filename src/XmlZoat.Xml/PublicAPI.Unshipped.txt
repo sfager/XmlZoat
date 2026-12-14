@@ -1,1 +1,9 @@
 #nullable enable
+static XmlZoat.XdmDocument.Parse(string! xml, string? baseUri = null) -> XmlZoat.XdmNode!
+XmlZoat.XdmDocument
+static XmlZoat.XdmDocument.Load(System.IO.Stream! stream) -> XmlZoat.XdmNode!
+static XmlZoat.XdmDocument.Load(System.IO.Stream! stream, string? baseUri) -> XmlZoat.XdmNode!
+static XmlZoat.XdmDocument.Load(System.IO.TextReader! reader) -> XmlZoat.XdmNode!
+static XmlZoat.XdmDocument.Load(System.IO.TextReader! reader, string? baseUri) -> XmlZoat.XdmNode!
+static XmlZoat.XdmDocument.Load(System.Xml.XmlReader! reader) -> XmlZoat.XdmNode!
+static XmlZoat.XdmDocument.Load(System.Xml.XmlReader! reader, string? baseUri) -> XmlZoat.XdmNode!
