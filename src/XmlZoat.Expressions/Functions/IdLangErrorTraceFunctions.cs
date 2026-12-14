@@ -152,6 +152,8 @@ internal static partial class StandardFunctions
         {
             Ids = new Dictionary<string, List<NodeItem>>(StringComparer.Ordinal);
             IdRefs = new Dictionary<string, List<NodeItem>>(StringComparer.Ordinal);
+            // xml:id is an ID attribute whatever built the tree (xml:id 1.0 §4).
+            int xmlId = NamePool.Shared.TryGetNameCode(NamespaceUris.Xml, "id", out int code) ? code : -1;
             for (int e = 0; e < tree.Count; e++)
             {
                 if (tree.Kind(e) != NodeKind.Element)
@@ -174,7 +176,7 @@ internal static partial class StandardFunctions
                 for (int i = attributes.First; i < attributes.End; i++)
                 {
                     int attType = tree.AttType[i];
-                    if (attType == TypeCodes.ID)
+                    if (attType == TypeCodes.ID || (xmlId >= 0 && tree.AttName[i] == xmlId))
                     {
                         AddFirst(Ids, tree.AttValue[i].Trim(), element);
                     }

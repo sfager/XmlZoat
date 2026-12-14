@@ -622,9 +622,15 @@ internal sealed class AttributeConstructorExpression : ConstructorExpression
         _name.Resolve(context, out int nameCode, out string prefix);
         string uri = NamePool.Shared.GetNamespaceUri(nameCode);
         string local = NamePool.Shared.GetLocalName(nameCode);
-        if (uri == NamespaceUris.Xmlns || prefix == "xmlns" || (uri.Length == 0 && local == "xmlns") || ((prefix == "xml") != (uri == NamespaceUris.Xml)))
+        if (uri == NamespaceUris.Xmlns || prefix == "xmlns" || (uri.Length == 0 && local == "xmlns") || (prefix == "xml" && uri != NamespaceUris.Xml))
         {
             throw ErrorCodes.CreateException(ErrorCodes.XQDY0044, "The attribute name " + (prefix.Length == 0 ? string.Empty : prefix + ":") + local + " is not allowed on a constructed attribute.");
+        }
+
+        // A name in the XML namespace always carries the xml prefix, whatever prefix the name was built with.
+        if (uri == NamespaceUris.Xml)
+        {
+            prefix = "xml";
         }
 
         string value = ConstructorSupport.JoinAtomized(_value, context) ?? string.Empty;

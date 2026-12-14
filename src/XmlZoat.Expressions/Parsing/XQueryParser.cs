@@ -453,11 +453,12 @@ internal sealed partial class XPathParser
         {
             bool hex = name[1] == 'x';
             string digits = name.Substring(hex ? 2 : 1);
-            if (digits.Length > 0 && int.TryParse(digits, hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None, CultureInfo.InvariantCulture, out int cp))
+            if (digits.Length > 0 && AllDigits(digits, hex))
             {
-                if (IsXmlChar(cp))
+                // A reference too large for any code point is still a well-formed reference to an illegal character.
+                if (long.TryParse(digits, hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None, CultureInfo.InvariantCulture, out long wide) && wide <= int.MaxValue && IsXmlChar((int)wide))
                 {
-                    return char.ConvertFromUtf32(cp);
+                    return char.ConvertFromUtf32((int)wide);
                 }
 
                 throw Located(ErrorCodes.XQST0090, "The character reference &" + name + "; is not a legal XML character.", start);
@@ -465,6 +466,19 @@ internal sealed partial class XPathParser
         }
 
         throw _sc.Error("'&" + name + ";' is not a valid reference.", start);
+    }
+
+    private static bool AllDigits(string digits, bool hex)
+    {
+        foreach (char c in digits)
+        {
+            if (!((c >= '0' && c <= '9') || (hex && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsXmlChar(int cp) =>

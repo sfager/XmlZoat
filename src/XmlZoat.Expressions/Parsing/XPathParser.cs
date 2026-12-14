@@ -603,8 +603,10 @@ internal sealed partial class XPathParser
     /// <summary>Whether the next token can begin a step, which decides the "leading lone slash" case (XPath 2.0 §A.1.2).</summary>
     private bool CanStartStep()
     {
+        _sc.SkipTrivia();
         char c = _sc.Current;
-        return (c >= '0' && c <= '9') || c == '*' || c == '@' || c == '.' || c == '$' || c == '(' || c == '"' || c == '\''
+        // In XQuery a "<" after a lone slash starts a direct constructor, never a comparison (xgc:leading-lone-slash).
+        return (_isXQuery && c == '<') || (c >= '0' && c <= '9') || c == '*' || c == '@' || c == '.' || c == '$' || c == '(' || c == '"' || c == '\''
             || (c != '\0' && _sc.ScanNCName(_sc.Pos) > _sc.Pos);
     }
 
