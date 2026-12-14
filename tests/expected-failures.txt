@@ -39,51 +39,498 @@ xslt/xslt20/* | Phase 5 (XSLT 2.0) not implemented yet
 xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet
 
 
-# qt3/xq10: test sets that still have failures in Phase 4. Each wildcard is narrowed to exact ids, then removed, as the slice that needs it lands.
-qt3/xq10/app-CatalogCheck/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/app-Demos/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-data/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-deep-equal/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-doc/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-element-with-id/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-generate-id/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-id/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-idref/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-in-scope-prefixes/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-nilled/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-normalize-space/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-string/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-string-length/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/fn-subsequence/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/misc-CombinedErrorCodes/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/misc-XMLEdition/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/op-NOTATION-equal/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/op-numeric-add/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-AxisStep.ancestor-or-self/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-BaseURIDecl/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-CastExpr.derived/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-CastExpr.schema/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-CastableExpr/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-CompAttrConstructor/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-CompTextConstructor/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-ConstructionDecl.schema/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-CopyNamespacesDecl/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-DirAttributeList/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-DirElemConstructor/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-DirElemContent/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-DirElemContent.whitespace/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-DirectConstructor/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-FLWORExpr/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-ForClause/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-FunctionDecl/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-GroupByClause/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-Literal/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-ModuleImport/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-NameTest/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-OrderByClause/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-PathExpr/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-SchemaImport/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-StepExpr/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-TreatExpr/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
-qt3/xq10/prod-ValidateExpr/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-VarDecl.external/* | Phase 4 in progress: needs schema import, or a known gap recorded in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog001 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/app-CatalogCheck/Catalog003 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog004 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog005 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog006 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog008 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog010 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog011 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog012 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-CatalogCheck/Catalog013 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/app-Demos/itunes | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-003 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-004 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-005 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-006 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/cbcl-data-007 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/fn-data-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-data/fn-datacomplextype-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-deep-equal/K2-SeqDeepEqualFunc-38 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-deep-equal/K2-SeqDeepEqualFunc-39 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-deep-equal/K2-SeqDeepEqualFunc-41 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-deep-equal/K2-SeqDeepEqualFunc-42 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-doc/fn-doc-37 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-element-with-id/fn-element-with-id-1 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-element-with-id/fn-element-with-id-2 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-element-with-id/fn-element-with-id-3 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-element-with-id/fn-element-with-id-4 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-element-with-id/fn-element-with-id-5 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-014 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-015 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-016 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-017 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-020 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-021 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-022 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-generate-id/generate-id-023 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
+qt3/xq10/fn-id/fn-id-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-25 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-id/fn-id-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-id/fn-id-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-30 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-31 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-32 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-idref/fn-idref-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-25 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/fn-nilled/cbcl-nilled-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/cbcl-nilled-002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/cbcl-nilled-003 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/cbcl-nilled-004 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/cbcl-nilled-005 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/cbcl-nilled-006 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-33 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-35 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-38 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-39 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-40 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-41 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-42 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-43 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-46 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-47 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-48 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-49 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-50 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-51 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-52 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-nilled/fn-nilled-53 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/fn-normalize-space/fn-normalize-space-23 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-normalize-space/fn-normalize-space-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-normalize-space/fn-normalize-space-25 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-string-length/fn-string-length-22 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-string-length/fn-string-length-23 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-string-length/fn-string-length-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-string/fn-string-22 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/fn-subsequence/fn-subsequence-mix-args-025 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/FOTY0012 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XPTY0019_3 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/XQDY0027 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQDY0061 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/XQDY0084 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0036_7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0046_09 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0057 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0058 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0059_1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0059_3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0059_6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQST0070_1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_1 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_2 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_3 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/misc-XMLEdition/line-ending-Q002 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/misc-XMLEdition/line-ending-Q003 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/misc-XMLEdition/line-ending-Q007 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/op-NOTATION-equal/Comp-notation-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-22 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-NOTATION-equal/Comp-notation-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-numeric-add/op-numeric-add-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/op-numeric-add/op-numeric-add-2 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/op-numeric-add/op-numeric-add-3 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/op-numeric-add/op-numeric-add-4 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/op-numeric-add/op-numeric-add-5 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-AxisStep.ancestor-or-self/K2-ancestor-or-selfAxis-6 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-BaseURIDecl/K2-BaseURIProlog-5 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-CastExpr.derived/cbcl-cast-derived-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.derived/cbcl-cast-gYearMonth-002 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-CastExpr.schema/casthcds1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds22 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds24 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds25 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds26 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds27 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds28 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds29 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds30 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds31 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds32 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds33 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds34 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds35 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds36 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds37 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds38 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds39 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds40 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds41 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds42 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/casthcds9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/notation-cast-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/notation-cast-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/qname-cast-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/qname-cast-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/qname-cast-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastExpr.schema/user-defined-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs651 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs652 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs653 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs654 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs655 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs656 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs657 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs658 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs659 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs660 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs661 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CastableExpr/CastableAs662 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CompAttrConstructor/K2-ComputeConAttr-54 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-CompAttrConstructor/cbcl-constr-compattr-006 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-CompAttrConstructor/comp-attr-bad-name-6 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-CompTextConstructor/Constr-text-count-1 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-CopyNamespacesDecl/K2-CopyNamespacesProlog-9 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-CopyNamespacesDecl/copynamespace-17 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-CopyNamespacesDecl/copynamespace-18 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-CopyNamespacesDecl/copynamespace-21 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-CopyNamespacesDecl/copynamespace-22 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-CopyNamespacesDecl/copynamespace-3 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirAttributeList/K2-DirectConElemAttr-76 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-10 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-9 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-10 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-7 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-8 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent/K2-DirectConElemContent-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-FLWORExpr/ForExprType010 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType025 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType026 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType027 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType037 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType038 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType039 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType040 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType041 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType042 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType043 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType044 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType048 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType049 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType050 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType051 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType052 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/ForExprType053 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/step-expr-si-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/step-expr-si-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-FLWORExpr/step-expr-si-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ForClause/ForExprType009 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-FunctionDecl/K-FunctionProlog-12a | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-GroupByClause/group-012 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
+qt3/xq10/prod-Literal/K2-Literals-18 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-Literal/K2-Literals-28 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-Literal/K2-Literals-39 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-ModuleImport/cbcl-module-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-003 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-004 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-005 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-006 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/errata6-007 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-22 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-24 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-25 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-26 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ModuleImport/modules-27 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-NameTest/K2-NameTest-21 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-23 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-30 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-31 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-OrderByClause/orderBy29 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-OrderByClause/orderBy52 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-SchemaImport/cbcl-default-attribute-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-default-attribute-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-fixed-attribute-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-fixed-attribute-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-attribute-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-attribute-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-schema-element-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/modules-schema-context | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema003 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema004 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema005 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema006 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema007 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema008 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema009 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema010 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema011 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema012 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema016 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema030 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema031 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema032 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema032a | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema032b | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema032c | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema040 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema040a | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema041 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema043 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema044 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema061 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema062 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema063 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema063q02-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema064 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema065 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema070 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-01 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-02 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-03 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-04 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-05 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema072-06 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema080 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema083 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema265 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90007 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90031-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90041-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90042-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90051-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90061-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90071-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90081-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90082-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90101-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90102-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90131-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90151-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90171-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90172-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90401-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90431-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90611-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90612-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90613-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90614-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90621-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90631-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90701-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90702-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/qischema90703-err | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-22 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-25 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-26 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-27 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-28 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-29 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-30 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-31 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-SchemaImport/schema-import-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
+qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-as-107 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-constraints-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-constraints-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-constraints-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-constraints-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validate-sc-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-10 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-12 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-13 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-14 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-15 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-16 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-17 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-18 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-19 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-20 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-21 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-23 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-24 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-25 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-27 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-28 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-29 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-30 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-31 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-32 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-33 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-34 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-4 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-ValidateExpr/validateexpr-sc-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+qt3/xq10/prod-VarDecl.external/extvardeclwithouttype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-VarDecl.external/extvardeclwithtype-19 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-VarDecl.external/extvardeclwithtype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
