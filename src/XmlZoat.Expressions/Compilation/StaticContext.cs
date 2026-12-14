@@ -206,6 +206,44 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Binds <paramref name="prefix"/> to <paramref name="uri"/>.</summary>
     public void DeclareNamespace(string prefix, string uri) => _namespaces[prefix] = uri;
 
+    /// <summary>
+    /// Adds the namespace declarations of a direct element constructor for the duration of its content (XQuery 1.0 §3.7.1.2).
+    /// The dictionary is replaced, never edited, so earlier snapshots stay valid. Pass the result to <see cref="PopNamespaces"/>.
+    /// </summary>
+    public NamespaceScope PushNamespaces(IReadOnlyList<KeyValuePair<string, string>> declarations)
+    {
+        var saved = new NamespaceScope(_namespaces, DefaultElementNamespace);
+        var copy = new Dictionary<string, string>(_namespaces, StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> d in declarations)
+        {
+            if (d.Key.Length == 0)
+            {
+                DefaultElementNamespace = d.Value;
+            }
+            else if (d.Value.Length == 0)
+            {
+                copy.Remove(d.Key);
+            }
+            else
+            {
+                copy[d.Key] = d.Value;
+            }
+        }
+
+        _namespaces = copy;
+        return saved;
+    }
+
+    /// <summary>Restores the namespaces saved by <see cref="PushNamespaces"/>.</summary>
+    public void PopNamespaces(NamespaceScope saved)
+    {
+        _namespaces = saved.Namespaces;
+        DefaultElementNamespace = saved.DefaultElementNamespace;
+    }
+
+    /// <summary>The namespaces in scope now, as a resolver that later changes to this context do not affect (for names computed at run time).</summary>
+    public INamespaceResolver Snapshot() => new NamespaceSnapshot(_namespaces, DefaultElementNamespace);
+
     /// <summary>Removes the binding of <paramref name="prefix"/>, as a zero-length namespace declaration does (XQuery 1.0 §4.11).</summary>
     public void UndeclareNamespace(string prefix) => _namespaces.Remove(prefix);
 
@@ -276,4 +314,35 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Creates a static error located at an AST node.</summary>
     public XmlZoatStaticException StaticError(XdmQName code, string message, AstNode at) =>
         new(code, message, new SourceLocation(BaseUri, at.Line, at.Column));
+}
+
+/// <summary>The namespace bindings of a <see cref="StaticContext"/>, saved by <see cref="StaticContext.PushNamespaces"/>.</summary>
+internal readonly struct NamespaceScope
+{
+    public NamespaceScope(Dictionary<string, string> namespaces, string defaultElementNamespace)
+    {
+        Namespaces = namespaces;
+        DefaultElementNamespace = defaultElementNamespace;
+    }
+
+    public Dictionary<string, string> Namespaces { get; }
+
+    public string DefaultElementNamespace { get; }
+}
+
+/// <summary>An immutable view of a static context's namespaces.</summary>
+internal sealed class NamespaceSnapshot : INamespaceResolver
+{
+    private readonly Dictionary<string, string> _namespaces;
+    private readonly string _defaultElementNamespace;
+
+    public NamespaceSnapshot(Dictionary<string, string> namespaces, string defaultElementNamespace)
+    {
+        _namespaces = namespaces;
+        _defaultElementNamespace = defaultElementNamespace;
+    }
+
+    /// <inheritdoc />
+    public string? LookupNamespace(string prefix) =>
+        prefix.Length == 0 ? _defaultElementNamespace : _namespaces.TryGetValue(prefix, out string? uri) ? uri : null;
 }

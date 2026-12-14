@@ -1,0 +1,779 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Events;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
+using XmlZoat.Core.Types.Casting;
+using XmlZoat.Expressions.Types;
+
+namespace XmlZoat.Expressions.Runtime.Nodes;
+
+/// <summary>The static-context settings that control how constructors build nodes (XQuery 1.0 §4.3 to §4.8).</summary>
+internal sealed class ConstructionSettings
+{
+    /// <summary>True for <c>declare construction strip</c>: copied nodes lose their type annotations (XQuery 1.0 §3.7.1.3).</summary>
+    public bool Strip { get; init; } = true;
+
+    /// <summary><c>declare copy-namespaces preserve</c>: a copied element keeps the namespaces that were in scope on the original.</summary>
+    public bool PreserveNamespaces { get; init; } = true;
+
+    /// <summary>The static base URI, which becomes the base URI of a constructed tree.</summary>
+    public string? BaseUri { get; init; }
+}
+
+/// <summary>
+/// The sink a constructor writes to (XQuery 1.0 §3.7): it enforces the content rules (an attribute after other
+/// content is XQTY0024, a document node in content is replaced by its children), applies construction mode,
+/// and does namespace fixup so that every name used by the constructed element has its binding in scope
+/// (XQuery 1.0 §3.7.4).
+/// </summary>
+internal sealed class ConstructionSink : IXdmEventSink
+{
+    private readonly IXdmEventSink _inner;
+    private readonly ConstructionSettings _settings;
+    private const byte ElementKind = 0;
+    private const byte DocumentKind = 1;
+    private readonly List<string> _prefixes = new();
+    private readonly List<string> _uris = new();
+    private int[] _marks = new int[16];
+    private int _elements;
+    private readonly List<byte> _kinds = new();
+    private int _nodeDepth;
+    private int _suppressedDocuments;
+    private bool _startTagOpen;
+    private int _generated;
+
+    public ConstructionSink(IXdmEventSink inner, ConstructionSettings settings)
+    {
+        _inner = inner;
+        _settings = settings;
+    }
+
+    /// <summary>Whether any node has been written.</summary>
+    public bool Produced { get; private set; }
+
+    /// <inheritdoc />
+    public void StartDocument(string? baseUri)
+    {
+        if (_nodeDepth > 0 || _suppressedDocuments > 0)
+        {
+            // A document node used as content stands for its children.
+            _suppressedDocuments++;
+            _kinds.Add(DocumentKind);
+            _startTagOpen = false;
+            return;
+        }
+
+        Produced = true;
+        _nodeDepth++;
+        _kinds.Add(DocumentKind);
+        _startTagOpen = false;
+        _inner.StartDocument(baseUri);
+    }
+
+    /// <inheritdoc />
+    public void EndDocument()
+    {
+        if (_suppressedDocuments > 0)
+        {
+            _suppressedDocuments--;
+            _kinds.RemoveAt(_kinds.Count - 1);
+            return;
+        }
+
+        _nodeDepth--;
+        _kinds.RemoveAt(_kinds.Count - 1);
+        _inner.EndDocument();
+    }
+
+    /// <inheritdoc />
+    public void StartElement(int nameCode, string prefix, int typeCode)
+    {
+        Produced = true;
+        if (_elements == _marks.Length)
+        {
+            Array.Resize(ref _marks, _elements * 2);
+        }
+
+        _marks[_elements++] = _prefixes.Count;
+        _kinds.Add(ElementKind);
+        _nodeDepth++;
+        _inner.StartElement(nameCode, prefix, _settings.Strip ? TypeCodes.Untyped : typeCode);
+        _startTagOpen = true;
+        EnsureElementBinding(prefix, NamePool.Shared.GetNamespaceUri(nameCode));
+    }
+
+    /// <summary>Binds a namespace the way a copy of a node does: dropped unless copy-namespaces preserves them.</summary>
+    public void Namespace(string prefix, string uri)
+    {
+        if (_settings.PreserveNamespaces && _startTagOpen)
+        {
+            Declare(prefix, uri);
+        }
+    }
+
+    /// <summary>A namespace declaration written in the query: always kept (XQuery 1.0 §3.7.1.2).</summary>
+    public void DeclareNamespace(string prefix, string uri) => Declare(prefix, uri);
+
+    /// <inheritdoc />
+    public void Attribute(int nameCode, string prefix, string value, int typeCode)
+    {
+        bool standalone = _nodeDepth == 0;
+        if (!standalone && _kinds[_kinds.Count - 1] == DocumentKind)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The content of a document node cannot contain an attribute node.");
+        }
+
+        if (!standalone && !_startTagOpen)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQTY0024, "An attribute node cannot follow other content in an element or document.");
+        }
+
+        Produced = true;
+        string uri = NamePool.Shared.GetNamespaceUri(nameCode);
+        string usedPrefix = standalone ? prefix : AttributePrefix(prefix, uri);
+        _inner.Attribute(nameCode, usedPrefix, value, _settings.Strip ? TypeCodes.UntypedAtomic : typeCode);
+    }
+
+    /// <inheritdoc />
+    public void EndElement()
+    {
+        _startTagOpen = false;
+        _kinds.RemoveAt(_kinds.Count - 1);
+        _nodeDepth--;
+        int mark = _marks[--_elements];
+        _prefixes.RemoveRange(mark, _prefixes.Count - mark);
+        _uris.RemoveRange(mark, _uris.Count - mark);
+        _inner.EndElement();
+    }
+
+    /// <inheritdoc />
+    public void Text(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        Produced = true;
+        _startTagOpen = false;
+        _inner.Text(text);
+    }
+
+    /// <inheritdoc />
+    public void Comment(string text)
+    {
+        Produced = true;
+        _startTagOpen = false;
+        _inner.Comment(text);
+    }
+
+    /// <inheritdoc />
+    public void ProcessingInstruction(string target, string data)
+    {
+        Produced = true;
+        _startTagOpen = false;
+        _inner.ProcessingInstruction(target, data);
+    }
+
+    /// <summary>Copies a node into the content being built: an attribute is added to the element, a document node is replaced by its children (XQuery 1.0 §3.7.1.3).</summary>
+    public void CopyNode(NodeItem node)
+    {
+        if (node.IsAttribute)
+        {
+            Attribute(node.NameCode, node.Prefix, node.GetStringValue(), node.TypeCode);
+            return;
+        }
+
+        if (node.IsNamespace)
+        {
+            return;
+        }
+
+        switch (node.NodeKind)
+        {
+            case NodeKind.Document:
+                foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
+                {
+                    CopyNode(child);
+                }
+
+                break;
+            case NodeKind.Element:
+                TreeReplay.Replay(node, this, _settings.PreserveNamespaces);
+                break;
+            default:
+                TreeReplay.Replay(node, this);
+                break;
+        }
+    }
+
+    private void Declare(string prefix, string uri)
+    {
+        _inner.Namespace(prefix, uri);
+        _prefixes.Add(prefix);
+        _uris.Add(uri);
+    }
+
+    /// <summary>The namespace bound to <paramref name="prefix"/> in the constructed tree, or null.</summary>
+    private string? Lookup(string prefix)
+    {
+        if (prefix == "xml")
+        {
+            return NamespaceUris.Xml;
+        }
+
+        for (int i = _prefixes.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(_prefixes[i], prefix, StringComparison.Ordinal))
+            {
+                return _uris[i];
+            }
+        }
+
+        return null;
+    }
+
+    private void EnsureElementBinding(string prefix, string uri)
+    {
+        string? bound = Lookup(prefix);
+        if (bound is null ? uri.Length != 0 : !string.Equals(bound, uri, StringComparison.Ordinal))
+        {
+            Declare(prefix, uri);
+        }
+    }
+
+    /// <summary>The prefix an attribute in <paramref name="uri"/> is written with, declaring a binding when none fits (attributes never use the default namespace).</summary>
+    private string AttributePrefix(string prefix, string uri)
+    {
+        if (uri.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (uri == NamespaceUris.Xml)
+        {
+            return "xml";
+        }
+
+        if (prefix.Length > 0)
+        {
+            string? bound = Lookup(prefix);
+            if (string.Equals(bound, uri, StringComparison.Ordinal))
+            {
+                return prefix;
+            }
+
+            if (bound is null)
+            {
+                Declare(prefix, uri);
+                return prefix;
+            }
+        }
+
+        for (int i = _prefixes.Count - 1; i >= 0; i--)
+        {
+            if (_prefixes[i].Length > 0 && string.Equals(_uris[i], uri, StringComparison.Ordinal) && string.Equals(Lookup(_prefixes[i]), uri, StringComparison.Ordinal))
+            {
+                return _prefixes[i];
+            }
+        }
+
+        string generated;
+        do
+        {
+            generated = "ns" + (++_generated).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        while (Lookup(generated) is not null);
+        Declare(generated, uri);
+        return generated;
+    }
+}
+
+/// <summary>How a constructor gets its name: fixed when the query is compiled, or computed from an expression (XQuery 1.0 §3.7.3.1).</summary>
+internal sealed class NameSpec
+{
+    private readonly int _nameCode;
+    private readonly string _prefix = string.Empty;
+    private readonly Expression? _expression;
+    private readonly INamespaceResolver? _namespaces;
+    private readonly bool _isAttribute;
+
+    private NameSpec(int nameCode, string prefix)
+    {
+        _nameCode = nameCode;
+        _prefix = prefix;
+    }
+
+    private NameSpec(Expression expression, INamespaceResolver namespaces, bool isAttribute)
+    {
+        _expression = expression;
+        _namespaces = namespaces;
+        _isAttribute = isAttribute;
+    }
+
+    public static NameSpec Fixed(int nameCode, string prefix) => new(nameCode, prefix);
+
+    /// <summary>A name computed at run time; unprefixed names take the default element namespace unless this is an attribute.</summary>
+    public static NameSpec Computed(Expression expression, INamespaceResolver namespaces, bool isAttribute) => new(expression, namespaces, isAttribute);
+
+    public Expression? Expression => _expression;
+
+    public void Resolve(DynamicContext context, out int nameCode, out string prefix)
+    {
+        if (_expression is null)
+        {
+            nameCode = _nameCode;
+            prefix = _prefix;
+            return;
+        }
+
+        AtomicValue value = ConstructorSupport.SingleAtomic(_expression, context, "The name of a computed constructor");
+        if (value is QNameValue q)
+        {
+            nameCode = q.NameCode;
+            prefix = q.Prefix;
+            return;
+        }
+
+        if (!value.Type.IsSameOrDerivedFrom(BuiltInTypes.String) && !value.Type.IsSameOrDerivedFrom(BuiltInTypes.UntypedAtomic))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The name of a computed constructor must be an xs:QName, xs:string or xs:untypedAtomic, not " + value.Type.DisplayName + ".");
+        }
+
+        string lexical = value.GetStringValue().Trim();
+        int colon = lexical.IndexOf(':');
+        string local = colon < 0 ? lexical : lexical.Substring(colon + 1);
+        prefix = colon < 0 ? string.Empty : lexical.Substring(0, colon);
+        if (!ConstructorSupport.IsNCName(local) || (colon >= 0 && !ConstructorSupport.IsNCName(prefix)))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0074, "'" + lexical + "' is not a valid QName.");
+        }
+
+        string uri;
+        if (prefix.Length == 0)
+        {
+            uri = _isAttribute ? string.Empty : _namespaces!.LookupNamespace(string.Empty) ?? string.Empty;
+        }
+        else
+        {
+            uri = _namespaces!.LookupNamespace(prefix) ?? throw ErrorCodes.CreateException(ErrorCodes.XQDY0074, "The namespace prefix '" + prefix + "' is not declared.");
+        }
+
+        nameCode = NamePool.Shared.Allocate(uri, local);
+    }
+}
+
+internal static class ConstructorSupport
+{
+    /// <summary>Whether <paramref name="s"/> is a non-empty NCName.</summary>
+    public static bool IsNCName(string s)
+    {
+        if (s.Length == 0)
+        {
+            return false;
+        }
+
+        bool first = true;
+        for (int i = 0; i < s.Length; i++)
+        {
+            int cp = s[i];
+            if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+            {
+                cp = char.ConvertToUtf32(s[i], s[i + 1]);
+                i++;
+            }
+
+            if (cp == ':' || !(first ? XmlChars.IsNameStartChar(cp) : XmlChars.IsNameChar(cp)))
+            {
+                return false;
+            }
+
+            first = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The atomized value of an expression that must be exactly one item; anything else is XPTY0004.</summary>
+    public static AtomicValue SingleAtomic(Expression expression, DynamicContext context, string what)
+    {
+        SequenceIterator it = Sequences.Atomize(expression.Iterate(context));
+        if (!it.MoveNext())
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, what + " must not be the empty sequence.");
+        }
+
+        var value = (AtomicValue)it.Current;
+        if (it.MoveNext())
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, what + " must be a single value.");
+        }
+
+        return value;
+    }
+
+    /// <summary>The atomized items of the parts, each part's items separated by a space and the parts joined as they are; null when every part is empty (XQuery 1.0 §3.7.3).</summary>
+    public static string? JoinAtomized(Expression[] parts, DynamicContext context)
+    {
+        StringBuilder? sb = null;
+        foreach (Expression part in parts)
+        {
+            SequenceIterator it = Sequences.Atomize(part.Iterate(context));
+            bool first = true;
+            while (it.MoveNext())
+            {
+                sb ??= new StringBuilder();
+                if (!first)
+                {
+                    sb.Append(' ');
+                }
+
+                sb.Append(it.Current.GetStringValue());
+                first = false;
+            }
+        }
+
+        return sb?.ToString();
+    }
+
+    /// <summary>Writes the value of one content part to the sink: nodes are copied, and adjacent atomic values are separated by a space (XQuery 1.0 §3.7.1.3).</summary>
+    public static void WriteContent(Expression part, DynamicContext context, ConstructionSink sink)
+    {
+        if (part is ConstructorExpression constructor)
+        {
+            constructor.Construct(context, sink);
+            return;
+        }
+
+        SequenceIterator it = part.Iterate(context);
+        bool previousAtomic = false;
+        while (it.MoveNext())
+        {
+            Item item = it.Current;
+            if (item is NodeItem node)
+            {
+                sink.CopyNode(node);
+                previousAtomic = false;
+            }
+            else
+            {
+                if (previousAtomic)
+                {
+                    sink.Text(" ".AsSpan());
+                }
+
+                sink.Text(item.GetStringValue().AsSpan());
+                previousAtomic = true;
+            }
+        }
+    }
+
+    public static SequenceType One(NodeKind kind, bool allowsZero = false) =>
+        new(new NodeItemType(kind, -1, null, null, false, null), allowsZero, allowsMany: false);
+}
+
+/// <summary>
+/// Base of the node constructors (XQuery 1.0 §3.7). A constructor creates a node with a new identity every time
+/// it is evaluated, so it is never constant-folded; inside another constructor it writes straight into that
+/// constructor's output instead of building a tree to copy.
+/// </summary>
+internal abstract class ConstructorExpression : Expression
+{
+    private readonly NodeKind _kind;
+    private readonly bool _mayBeEmpty;
+
+    protected ConstructorExpression(NodeKind kind, ConstructionSettings settings, bool mayBeEmpty = false)
+    {
+        _kind = kind;
+        Settings = settings;
+        _mayBeEmpty = mayBeEmpty;
+    }
+
+    protected ConstructionSettings Settings { get; }
+
+    public override SequenceType StaticType => ConstructorSupport.One(_kind, _mayBeEmpty);
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    /// <summary>Writes the constructed node to <paramref name="sink"/>.</summary>
+    public abstract void Construct(DynamicContext context, ConstructionSink sink);
+
+    public override Item? EvaluateItem(DynamicContext context)
+    {
+        var builder = new TreeBuilder(fragment: true, _kind is NodeKind.Element or NodeKind.Document ? Settings.BaseUri : null);
+        var sink = new ConstructionSink(builder, Settings);
+        Construct(context, sink);
+        if (!sink.Produced)
+        {
+            return null;
+        }
+
+        TinyTree tree = builder.Build();
+        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+    }
+
+    public override SequenceIterator Iterate(DynamicContext context) =>
+        EvaluateItem(context) is { } item ? SequenceIterator.Of(item) : SequenceIterator.Empty;
+
+    public override void Process(DynamicContext context, IXdmEventSink output)
+    {
+        if (output is ConstructionSink sink)
+        {
+            Construct(context, sink);
+        }
+        else
+        {
+            base.Process(context, output);
+        }
+    }
+}
+
+/// <summary>A direct or computed element constructor (XQuery 1.0 §3.7.1, §3.7.3.1).</summary>
+internal sealed class ElementConstructorExpression : ConstructorExpression
+{
+    private readonly NameSpec _name;
+    private readonly KeyValuePair<string, string>[] _namespaces;
+    private readonly Expression[] _content;
+
+    public ElementConstructorExpression(NameSpec name, KeyValuePair<string, string>[] namespaces, Expression[] content, ConstructionSettings settings)
+        : base(NodeKind.Element, settings)
+    {
+        _name = name;
+        _namespaces = namespaces;
+        _content = content;
+    }
+
+    public override Expression[] Children
+    {
+        get
+        {
+            if (_name.Expression is null)
+            {
+                return _content;
+            }
+
+            var all = new Expression[_content.Length + 1];
+            all[0] = _name.Expression;
+            Array.Copy(_content, 0, all, 1, _content.Length);
+            return all;
+        }
+    }
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        _name.Resolve(context, out int nameCode, out string prefix);
+        string uri = NamePool.Shared.GetNamespaceUri(nameCode);
+        if (prefix == "xmlns" || uri == NamespaceUris.Xmlns || ((prefix == "xml") != (uri == NamespaceUris.Xml)))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0096, "The element name " + (prefix.Length == 0 ? string.Empty : prefix + ":") + NamePool.Shared.GetLocalName(nameCode) + " uses a reserved prefix or namespace.");
+        }
+
+        sink.StartElement(nameCode, prefix, TypeCodes.Untyped);
+        foreach (KeyValuePair<string, string> ns in _namespaces)
+        {
+            sink.DeclareNamespace(ns.Key, ns.Value);
+        }
+
+        foreach (Expression part in _content)
+        {
+            ConstructorSupport.WriteContent(part, context, sink);
+        }
+
+        sink.EndElement();
+    }
+}
+
+/// <summary>A direct attribute or a computed attribute constructor (XQuery 1.0 §3.7.1.1, §3.7.3.2).</summary>
+internal sealed class AttributeConstructorExpression : ConstructorExpression
+{
+    private readonly NameSpec _name;
+    private readonly Expression[] _value;
+
+    public AttributeConstructorExpression(NameSpec name, Expression[] value, ConstructionSettings settings)
+        : base(NodeKind.Attribute, settings)
+    {
+        _name = name;
+        _value = value;
+    }
+
+    public override Expression[] Children
+    {
+        get
+        {
+            if (_name.Expression is null)
+            {
+                return _value;
+            }
+
+            var all = new Expression[_value.Length + 1];
+            all[0] = _name.Expression;
+            Array.Copy(_value, 0, all, 1, _value.Length);
+            return all;
+        }
+    }
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        _name.Resolve(context, out int nameCode, out string prefix);
+        string uri = NamePool.Shared.GetNamespaceUri(nameCode);
+        string local = NamePool.Shared.GetLocalName(nameCode);
+        if (uri == NamespaceUris.Xmlns || prefix == "xmlns" || (uri.Length == 0 && local == "xmlns") || ((prefix == "xml") != (uri == NamespaceUris.Xml)))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0044, "The attribute name " + (prefix.Length == 0 ? string.Empty : prefix + ":") + local + " is not allowed on a constructed attribute.");
+        }
+
+        string value = ConstructorSupport.JoinAtomized(_value, context) ?? string.Empty;
+        if (uri == NamespaceUris.Xml)
+        {
+            value = XmlAttributeValue(local, value);
+        }
+
+        sink.Attribute(nameCode, prefix, value, TypeCodes.UntypedAtomic);
+    }
+
+    private static readonly char[] XmlWhitespace = { ' ', '\t', '\r', '\n' };
+
+    /// <summary>
+    /// The value of a constructed <c>xml:id</c> (whitespace normalized, as for xs:ID) or <c>xml:space</c> (which must be
+    /// <c>default</c> or <c>preserve</c>) attribute (XQuery 1.0 §3.7.3.2; XML 1.0 §2.10).
+    /// </summary>
+    private static string XmlAttributeValue(string local, string value)
+    {
+        if (local == "id")
+        {
+            var sb = new StringBuilder();
+            foreach (string word in value.Split(XmlWhitespace, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                sb.Append(word);
+            }
+
+            return sb.ToString();
+        }
+
+        if (local == "space" && value != "default" && value != "preserve")
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0092, "The value of xml:space must be 'default' or 'preserve', not '" + value + "'.");
+        }
+
+        return value;
+    }
+}
+
+/// <summary>A computed text constructor; an empty content makes no node (XQuery 1.0 §3.7.3.4).</summary>
+internal sealed class TextConstructorExpression : ConstructorExpression
+{
+    private readonly Expression _content;
+
+    public TextConstructorExpression(Expression content, ConstructionSettings settings)
+        : base(NodeKind.Text, settings, mayBeEmpty: true) => _content = content;
+
+    public override Expression[] Children => new[] { _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        if (ConstructorSupport.JoinAtomized(new[] { _content }, context) is { } text)
+        {
+            sink.Text(text.AsSpan());
+        }
+    }
+}
+
+/// <summary>A direct or computed comment constructor (XQuery 1.0 §3.7.1.4, §3.7.3.6).</summary>
+internal sealed class CommentConstructorExpression : ConstructorExpression
+{
+    private readonly Expression _content;
+
+    public CommentConstructorExpression(Expression content, ConstructionSettings settings)
+        : base(NodeKind.Comment, settings) => _content = content;
+
+    public override Expression[] Children => new[] { _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        string text = ConstructorSupport.JoinAtomized(new[] { _content }, context) ?? string.Empty;
+        if (text.Contains("--") || text.EndsWith("-", StringComparison.Ordinal))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0072, "The content of a comment must not contain '--' or end with '-'.");
+        }
+
+        sink.Comment(text);
+    }
+}
+
+/// <summary>A direct or computed processing-instruction constructor (XQuery 1.0 §3.7.1.5, §3.7.3.5).</summary>
+internal sealed class ProcessingInstructionConstructorExpression : ConstructorExpression
+{
+    private readonly string? _target;
+    private readonly Expression? _targetExpression;
+    private readonly Expression _content;
+
+    public ProcessingInstructionConstructorExpression(string? target, Expression? targetExpression, Expression content, ConstructionSettings settings)
+        : base(NodeKind.ProcessingInstruction, settings)
+    {
+        _target = target;
+        _targetExpression = targetExpression;
+        _content = content;
+    }
+
+    public override Expression[] Children => _targetExpression is null ? new[] { _content } : new[] { _targetExpression, _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        string target = _target ?? TargetOf(ConstructorSupport.SingleAtomic(_targetExpression!, context, "The target of a processing instruction"));
+        if (!ConstructorSupport.IsNCName(target))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0041, "'" + target + "' is not a valid processing instruction target.");
+        }
+
+        if (string.Equals(target, "xml", StringComparison.OrdinalIgnoreCase))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0064, "A processing instruction cannot have the target 'xml'.");
+        }
+
+        string data = (ConstructorSupport.JoinAtomized(new[] { _content }, context) ?? string.Empty).TrimStart(' ', '\t', '\r', '\n');
+        if (data.Contains("?>"))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0026, "The content of a processing instruction must not contain '?>'.");
+        }
+
+        sink.ProcessingInstruction(target, data);
+    }
+
+    private static string TargetOf(AtomicValue value)
+    {
+        if (!value.Type.IsSameOrDerivedFrom(BuiltInTypes.String) && !value.Type.IsSameOrDerivedFrom(BuiltInTypes.UntypedAtomic))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The target of a processing instruction must be an xs:NCName, xs:string or xs:untypedAtomic, not " + value.Type.DisplayName + ".");
+        }
+
+        return value.GetStringValue().Trim();
+    }
+}
+
+/// <summary>A computed document constructor (XQuery 1.0 §3.7.3.3).</summary>
+internal sealed class DocumentConstructorExpression : ConstructorExpression
+{
+    private readonly Expression _content;
+
+    public DocumentConstructorExpression(Expression content, ConstructionSettings settings)
+        : base(NodeKind.Document, settings) => _content = content;
+
+    public override Expression[] Children => new[] { _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        sink.StartDocument(Settings.BaseUri);
+        ConstructorSupport.WriteContent(_content, context, sink);
+        sink.EndDocument();
+    }
+}

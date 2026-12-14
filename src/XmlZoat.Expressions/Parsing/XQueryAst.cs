@@ -238,3 +238,42 @@ internal sealed class FlworNode : AstNode
 
     public AstNode Return { get; }
 }
+
+internal enum ConstructorKind
+{
+    Element,
+    Attribute,
+    Text,
+    Comment,
+    ProcessingInstruction,
+    Document,
+}
+
+/// <summary>
+/// A node constructor, direct or computed (XQuery 1.0 §3.7). A computed constructor has one content
+/// expression; a direct one lists its content parts (literal text, enclosed expressions and nested constructors).
+/// </summary>
+internal sealed class ConstructorNode : AstNode
+{
+    public ConstructorNode(ConstructorKind kind) => Kind = kind;
+
+    public ConstructorKind Kind { get; }
+
+    /// <summary>The name written in the query, for element and attribute constructors.</summary>
+    public LexicalName? Name { get; init; }
+
+    /// <summary>The expression that computes the name (<c>element {name} {content}</c>).</summary>
+    public AstNode? NameExpression { get; init; }
+
+    /// <summary>The target written in the query of a processing instruction.</summary>
+    public string? Target { get; init; }
+
+    /// <summary>The content expression of a computed constructor, or null for <c>{}</c>.</summary>
+    public AstNode? Content { get; init; }
+
+    /// <summary>The content parts of a direct constructor, or the value parts of a direct attribute.</summary>
+    public IReadOnlyList<AstNode>? Parts { get; init; }
+
+    /// <summary>The namespace declarations of a direct element constructor, in order.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>>? Namespaces { get; init; }
+}

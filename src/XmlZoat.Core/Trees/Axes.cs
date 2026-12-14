@@ -241,6 +241,17 @@ internal static class NodeAxes
     {
         TinyTree tree = context.Tree;
         int owner = context.AnchorNode;
+        if (owner < 0)
+        {
+            // A parentless attribute (a constructed one) has no owner element, so only the self axes select anything.
+            if (axis is Axis.Self or Axis.DescendantOrSelf or Axis.AncestorOrSelf)
+            {
+                yield return context;
+            }
+
+            yield break;
+        }
+
         switch (axis)
         {
             case Axis.Self:

@@ -58,6 +58,23 @@ internal sealed class TreeBuilder : IXdmEventSink
     private bool _textOpen;
     private int _textStart;
     private bool _textAllWhitespace;
+    private readonly bool _fragment;
+
+    /// <summary>Makes a builder for a document tree.</summary>
+    public TreeBuilder()
+    {
+    }
+
+    /// <summary>
+    /// Makes a builder. In fragment mode no document node is created implicitly, so the single root may be an
+    /// element, text, comment or processing-instruction node, or one parentless attribute: the nodes that XQuery
+    /// constructors create (XQuery 1.0 §3.7). <paramref name="baseUri"/> becomes the base URI of the tree.
+    /// </summary>
+    public TreeBuilder(bool fragment, string? baseUri)
+    {
+        _fragment = fragment;
+        _documentUri = baseUri;
+    }
 
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
@@ -126,12 +143,13 @@ internal sealed class TreeBuilder : IXdmEventSink
     /// <inheritdoc />
     public void Attribute(int nameCode, string prefix, string value, int typeCode)
     {
-        if (!_inStartTag)
+        bool standalone = _fragment && _level < 0 && _count == 0 && _attCount == 0 && !_documentStarted;
+        if (!_inStartTag && !standalone)
         {
             throw new InvalidOperationException("Attributes must follow StartElement directly.");
         }
 
-        int parent = _open[_level];
+        int parent = standalone ? -1 : _open[_level];
         for (int i = _attCount - 1; i >= 0 && _attParent[i] == parent; i--)
         {
             if (_attName[i] == nameCode)
@@ -159,7 +177,7 @@ internal sealed class TreeBuilder : IXdmEventSink
     public void EndElement()
     {
         FlushText();
-        if (_level < 1)
+        if (_level < (_fragment ? 0 : 1))
         {
             throw new InvalidOperationException("EndElement without a matching StartElement.");
         }
@@ -229,18 +247,30 @@ internal sealed class TreeBuilder : IXdmEventSink
     /// </summary>
     public TinyTree Build()
     {
-        EnsureDocument();
-        if (!_documentEnded)
+        if (_fragment)
         {
-            EndDocument();
+            FlushText();
+            if (_level >= 0 && !_documentEnded)
+            {
+                throw new InvalidOperationException("The tree has open nodes.");
+            }
         }
+        else
+        {
+            EnsureDocument();
+            if (!_documentEnded)
+            {
+                EndDocument();
+            }
+        }
+
 
         return new TinyTree(
             _count, Trim(_kind, _count), Trim(_depth, _count), Trim(_next, _count), Trim(_name, _count), Trim(_prefix, _count),
             Trim(_alpha, _count), Trim(_beta, _count), Trim(_type, _count), Trim(_whitespace, _count), Trim(_chars, _charCount),
             _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
-            _prefixes.ToArray(), _documentUri);
+            _prefixes.ToArray(), _documentUri, _fragment);
     }
 
     private void BeginContent()
@@ -257,7 +287,7 @@ internal sealed class TreeBuilder : IXdmEventSink
 
     private void EnsureDocument()
     {
-        if (!_documentStarted)
+        if (!_documentStarted && !_fragment)
         {
             StartDocument(null);
         }

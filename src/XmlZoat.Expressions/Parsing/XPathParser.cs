@@ -675,6 +675,17 @@ internal sealed partial class XPathParser
             return FinishFilter(start, ParsePrimary());
         }
 
+        if (_isXQuery && c == '<')
+        {
+            int constructorStart = _sc.Pos;
+            return FinishFilter(constructorStart, ParseDirectConstructor());
+        }
+
+        if (_isXQuery && IsComputedConstructorStart(out ConstructorKind constructorKind))
+        {
+            return FinishFilter(start, ParseComputedConstructor(start, constructorKind));
+        }
+
         if (c == '*')
         {
             NodeTestNode test = ParseNodeTest();

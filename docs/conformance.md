@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 18227 | 3767 | 3767 | 2026-12-13 |
+| QT3 | `XQ10` | 21235 | 759 | 759 | 2026-12-13 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -118,3 +118,30 @@ QT3 `XQ10`: 18,227 of 21,994 applicable tests pass (17,536 after slice 2). The 3
 | Stability | The sort is always stable, so `stable` changes nothing observable. | XQuery 1.0 §3.8.3 |
 | Collation | An unknown `collation` URI is XQST0076; a relative one resolves against the static base URI. The default is the prolog's default collation. | XQuery 1.0 §3.8.3 |
 | Evaluation order | With `order by`, every tuple's keys and `return` value are computed before the first item is returned, so a `return` error appears even if the consumer reads no items. | XQuery 1.0 §3.8.3 |
+
+### Slice 4: node constructors
+
+Direct and computed constructors for elements, attributes, text, comments, processing instructions and documents (`ConstructorNode`, `ConstructorExpressions.cs`). A constructed node is the root of its own tree: `TreeBuilder` has a fragment mode with no implicit document node, so a constructed element, text, comment or processing instruction has no parent, and a constructed attribute has no owner element. A nested constructor writes its events into its parent's output instead of building a tree to copy.
+
+QT3 `XQ10`: 21,235 of 21,994 applicable tests pass (18,227 after slice 3). The 759 failures are in the test sets that `tests/expected-failures.txt` still lists by wildcard. What is left needs `typeswitch`, `ordered` and `unordered`, pragmas, `validate`, module import (slice 5 and 6), and schema import or a validated source document (Phases 7 and 8).
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| Content | Atomic values in one enclosed expression are joined with a space, and the values of separate expressions are joined as they are. Nodes are copied with new identity. A document node is replaced by its children. | XQuery 1.0 §3.7.1.3 |
+| Attributes | An attribute node after other content is XQTY0024; in a document node's content it is XPTY0004. A duplicate name is XQDY0025 at run time and XQST0040 for the attributes of one direct constructor. | XQuery 1.0 §3.7.1.1, §3.7.1.3 |
+| Direct content | Whitespace and `(:` are literal. `{{`, `}}`, the five predefined entities and character references are expanded; a lone `}` or an unknown entity is XPST0003. Boundary whitespace is dropped unless `declare boundary-space preserve` is on, or the run includes a character reference or CDATA section. Line ends are normalized to a newline in content and to a space in attribute values. | XQuery 1.0 §3.7.1, §3.7.1.4 |
+| Namespace declarations | `xmlns` and `xmlns:p` attributes are in scope for their own element's name, attributes and content. A value with an enclosed expression is XQST0022, a repeated prefix XQST0071, a prefix bound to the empty string XQST0085, and `xml`/`xmlns` misuse XQST0070. | XQuery 1.0 §3.7.1.2 |
+| Namespace fixup | A constructed element's in-scope namespaces are its declarations, the bindings its element and attribute names need, and (with `copy-namespaces preserve`) those of the nodes copied into it. Prolog namespaces are not added. An attribute whose prefix is bound to another namespace, or has none, gets a generated prefix `ns1`, `ns2`, and so on. | XQuery 1.0 §3.7.4 |
+| Computed names | A name is an `xs:QName`, or a string that must be a valid QName (XQDY0074) whose prefix is bound in the static context. Other types are XPTY0004. `xmlns` as a prefix or namespace on an element is XQDY0096, and on an attribute XQDY0044. | XQuery 1.0 §3.7.3.1, §3.7.3.2 |
+| xml attributes | A constructed `xml:id` has its whitespace normalized; an `xml:space` other than `default` or `preserve` is XQDY0092. | XQuery 1.0 §3.7.3.2 |
+| Comments and PIs | `--` or a trailing `-` in a comment is XQDY0072; `?>` in a PI is XQDY0026, an invalid target XQDY0041 and the target `xml` XQDY0064. A computed `text`, `comment` or `document` constructor needs an expression: `{}` is XPST0003 (XQuery 1.0 grammar). | XQuery 1.0 §3.7.3.5, §3.7.3.6 |
+| Base URI | A constructed element or document has the static base URI. A constructed attribute, text, comment or processing instruction has none. A constructed document has no document URI. | XQuery 1.0 §3.7 |
+| Identity | Constructors are marked non-deterministic, so they are never constant-folded or hoisted: `<a/> is <a/>` is false. | XQuery 1.0 §3.7 |
+
+**Deviations.**
+
+| Test or area | Reason |
+| --- | --- |
+| `declare copy-namespaces ... no-inherit` | The tree stores a child's namespaces by inheriting from its parent, so a copy cannot stop inheriting the namespaces of its new parent. `no-inherit` behaves as `inherit`. Tests affected: `prod-CopyNamespacesDecl/copynamespace-17`, `-18`, `-21`, `-22`, `K2-CopyNamespacesProlog-9`, `fn-in-scope-prefixes/K2-InScopePrefixesFunc-25`. |
+| `text { "" }` | The builder drops an empty text node, so a computed text constructor whose content is the empty string returns the empty sequence instead of a zero-length text node. |
+| XQTY0086 | Detecting a copy of a typed node under `construction preserve` needs schema types; it arrives with Phases 7 and 8. |

@@ -127,6 +127,43 @@ internal static class ErrorCodes
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
     public static readonly XdmQName XQDY0025 = Err("XQDY0025");
 
+    /// <summary>An attribute node follows other content in a constructed element or document (XQuery 1.0 §3.7.1.3).</summary>
+    public static readonly XdmQName XQTY0024 = Err("XQTY0024");
+
+    /// <summary>A constructed element is named with the prefix or namespace xmlns, or with an xml prefix that is not bound to the XML namespace (XQuery 1.0 §3.7.3.1).</summary>
+    public static readonly XdmQName XQDY0096 = Err("XQDY0096");
+
+    /// <summary>The value of a constructed xml:space attribute is not default or preserve (XQuery 1.0 §3.7.3.2).</summary>
+    public static readonly XdmQName XQDY0092 = Err("XQDY0092");
+
+    /// <summary>The content of a computed processing instruction contains the string ?> (XQuery 1.0 §3.7.3.5).</summary>
+    public static readonly XdmQName XQDY0026 = Err("XQDY0026");
+
+    /// <summary>The target of a computed processing instruction is not a valid NCName (XQuery 1.0 §3.7.3.5).</summary>
+    public static readonly XdmQName XQDY0041 = Err("XQDY0041");
+
+    /// <summary>A computed attribute is named xmlns or is in the xmlns namespace (XQuery 1.0 §3.7.3.2).</summary>
+    public static readonly XdmQName XQDY0044 = Err("XQDY0044");
+
+    /// <summary>The target of a computed processing instruction is xml in any case (XQuery 1.0 §3.7.3.5).</summary>
+    public static readonly XdmQName XQDY0064 = Err("XQDY0064");
+
+    /// <summary>The content of a computed comment contains two adjacent hyphens or ends with one (XQuery 1.0 §3.7.3.6).</summary>
+    public static readonly XdmQName XQDY0072 = Err("XQDY0072");
+
+    /// <summary>A computed name is not a valid QName, or its prefix is not bound (XQuery 1.0 §3.7.3.1).</summary>
+    public static readonly XdmQName XQDY0074 = Err("XQDY0074");
+
+    /// <summary>A direct element constructor has two attributes with the same name (XQuery 1.0 §3.7.1.1).</summary>
+    public static readonly XdmQName XQST0040 = Err("XQST0040");
+
+    /// <summary>A namespace declaration attribute has a value that is not a plain string (XQuery 1.0 §3.7.1.2).</summary>
+    public static readonly XdmQName XQST0022 = Err("XQST0022");
+
+    /// <summary>A direct element constructor declares the same namespace prefix twice (XQuery 1.0 §3.7.1.2).</summary>
+    public static readonly XdmQName XQST0071 = Err("XQST0071");
+
+
     /// <summary>A variable or other name that is not in the static context (XPath 2.0 §2.3).</summary>
     public static readonly XdmQName XPST0008 = Err("XPST0008");
 

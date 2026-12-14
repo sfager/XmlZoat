@@ -65,7 +65,7 @@ internal sealed class TinyTree
     internal TinyTree(
         int count, byte[] kind, short[] depth, int[] next, int[] name, int[] prefix, int[] alpha, int[] beta, int[] type,
         bool[] whitespace, char[] chars, int attCount, int[] attParent, int[] attName, int[] attPrefix, string[] attValue,
-        int[] attType, int nsCount, int[] nsParent, string[] nsPrefix, string[] nsUri, string[] prefixes, string? documentUri)
+        int[] attType, int nsCount, int[] nsParent, string[] nsPrefix, string[] nsUri, string[] prefixes, string? documentUri, bool isConstructed = false)
     {
         Count = count;
         KindArray = kind;
@@ -90,6 +90,7 @@ internal sealed class TinyTree
         NsUri = nsUri;
         Prefixes = prefixes;
         DocumentUri = documentUri;
+        IsConstructed = isConstructed;
         Sequence = Interlocked.Increment(ref _nextSequence);
     }
 
@@ -110,6 +111,9 @@ internal sealed class TinyTree
 
     /// <summary>The document URI or base URI of the document node, if known.</summary>
     public string? DocumentUri { get; }
+
+    /// <summary>Whether a query constructor made the tree. <see cref="DocumentUri"/> then holds the base URI only; a constructed document has no document URI (XQuery 1.0 §3.7).</summary>
+    public bool IsConstructed { get; }
 
     public NodeKind Kind(int node) => (NodeKind)KindArray[node];
 

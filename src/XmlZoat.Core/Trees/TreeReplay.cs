@@ -8,7 +8,7 @@ namespace XmlZoat.Core.Trees;
 internal static class TreeReplay
 {
     /// <summary>Sends the events for <paramref name="node"/> and its subtree. A document node produces document events.</summary>
-    public static void Replay(NodeItem node, IXdmEventSink sink)
+    public static void Replay(NodeItem node, IXdmEventSink sink, bool inheritNamespaces = false)
     {
         if (node.IsAttribute || node.IsNamespace)
         {
@@ -38,6 +38,11 @@ internal static class TreeReplay
                     break;
                 case NodeKind.Element:
                     sink.StartElement(tree.NameCode(i), tree.Prefix(i), tree.TypeCode(i));
+                    if (inheritNamespaces && i == start)
+                    {
+                        EmitInheritedNamespaces(tree, i, sink);
+                    }
+
                     IndexRange ns = tree.NamespaceBindings(i);
                     for (int n = ns.First; n < ns.End; n++)
                     {
@@ -78,6 +83,25 @@ internal static class TreeReplay
         if (tree.Kind(start) == NodeKind.Document)
         {
             sink.EndDocument();
+        }
+    }
+
+    /// <summary>Emits the bindings of the ancestors of <paramref name="element"/>, outermost first, so that the copy keeps every namespace that was in scope.</summary>
+    private static void EmitInheritedNamespaces(TinyTree tree, int element, IXdmEventSink sink)
+    {
+        var ancestors = new System.Collections.Generic.List<int>();
+        for (int p = tree.Parent(element); p >= 0; p = tree.Parent(p))
+        {
+            ancestors.Add(p);
+        }
+
+        for (int a = ancestors.Count - 1; a >= 0; a--)
+        {
+            IndexRange ns = tree.NamespaceBindings(ancestors[a]);
+            for (int n = ns.First; n < ns.End; n++)
+            {
+                sink.Namespace(tree.NsPrefix[n], tree.NsUri[n]);
+            }
         }
     }
 }
