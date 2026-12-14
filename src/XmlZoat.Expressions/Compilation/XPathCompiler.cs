@@ -90,8 +90,9 @@ internal sealed partial class XPathCompiler
     private int _depth;
 
     // Prolog variables (XQuery 1.0 §4.12): visible to every function, and to initializers declared after them.
-    private readonly List<GlobalVariable> _globalDefinitions = new();
-    private readonly List<int> _globalCodes = new();
+    private readonly ModuleGraph _graph;
+    private readonly List<GlobalVariable> _globalDefinitions;
+    private readonly List<int> _globalCodes;
     private int _globalVisible;
 
     private readonly struct ScopeEntry
@@ -110,9 +111,14 @@ internal sealed partial class XPathCompiler
         public SequenceType Type { get; }
     }
 
-    private XPathCompiler(StaticContext context)
+    private XPathCompiler(StaticContext context, ModuleGraph? graph = null)
     {
         _context = context;
+        _graph = graph ?? new ModuleGraph(context);
+        _globalDefinitions = _graph.Globals;
+        _globalCodes = _graph.Codes;
+        _dependencies = _graph.Dependencies;
+        _prologVariables = _graph.PrologVariables;
         foreach (StaticContext.ExternalVariable v in context.ExternalVariables)
         {
             _scope.Add(new ScopeEntry(v.NameCode, v.Slot, v.Type));
@@ -273,9 +279,9 @@ internal sealed partial class XPathCompiler
             }
         }
 
-        for (int i = _globalVisible - 1; i >= 0; i--)
+        for (int i = _globalDefinitions.Count - 1; i >= 0; i--)
         {
-            if (_globalCodes[i] == code)
+            if (_globalCodes[i] == code && IsGlobalVisible(i))
             {
                 NoteDependency(_globalDefinitions[i]);
                 return new GlobalVariableReference(i, _globalDefinitions[i].Type);
@@ -314,6 +320,12 @@ internal sealed partial class XPathCompiler
 
         if (_context.Functions.TryResolve(uri, f.Name.Local, args.Length, _context.Level, out FunctionDefinition? def))
         {
+            // In XQuery the static base URI is that of the module the call is in, so a library function sees its own (XQuery 1.0 §2.1.1).
+            if (uri == NamespaceUris.Fn && f.Name.Local == "static-base-uri" && args.Length == 0 && _context.Level == LanguageLevel.XQuery10)
+            {
+                return _context.BaseUri is { } baseUri ? new ConstantExpression(new StringValue(baseUri, BuiltInTypes.AnyURI)) : new ConstantExpression(Array.Empty<Item>());
+            }
+
             Expression created = def!.Create(args, _context);
             if (created is UserFunctionCall call)
             {

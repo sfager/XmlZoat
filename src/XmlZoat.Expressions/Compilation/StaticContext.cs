@@ -74,8 +74,31 @@ internal sealed class FunctionLibrary
         list.Add(definition);
     }
 
-    /// <summary>Finds the function with this name that accepts <paramref name="arity"/> arguments at <paramref name="level"/>.</summary>
-    public bool TryResolve(string namespaceUri, string localName, int arity, LanguageLevel level, out FunctionDefinition? definition)
+    private readonly List<FunctionLibrary> _imports = new();
+
+    /// <summary>Makes the functions that <paramref name="module"/> declares itself visible here, as a module import does (XQuery 1.0 §4.12). Its own imports and parent are not.</summary>
+    public void AddImport(FunctionLibrary module) => _imports.Add(module);
+
+    /// <summary>The functions declared in this library only, not those of its parent or imports.</summary>
+    public IEnumerable<FunctionDefinition> Declared
+    {
+        get
+        {
+            foreach (List<FunctionDefinition> list in _byName.Values)
+            {
+                foreach (FunctionDefinition d in list)
+                {
+                    yield return d;
+                }
+            }
+        }
+    }
+
+    /// <summary>Whether this library itself (not its parent or imports) declares a function with this name that accepts <paramref name="arity"/> arguments.</summary>
+    public bool Declares(string namespaceUri, string localName, int arity, LanguageLevel level) =>
+        TryResolveOwn(namespaceUri, localName, arity, level, out _);
+
+    private bool TryResolveOwn(string namespaceUri, string localName, int arity, LanguageLevel level, out FunctionDefinition? definition)
     {
         string key = namespaceUri.Length == 0 ? localName : "{" + namespaceUri + "}" + localName;
         if (_byName.TryGetValue(key, out List<FunctionDefinition>? list))
@@ -87,6 +110,26 @@ internal sealed class FunctionLibrary
                     definition = d;
                     return true;
                 }
+            }
+        }
+
+        definition = null;
+        return false;
+    }
+
+    /// <summary>Finds the function with this name that accepts <paramref name="arity"/> arguments at <paramref name="level"/>.</summary>
+    public bool TryResolve(string namespaceUri, string localName, int arity, LanguageLevel level, out FunctionDefinition? definition)
+    {
+        if (TryResolveOwn(namespaceUri, localName, arity, level, out definition))
+        {
+            return true;
+        }
+
+        foreach (FunctionLibrary import in _imports)
+        {
+            if (import.TryResolveOwn(namespaceUri, localName, arity, level, out definition))
+            {
+                return true;
             }
         }
 
@@ -157,6 +200,9 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The statically known collations, which a collation argument may name.</summary>
     public ICollationRegistry Collations { get; set; } = CollationRegistry.Create();
 
+    /// <summary>Finds library modules for <c>import module</c>; if null, location hints are read through <see cref="ResourceResolver"/>.</summary>
+    public IModuleResolver? ModuleResolver { get; set; }
+
     /// <summary>The resolver given to each dynamic context created from this static context.</summary>
     public IResourceResolver? ResourceResolver { get; set; }
 
@@ -194,11 +240,11 @@ internal sealed class StaticContext : INamespaceResolver
     /// A copy to which a query's prolog can add declarations without changing this one: it has its own namespaces
     /// and function library (falling back to this library), and the same external variables.
     /// </summary>
-    public StaticContext Clone()
+    public StaticContext Clone(bool keepExternals = true)
     {
         var copy = (StaticContext)MemberwiseClone();
         copy._namespaces = new Dictionary<string, string>(_namespaces, StringComparer.Ordinal);
-        copy._externals = new List<ExternalVariable>(_externals);
+        copy._externals = keepExternals ? new List<ExternalVariable>(_externals) : new List<ExternalVariable>();
         copy.Functions = new FunctionLibrary(Functions);
         return copy;
     }

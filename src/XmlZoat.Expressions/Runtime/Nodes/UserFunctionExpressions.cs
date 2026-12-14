@@ -21,6 +21,9 @@ internal sealed class UserFunction
 
     public SequenceType[] ParameterTypes { get; }
 
+    /// <summary>The module that declared the function.</summary>
+    public object? Owner { get; set; }
+
     public SequenceType ReturnType { get; }
 
     /// <summary>The body, already converted to the return type; null until compiled.</summary>
@@ -95,6 +98,9 @@ internal sealed class GlobalVariable
 
     /// <summary>For an external variable, the slot of the host-supplied value in the root frame, or -1 if the host supplied none.</summary>
     public int ExternalSlot { get; set; } = -1;
+
+    /// <summary>The module that declared the variable, which decides who can see it (XQuery 1.0 §4.12).</summary>
+    public object? Owner { get; set; }
 }
 
 /// <summary>A reference to a variable declared in the prolog, read through the dynamic context so functions can see it.</summary>
