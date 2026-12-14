@@ -104,6 +104,11 @@ internal sealed partial class XPathParser
                     return ParseFlwor(start);
                 }
 
+                if (_isXQuery && PeekKeywordThen("typeswitch", '('))
+                {
+                    return ParseTypeswitch(start);
+                }
+
                 if (PeekKeywordThen("for", '$'))
                 {
                     return ParseFor(start);
@@ -670,9 +675,26 @@ internal sealed partial class XPathParser
             return FinishAxisStep(start, AxisKind.Parent, At(new KindTestNode(KindTestKind.AnyKind), start));
         }
 
+        if (_isXQuery && c == '(' && _sc.At(_sc.Pos + 1) == '#')
+        {
+            return ParseExtension(start);
+        }
+
         if ((c >= '0' && c <= '9') || c == '.' || c == '"' || c == '\'' || c == '$' || c == '(')
         {
             return FinishFilter(start, ParsePrimary());
+        }
+
+        if (_isXQuery && (PeekKeywordThen("ordered", '{') || PeekKeywordThen("unordered", '{')))
+        {
+            _sc.ReadQName("a keyword");
+            _sc.SkipTrivia();
+            return FinishFilter(start, ParseEnclosedExpression());
+        }
+
+        if (_isXQuery && PeekValidate())
+        {
+            return ParseValidate(start);
         }
 
         if (_isXQuery && c == '<')

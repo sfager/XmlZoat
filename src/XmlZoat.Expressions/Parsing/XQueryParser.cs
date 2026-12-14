@@ -1015,6 +1015,150 @@ internal sealed partial class XPathParser
         }
     }
 
+    /// <summary><c>typeswitch (operand) (case ($v as)? type return expr)+ default ($v)? return expr</c> (XQuery 1.0 §3.12.1).</summary>
+    private TypeswitchNode ParseTypeswitch(int start)
+    {
+        ExpectKeyword("typeswitch");
+        _sc.Expect("(");
+        AstNode operand = ParseExpr();
+        _sc.Expect(")");
+        var cases = new List<TypeswitchCaseNode>();
+        while (PeekKeywordNotOperator("case"))
+        {
+            _sc.SkipTrivia();
+            int at = _sc.Pos;
+            ExpectKeyword("case");
+            LexicalName? variable = null;
+            _sc.SkipTrivia();
+            if (_sc.Looking("$"))
+            {
+                _sc.Expect("$");
+                variable = _sc.ReadQName("a variable name");
+                ExpectKeyword("as");
+            }
+
+            SequenceTypeNode type = ParseSequenceType();
+            ExpectKeyword("return");
+            cases.Add(At(new TypeswitchCaseNode(variable, type, ParseExprSingle()), at));
+        }
+
+        if (cases.Count == 0)
+        {
+            throw Fail("A typeswitch needs at least one 'case' clause" + _sc.Found() + ".");
+        }
+
+        _sc.SkipTrivia();
+        int defaultAt = _sc.Pos;
+        ExpectKeyword("default");
+        LexicalName? defaultVariable = null;
+        _sc.SkipTrivia();
+        if (_sc.Looking("$"))
+        {
+            _sc.Expect("$");
+            defaultVariable = _sc.ReadQName("a variable name");
+        }
+
+        ExpectKeyword("return");
+        TypeswitchCaseNode defaultCase = At(new TypeswitchCaseNode(defaultVariable, null, ParseExprSingle()), defaultAt);
+        return At(new TypeswitchNode(operand, cases, defaultCase), start);
+    }
+
+    /// <summary>One or more <c>(# name content #)</c> pragmas, then an optional <c>{ expr }</c> (XQuery 1.0 §3.13, A.1.2).</summary>
+    private ExtensionNode ParseExtension(int start)
+    {
+        var pragmas = new List<LexicalName>();
+        while (true)
+        {
+            _sc.SkipTrivia();
+            if (!(_sc.At(_sc.Pos) == '(' && _sc.At(_sc.Pos + 1) == '#'))
+            {
+                break;
+            }
+
+            _sc.Pos += 2;
+            while (_sc.Pos < _sc.Text.Length && IsPragmaSpace(_sc.Text[_sc.Pos]))
+            {
+                _sc.Pos++;
+            }
+
+            pragmas.Add(_sc.ReadQName("a pragma name"));
+            int close = _sc.Text.IndexOf("#)", _sc.Pos, StringComparison.Ordinal);
+            if (close < 0)
+            {
+                throw Fail("The pragma is not closed with '#)'.");
+            }
+
+            if (close > _sc.Pos && !IsPragmaSpace(_sc.Text[_sc.Pos]))
+            {
+                throw Fail("A pragma name must be followed by white space or '#)'.");
+            }
+
+            _sc.Pos = close + 2;
+        }
+
+        _sc.SkipTrivia();
+        AstNode? expression = null;
+        if (_sc.TryEat("{"))
+        {
+            _sc.SkipTrivia();
+            if (!_sc.Looking("}"))
+            {
+                expression = ParseExpr();
+            }
+
+            _sc.Expect("}");
+        }
+        else
+        {
+            throw Fail("An extension expression needs '{'" + _sc.Found() + ".");
+        }
+
+        return At(new ExtensionNode(pragmas, expression), start);
+    }
+
+    private static bool IsPragmaSpace(char c) => c is ' ' or '\t' or '\r' or '\n';
+
+    /// <summary>True at <c>validate {</c>, <c>validate strict {</c> or <c>validate lax {</c>.</summary>
+    private bool PeekValidate()
+    {
+        if (!_sc.PeekQName(out LexicalName name, out int end) || name.HasPrefix || name.Local != "validate")
+        {
+            return false;
+        }
+
+        int after = _sc.SkipTriviaFrom(end);
+        if (_sc.At(after) == '{')
+        {
+            return true;
+        }
+
+        int word = after;
+        while (_sc.At(word) is >= 'a' and <= 'z')
+        {
+            word++;
+        }
+
+        string text = _sc.Text.Substring(after, word - after);
+        return (text == "strict" || text == "lax") && _sc.At(_sc.SkipTriviaFrom(word)) == '{';
+    }
+
+    private ValidateNode ParseValidate(int start)
+    {
+        _sc.ReadQName("a keyword");
+        bool strict = true;
+        if (TryEatKeyword("lax"))
+        {
+            strict = false;
+        }
+        else
+        {
+            TryEatKeyword("strict");
+        }
+
+        _sc.SkipTrivia();
+        return At(new ValidateNode(strict, ParseEnclosedExpression()), start);
+    }
+
     /// <summary>An enclosed expression <c>{ Expr }</c> starting at the <c>{</c>.</summary>
     private AstNode ParseEnclosedExpression()
     {

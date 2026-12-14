@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 21235 | 759 | 759 | 2026-12-13 |
+| QT3 | `XQ10` | 21390 | 604 | 604 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -145,3 +145,22 @@ QT3 `XQ10`: 21,235 of 21,994 applicable tests pass (18,227 after slice 3). The 7
 | `declare copy-namespaces ... no-inherit` | The tree stores a child's namespaces by inheriting from its parent, so a copy cannot stop inheriting the namespaces of its new parent. `no-inherit` behaves as `inherit`. Tests affected: `prod-CopyNamespacesDecl/copynamespace-17`, `-18`, `-21`, `-22`, `K2-CopyNamespacesProlog-9`, `fn-in-scope-prefixes/K2-InScopePrefixesFunc-25`. |
 | `text { "" }` | The builder drops an empty text node, so a computed text constructor whose content is the empty string returns the empty sequence instead of a zero-length text node. |
 | XQTY0086 | Detecting a copy of a typed node under `construction preserve` needs schema types; it arrives with Phases 7 and 8. |
+
+### Slice 5: typeswitch, ordering mode, pragmas and validate
+
+`typeswitch` (`TypeswitchNode`), `ordered { }` and `unordered { }`, extension expressions `(# QName content #) { expr }` (`ExtensionNode`), and `validate [strict|lax] { }` (`ValidateNode`). The harness now evaluates a `<param select>` as XQuery when running the XQuery profile, because several QT3 params use `let`.
+
+QT3 `XQ10`: 21,390 of 21,994 applicable tests pass (21,235 after slice 4). The 604 failures are in 48 test sets that `tests/expected-failures.txt` still lists by wildcard. What is left is module import (slice 6), serialization (slice 7), schema import or a validated source document (Phases 7 and 8), and a few functions and edge cases listed in the earlier slices.
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| typeswitch | The operand is evaluated once. The first `case` whose sequence type the whole value matches is chosen, otherwise `default`. A `case` or `default` variable is bound to the whole operand value and is in scope only in that clause's `return`. A `typeswitch` without a `case` is XPST0003. | XQuery 1.0 §3.12.1 |
+| ordered, unordered | Both evaluate their operand unchanged. Evaluation here is always in order, which is a valid choice for `unordered`, and `declare ordering` has no further effect. | XQuery 1.0 §3.13.1 (Ordered and Unordered Expressions) |
+| Extension expressions | No pragma is recognized, so each is ignored and the enclosed expression is evaluated. A pragma name without a prefix is XPST0081, an unbound prefix XPST0081, and no enclosed expression XQST0079. | XQuery 1.0 §3.13 |
+| validate | The operand must be exactly one element or document node, otherwise XQTY0030. With no schema, `validate strict` on any such node is XQDY0084 (no top-level declaration), and `validate lax` returns a copy that has new identity and keeps its type annotations unchanged. | XQuery 1.0 §3.14 |
+
+**Deviations.**
+
+| Test or area | Reason |
+| --- | --- |
+| Validation against a schema | `validate` has no schema to use until Phases 7 and 8, so the `prod-ValidateExpr` tests that import a schema stay on the wildcard list. `validate-as-107` (a default `validate` of an element that carries `xsi:type`) and `validateexpr-34` (XQDY0027 from `xsi:type='xs:integer'` on an element) also fail for this reason, because `xsi:type` is a schema feature. |

@@ -40,65 +40,51 @@ xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet
 
 
 # qt3/xq10: test sets that still have failures in Phase 4. Each wildcard is narrowed to exact ids, then removed, as the slice that needs it lands.
-qt3/xq10/app-CatalogCheck/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/app-Demos/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-avg/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-base-uri/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-data/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-deep-equal/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-doc/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-document-uri/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-element-with-id/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-error/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-generate-id/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-id/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-idref/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-in-scope-prefixes/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-max/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-min/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-nilled/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-normalize-space/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-reverse/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-string/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-string-length/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/fn-subsequence/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/method-xml/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/misc-CombinedErrorCodes/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/misc-XMLEdition/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/op-NOTATION-equal/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/op-numeric-add/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-AxisStep/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-AxisStep.ancestor-or-self/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-BaseURIDecl/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-CastExpr.derived/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
+qt3/xq10/app-CatalogCheck/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/app-Demos/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-data/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-deep-equal/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-doc/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-element-with-id/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-generate-id/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-id/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-idref/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-in-scope-prefixes/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-nilled/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-normalize-space/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-string/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-string-length/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/fn-subsequence/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/method-xml/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/misc-CombinedErrorCodes/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/misc-XMLEdition/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/op-NOTATION-equal/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/op-numeric-add/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-AxisStep.ancestor-or-self/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-BaseURIDecl/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-CastExpr.derived/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
 qt3/xq10/prod-CastExpr.schema/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-CastableExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-CompAttrConstructor/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-CompTextConstructor/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
+qt3/xq10/prod-CastableExpr/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-CompAttrConstructor/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-CompTextConstructor/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
 qt3/xq10/prod-ConstructionDecl.schema/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-CopyNamespacesDecl/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-DirAttributeList/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-DirElemConstructor/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-DirElemContent/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-DirElemContent.whitespace/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-DirectConstructor/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-ExtensionExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-FLWORExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-ForClause/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-FunctionDecl/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-GroupByClause/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-LetClause/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-Literal/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-ModuleImport/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-NameTest/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-OrderByClause/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-OrderingModeDecl/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-PathExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
+qt3/xq10/prod-CopyNamespacesDecl/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-DirAttributeList/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-DirElemConstructor/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-DirElemContent/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-DirElemContent.whitespace/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-DirectConstructor/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-FLWORExpr/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-ForClause/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-FunctionDecl/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-GroupByClause/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-Literal/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-ModuleImport/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-NameTest/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-OrderByClause/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-PathExpr/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
 qt3/xq10/prod-SchemaImport/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-StepExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-TreatExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-TypeswitchExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-UnorderedExpr/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
+qt3/xq10/prod-StepExpr/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
+qt3/xq10/prod-TreatExpr/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
 qt3/xq10/prod-ValidateExpr/* | Needs schema import or validation; blocked on Phase 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-VarDecl.external/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
-qt3/xq10/prod-WhereClause/* | Phase 4 in progress: needs typeswitch, ordered and unordered, pragmas, validate, module import or schema import, not implemented yet
+qt3/xq10/prod-VarDecl.external/* | Phase 4 in progress: needs module import, serialization, schema import or other Phase 4 work not implemented yet
