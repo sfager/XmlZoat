@@ -226,7 +226,7 @@ There is no change to the QT3 results: `XQ10` stays at 21,483 of 21,994 applicab
 
 ### Phase 4 close-out
 
-`XQ10` now passes 21,499 of 21,994 applicable QT3 tests. The 495 failures that remain are listed by exact id in `tests/expected-failures.txt`, and the per-set wildcards are gone. Of those, 423 need a schema (import, validation, or a schema-typed source document) and are the work of Phases 7 and 8. XP20 is unchanged.
+`XQ10` now passes 21,505 of 21,994 applicable QT3 tests. The 489 failures that remain are listed by exact id in `tests/expected-failures.txt`, and the per-set wildcards are gone. Of those, 423 need a schema (import, validation, or a schema-typed source document) and are the work of Phases 7 and 8. XP20 is unchanged.
 
 Fixed in this slice:
 
@@ -236,12 +236,14 @@ Fixed in this slice:
 | Character references | A reference too large for a code point, such as `&#xFF000000F6;`, is XQST0090 instead of XPST0003. |
 | `xml:id` | A constructed `xml:id` attribute is an ID for `fn:id` and `fn:idref`, with its value whitespace-trimmed. |
 | Computed attributes | A name in the XML namespace takes the `xml` prefix whatever prefix it was built with, instead of raising XQDY0044. |
+| `declare copy-namespaces no-inherit` | A copied element no longer gains the namespaces in scope on its new parent. They are hidden with empty-URI bindings, which the serializer leaves out because XML 1.0 cannot undeclare a prefix. Prefixes the copy's own names use stay bound. |
 
 **Deviations (the 72 non-schema failures).**
 
 | Test or area | Reason |
 | --- | --- |
-| copy-namespaces `no-inherit`, `XQTY0086`, and the namespace-node tests of `fn:in-scope-prefixes` (21 tests) | Constructed elements always inherit the namespaces in scope, and `declare copy-namespaces` is parsed but only `preserve` is honoured. |
+| In-scope namespaces of a constructed element (`K2-InScopePrefixesFunc-18`, `-25`, `cbcl-directconelem-001`, `-002`, `K2-NameTest-30`, `-31`, `K2-DirectConOther-66`) | These tests expect a constructed element to hold only the namespaces its own declarations and names need. The engine also puts the statically declared namespaces in scope. |
+| `XQTY0086` (`XQTY0086_1` to `_3`, `Constr-cont-nsmode-7`, `-8`, `-10`) | The tests copy a QName-typed node from a schema-typed source, so they need Phase 7 and 8. |
 | `fn:generate-id`, `fn:element-with-id` (13 tests) | These are XQuery 3.0 functions. The tests with the dependency `XQ10+` apply to XQuery 3.0 too, and the XP20 and XQ10 tests of the same name expect XPST0017, which is what the engine raises. |
 | `text {''}` (`Constr-text-count-1`) | A zero-length text node is not built; the tree builder drops empty text. |
 | External variables (`extvardeclwithouttype-24`, `extvardeclwithtype-24`, `extvardeclwithtype-19`) | The harness does not resolve a prefix on a `<param name>`, and an external value is not converted to the declared type. |

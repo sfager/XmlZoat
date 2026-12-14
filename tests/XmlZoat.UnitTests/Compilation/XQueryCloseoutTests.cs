@@ -61,6 +61,14 @@ public class XQueryCloseoutTests
     public void Constructors_Closeout(string query, string expected) =>
         Assert.That(Run(query), Is.EqualTo(expected));
 
+    [TestCase("declare copy-namespaces preserve, no-inherit; let $c := <c xmlns:q='urn:q'/> return in-scope-prefixes(<p xmlns:a='urn:a'>{$c}</p>/c)", "q|xml")]
+    [TestCase("declare copy-namespaces preserve, inherit; let $c := <c xmlns:q='urn:q'/> return in-scope-prefixes(<p xmlns:a='urn:a'>{$c}</p>/c)", "a|q|xml")]
+    [TestCase("declare copy-namespaces no-preserve, no-inherit; let $c := <c xmlns:q='urn:q'/> return in-scope-prefixes(<p xmlns:a='urn:a'>{$c}</p>/c)", "xml")]
+    [TestCase("declare copy-namespaces preserve, no-inherit; declare namespace a = 'urn:a'; in-scope-prefixes(<a:p>{<a:c/>}</a:p>/*)", "a|xml")]
+    [TestCase("declare copy-namespaces preserve, no-inherit; in-scope-prefixes(<p xmlns='urn:d'>{<c xmlns='urn:e'/>}</p>/*)", "|xml")]
+    public void CopyNamespaces_NoInherit(string query, string expected) =>
+        Assert.That(string.Join("|", Run(query).Split('|').OrderBy(s => s, System.StringComparer.Ordinal)), Is.EqualTo(expected));
+
     [Test]
     public void ComputedAttribute_XmlPrefixOnAnotherNamespace_IsXQDY0044() =>
         Assert.That(ErrorOf("attribute {QName('urn:x', 'xml:a')} {1}"), Is.EqualTo("XQDY0044"));

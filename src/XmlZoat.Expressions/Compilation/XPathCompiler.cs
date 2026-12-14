@@ -652,6 +652,7 @@ internal sealed partial class XPathCompiler
         {
             Strip = !_context.ConstructionPreserve,
             PreserveNamespaces = _context.CopyNamespacesPreserve,
+            InheritNamespaces = _context.CopyNamespacesInherit,
             BaseUri = _context.BaseUri,
         };
 
