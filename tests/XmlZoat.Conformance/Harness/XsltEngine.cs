@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Xml.Linq;
+using XmlZoat.Core.Items;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Xml.Parsing;
+using XmlZoat.Xslt;
+
+namespace XmlZoat.Conformance.Harness;
+
+/// <summary>
+/// Runs XSLT suite test cases against the XSLT 2.0 processor (design.md Section 14). A test case names a stylesheet,
+/// optionally a source document, an initial mode or an initial template, and its result is checked by assertions over
+/// the principal result document (<c>$result</c>).
+/// </summary>
+public sealed class XsltEngine : ITestEngine
+{
+    private const string ResultVariable = "result";
+
+    /// <inheritdoc />
+    public EngineResult Execute(ConformanceTestCase testCase, RunProfile profile, CancellationToken cancellationToken)
+    {
+        XElement? test = testCase.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "test");
+        XElement? stylesheet = test?.Elements().FirstOrDefault(e => e.Name.LocalName == "stylesheet");
+        if (test is null || stylesheet is null || (string?)stylesheet.Attribute("file") is not { } file)
+        {
+            return EngineResult.NotImplemented("The test case has no stylesheet file (packages and other forms are not supported yet).");
+        }
+
+        string stylesheetPath = Path.GetFullPath(Path.Combine(testCase.BaseDirectory, file));
+        try
+        {
+            var options = new XsltOptions { Resolver = new FileSystemResourceResolver(AllowedRoot(testCase.BaseDirectory)) };
+            XsltExecutable executable = XsltExecutable.Load(new Uri(stylesheetPath).AbsoluteUri, options);
+            XsltTransformer transformer = executable.CreateTransformer();
+            if (test.Elements().FirstOrDefault(e => e.Name.LocalName == "initial-template") is { } template && QName(template, "name") is { } templateName)
+            {
+                transformer.WithInitialTemplate(templateName);
+            }
+
+            if (test.Elements().FirstOrDefault(e => e.Name.LocalName == "initial-mode") is { } mode && QName(mode, "name") is { } modeName)
+            {
+                transformer.WithInitialMode(modeName);
+            }
+
+            XdmNode? source = null;
+            XElement? sourceElement = testCase.Environment?.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "source" && ((string?)e.Attribute("role") is "." or null));
+            if (sourceElement?.Elements().FirstOrDefault(e => e.Name.LocalName == "content") is { } content)
+            {
+                source = XdmDocument.Parse(content.Value.TrimStart(), string.Empty.Length == 0 ? new Uri(Path.Combine(testCase.Environment!.BaseDirectory, "inline.xml")).AbsoluteUri : null);
+            }
+            else if (sourceElement is not null && (string?)sourceElement.Attribute("file") is { } sourceFile)
+            {
+                string sourcePath = Path.GetFullPath(Path.Combine(testCase.Environment!.BaseDirectory, sourceFile));
+                using FileStream stream = File.OpenRead(sourcePath);
+                source = XdmDocument.Load(stream, new Uri(sourcePath).AbsoluteUri);
+            }
+
+            XdmNode result = transformer.Transform(source, cancellationToken);
+            string? serialized = null;
+            if (NeedsSerialization(testCase.Expected))
+            {
+                serialized = XmlZoat.Serialization.Serializer.ToString(new Item[] { result.Item }, XmlZoat.Serialization.SerializationOptions.FromParameters(new List<KeyValuePair<string, string>>()));
+            }
+
+            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized });
+        }
+        catch (XsltNotImplementedException ex)
+        {
+            return EngineResult.NotImplemented(ex.Message);
+        }
+        catch (XmlZoatException ex)
+        {
+            return EngineResult.Error(ex.ErrorCode.LocalName, ex.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    public string? Check(Assertion assertion, EngineResult result, ConformanceTestCase testCase)
+    {
+        var outcome = (Outcome)result.Value!;
+        try
+        {
+            switch (assertion)
+            {
+                case ValueAssertion value:
+                    return CheckValue(value, outcome);
+                case XmlAssertion xml when xml.Element.Name.LocalName == "assert-xml":
+                    return CheckXml(xml, outcome);
+                case XmlAssertion serialization when serialization.Element.Name.LocalName == "assert-serialization":
+                    return string.Equals(outcome.Serialized?.Trim(), serialization.ExpectedXml.Trim(), StringComparison.Ordinal)
+                        ? null
+                        : "Expected the serialization '" + serialization.ExpectedXml.Trim() + "' but got '" + outcome.Serialized + "'.";
+                default:
+                    return "Assertion " + assertion.Element.Name.LocalName + " is not supported by the XSLT adapter yet.";
+            }
+        }
+        catch (XmlZoatException ex)
+        {
+            return "Evaluating the assertion raised " + ex.ErrorCode.LocalName + ": " + ex.Message;
+        }
+    }
+
+    /// <summary>The directory the stylesheet modules and source documents of a test may be read from: the root of the suite.</summary>
+    private static string AllowedRoot(string testSetDirectory)
+    {
+        for (string? directory = testSetDirectory; directory is not null; directory = Path.GetDirectoryName(directory))
+        {
+            if (File.Exists(Path.Combine(directory, "catalog.xml")))
+            {
+                return directory;
+            }
+        }
+
+        return testSetDirectory;
+    }
+
+    /// <summary>A QName attribute of a catalog element: <c>local</c>, <c>prefix:local</c> or <c>Q{uri}local</c>.</summary>
+    private static XdmQName? QName(XElement element, string attribute)
+    {
+        string? text = ((string?)element.Attribute(attribute))?.Trim();
+        if (text is null || text.Length == 0)
+        {
+            return null;
+        }
+
+        if (text.StartsWith("Q{", StringComparison.Ordinal) || text.StartsWith("{", StringComparison.Ordinal))
+        {
+            int open = text.IndexOf('{');
+            int close = text.IndexOf('}');
+            return new XdmQName(string.Empty, text.Substring(open + 1, close - open - 1), text.Substring(close + 1));
+        }
+
+        int colon = text.IndexOf(':');
+        if (colon < 0)
+        {
+            return new XdmQName(string.Empty, text);
+        }
+
+        string prefix = text.Substring(0, colon);
+        XNamespace ns = element.GetNamespaceOfPrefix(prefix) ?? XNamespace.None;
+        return new XdmQName(prefix, ns.NamespaceName, text.Substring(colon + 1));
+    }
+
+    private static bool NeedsSerialization(Assertion? assertion) =>
+        assertion switch
+        {
+            null => false,
+            CompositeAssertion composite => composite.Children.Any(NeedsSerialization),
+            _ => assertion.Element.Name.LocalName is "serialization-matches" or "assert-serialization",
+        };
+
+    private static string? CheckValue(ValueAssertion a, Outcome o)
+    {
+        switch (a.Kind)
+        {
+            case ValueAssertionKind.Empty:
+                return o.Items.Length == 0 ? null : "Expected the empty sequence.";
+            case ValueAssertionKind.True:
+                return Holds(o, "$result") ? null : "Expected true().";
+            case ValueAssertionKind.False:
+                return Holds(o, "not($result)") ? null : "Expected false().";
+            case ValueAssertionKind.XPath:
+                return Holds(o, "boolean(" + a.Text + ")") ? null : "The assertion '" + a.Text.Trim() + "' did not hold for " + Describe(o.Items);
+            case ValueAssertionKind.Eq:
+                return Holds(o, "$result eq (" + a.Text + ")") ? null : "Expected " + a.Text + " but got " + Describe(o.Items);
+            case ValueAssertionKind.StringValue:
+                string actual = string.Join(" ", o.Items.Select(i => i.GetStringValue()));
+                string expected = a.Text;
+                if (a.NormalizeSpace)
+                {
+                    actual = NormalizeSpace(actual);
+                    expected = NormalizeSpace(expected);
+                }
+
+                return string.Equals(actual, expected, StringComparison.Ordinal) ? null : "Expected string value '" + expected + "' but got '" + actual + "'.";
+            case ValueAssertionKind.SerializationMatches:
+                string flags = (string?)a.Element.Attribute("flags") ?? string.Empty;
+                return Holds(o, "matches($s, $p, $f)", Variable("s", o.Serialized ?? string.Empty), Variable("p", a.Text), Variable("f", flags))
+                    ? null
+                    : "The serialization '" + o.Serialized + "' does not match '" + a.Text + "'.";
+            default:
+                return "Assertion " + a.Kind + " is not supported by the XSLT adapter yet.";
+        }
+    }
+
+    private static KeyValuePair<string, Item[]> Variable(string name, string value) =>
+        new(name, new Item[] { new StringValue(value, XmlZoat.Core.Types.BuiltInTypes.String) });
+
+    private static string? CheckXml(XmlAssertion a, Outcome o)
+    {
+        Item[] expected = Evaluate(o, "$w/w/node()", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + System.Text.RegularExpressions.Regex.Replace(a.ExpectedXml, @"^[﻿\s]*<\?xml[^>]*\?>", string.Empty) + "</w>")) }));
+        Item[] actual = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node() else $i");
+        bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", actual), new KeyValuePair<string, Item[]>("b", expected));
+        return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml;
+    }
+
+    private static bool Holds(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)
+    {
+        Item[] r = Evaluate(o, expression, extra);
+        return r.Length == 1 && r[0].GetStringValue() == "true";
+    }
+
+    private static Item[] Evaluate(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)
+    {
+        var context = new StaticContext();
+        var bindings = new List<KeyValuePair<int, Item[]>>
+        {
+            new(context.DeclareVariable(new XdmQName(string.Empty, ResultVariable)), o.Items),
+        };
+        foreach (KeyValuePair<string, Item[]> variable in extra)
+        {
+            bindings.Add(new KeyValuePair<int, Item[]>(context.DeclareVariable(new XdmQName(string.Empty, variable.Key)), variable.Value));
+        }
+
+        CompiledExpression compiled = XPathCompiler.Compile(expression, context);
+        DynamicContext dynamic = compiled.CreateDynamicContext();
+        foreach (KeyValuePair<int, Item[]> binding in bindings)
+        {
+            dynamic.Variables[binding.Key] = new SequenceValue(binding.Value);
+        }
+
+        // The principal result is also the context item of an assertion.
+        if (o.Items.Length == 1)
+        {
+            dynamic.SetFocus(o.Items[0], 1, 1);
+        }
+
+        return compiled.Evaluate(dynamic);
+    }
+
+    private static string Describe(Item[] items) =>
+        items.Length == 0 ? "()" : "(" + string.Join(", ", items.Take(5).Select(i => i.GetStringValue())) + (items.Length > 5 ? ", ..." : string.Empty) + ")";
+
+    private static string NormalizeSpace(string s) => string.Join(" ", s.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+
+    private sealed class Outcome
+    {
+        public Outcome(Item[] items) => Items = items;
+
+        public Item[] Items { get; }
+
+        public string? Serialized { get; init; }
+    }
+}

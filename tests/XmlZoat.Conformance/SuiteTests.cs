@@ -18,7 +18,7 @@ public class SuiteTests
     {
         "xp20" => new Qt3XPathEngine(),
         "xq10" => new Qt3XPathEngine(xquery: true),
-        "xslt20" => new UnimplementedEngine("XSLT 2.0 is built in Phase 5 (docs/design.md Section 15)."),
+        "xslt20" => new XsltEngine(),
         _ => new UnimplementedEngine("XSLT 1.0 mode is built in Phase 5b (docs/design.md Section 15)."),
     };
 

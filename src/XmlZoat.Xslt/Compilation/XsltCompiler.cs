@@ -1,0 +1,731 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using XmlZoat.Core;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Functions;
+using XmlZoat.Expressions.Parsing;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
+using XmlZoat.Xslt.Runtime;
+
+namespace XmlZoat.Xslt.Compilation;
+
+/// <summary>
+/// Compiles a stylesheet into template rules whose bodies are the shared <see cref="Expression"/> tree (design.md Section 10).
+/// Slice 1 covers the module structure (include, import, simplified stylesheets), template rules, patterns,
+/// literal result elements, attribute value templates, <c>xsl:apply-templates</c>, <c>xsl:value-of</c> and <c>xsl:text</c>.
+/// </summary>
+internal sealed class XsltCompiler
+{
+    private readonly IResourceResolver _resolver;
+    private readonly StylesheetLoader _loader;
+    private readonly XsltProgram _program = new();
+    private readonly List<XslElement> _declarations = new();
+    private readonly List<string> _loading = new();
+    private readonly ConstructionSettings _settings;
+    private int _precedence;
+
+    private static readonly char[] Whitespace = { (char)32, (char)9, (char)13, (char)10 };
+    private static readonly string[] Predeclared = { "xs", "xsi", "fn", "local", "err" };
+
+    public XsltCompiler(IResourceResolver resolver)
+    {
+        _resolver = resolver;
+        _loader = new StylesheetLoader(resolver, EvaluateUseWhen);
+        _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true };
+    }
+
+    public XsltProgram CompileText(string stylesheet, string? baseUri)
+    {
+        _program.BaseUri = baseUri;
+        Assemble(_loader.LoadText(stylesheet, baseUri), isMain: true);
+        return Compile();
+    }
+
+    public XsltProgram CompileUri(string absoluteUri)
+    {
+        _program.BaseUri = absoluteUri;
+        _loading.Add(absoluteUri);
+        Assemble(_loader.LoadUri(absoluteUri), isMain: true);
+        return Compile();
+    }
+
+    // ---- Assembling modules (XSLT 2.0 §3.10) ----
+
+    private void Assemble(StylesheetModule module, bool isMain)
+    {
+        var own = new List<XslElement>();
+        CollectModule(module, own, allowImports: true);
+        int precedence = ++_precedence;
+        foreach (XslElement declaration in own)
+        {
+            declaration.Precedence = precedence;
+            _declarations.Add(declaration);
+        }
+    }
+
+    /// <summary>Gathers the declarations of a module, with those of the modules it includes in place. Imported modules are assembled first, so they get lower precedence.</summary>
+    private void CollectModule(StylesheetModule module, List<XslElement> own, bool allowImports)
+    {
+        bool importsAllowed = true;
+        foreach (XslNode node in module.Root.Children)
+        {
+            if (node is XslText text)
+            {
+                throw XsltErrors.Error("XTSE0120", "A stylesheet module has the text '" + text.Text.Trim() + "' as a child of xsl:" + module.Root.LocalName + ".");
+            }
+
+            var element = (XslElement)node;
+            if (element.IsXslNamed("import"))
+            {
+                if (!importsAllowed)
+                {
+                    throw XsltErrors.Error("XTSE0200", "xsl:import must come before the other children of xsl:" + module.Root.LocalName + ".");
+                }
+
+                StylesheetModule imported = LoadReferenced(element, module);
+                Assemble(imported, isMain: false);
+                _loading.RemoveAt(_loading.Count - 1);
+                continue;
+            }
+
+            importsAllowed = false;
+            if (element.IsXslNamed("include"))
+            {
+                StylesheetModule included = LoadReferenced(element, module);
+                CollectModule(included, own, allowImports: false);
+                _loading.RemoveAt(_loading.Count - 1);
+                continue;
+            }
+
+            own.Add(element);
+        }
+    }
+
+    private StylesheetModule LoadReferenced(XslElement element, StylesheetModule from)
+    {
+        string? href = element.Attr("href");
+        if (href is null)
+        {
+            throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " has no href attribute.");
+        }
+
+        string baseUri = element.BaseUri ?? from.BaseUri ?? string.Empty;
+        string absolute = UriResolver.IsAbsolute(href) ? href : UriResolver.Resolve(href, baseUri);
+        int fragment = absolute.IndexOf('#');
+        if (fragment >= 0)
+        {
+            absolute = absolute.Substring(0, fragment);
+        }
+
+        if (_loading.Contains(absolute))
+        {
+            throw XsltErrors.Error("XTSE0180", "The stylesheet module '" + absolute + "' includes or imports itself.");
+        }
+
+        _loading.Add(absolute);
+        return _loader.LoadUri(absolute);
+    }
+
+    // ---- Declarations ----
+
+    private XsltProgram Compile()
+    {
+        int order = 0;
+        var allModeRules = new List<KeyValuePair<PatternAlternative, TemplateRule>>();
+        foreach (XslElement declaration in _declarations)
+        {
+            order++;
+            if (!declaration.IsXsl)
+            {
+                if (declaration.NamespaceUri.Length == 0)
+                {
+                    throw XsltErrors.Error("XTSE0130", "The top-level element " + declaration + " is in no namespace.");
+                }
+
+                continue;
+            }
+
+            switch (declaration.LocalName)
+            {
+                case "template":
+                    CompileTemplate(declaration, order, allModeRules);
+                    break;
+                case "output":
+                    // Parsed with the serialization slice; it changes how the result is written, not the result tree.
+                    break;
+                default:
+                    throw new XsltNotImplementedException("xsl:" + declaration.LocalName);
+            }
+        }
+
+        // Rules for mode="#all" belong to every mode, including the default one.
+        _program.Modes.Get(string.Empty);
+        foreach (KeyValuePair<PatternAlternative, TemplateRule> pair in allModeRules)
+        {
+            foreach (RuleSet set in new List<RuleSet>(_program.Modes.All))
+            {
+                set.Add(pair.Value);
+            }
+        }
+
+        foreach (RuleSet set in _program.Modes.All)
+        {
+            set.Freeze();
+        }
+
+        return _program;
+    }
+
+    private void CompileTemplate(XslElement template, int order, List<KeyValuePair<PatternAlternative, TemplateRule>> allModeRules)
+    {
+        string? match = template.Attr("match");
+        string? name = template.Attr("name");
+        string? mode = template.Attr("mode");
+        string? priorityText = template.Attr("priority");
+        if (match is null && name is null)
+        {
+            throw XsltErrors.Error("XTSE0500", "An xsl:template has neither a match nor a name attribute.");
+        }
+
+        if (match is null && (mode is not null || priorityText is not null))
+        {
+            throw XsltErrors.Error("XTSE0500", "An xsl:template without a match attribute has a mode or priority attribute.");
+        }
+
+        double? priority = null;
+        if (priorityText is not null)
+        {
+            if (!double.TryParse(priorityText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p))
+            {
+                throw XsltErrors.Error("XTSE0530", "The priority '" + priorityText + "' is not a number.");
+            }
+
+            priority = p;
+        }
+
+        var scope = new TemplateScope();
+        foreach (XslNode child in template.Children)
+        {
+            if (child is XslElement { IsXsl: true, LocalName: "param" })
+            {
+                throw new XsltNotImplementedException("xsl:param");
+            }
+        }
+
+        Expression body = CompileSequence(template.Children, scope);
+        var templateBody = new TemplateBody(body, scope.SlotCount);
+
+        if (name is not null)
+        {
+            string key = ResolveQName(template, name, "template name");
+            if (!_program.NamedTemplates.TryGetValue(key, out NamedTemplate? existing) || existing.Precedence < template.Precedence)
+            {
+                _program.NamedTemplates[key] = new NamedTemplate(templateBody, template.Precedence);
+            }
+            else if (existing.Precedence == template.Precedence)
+            {
+                throw XsltErrors.Error("XTSE0660", "There are two named templates called " + name + " with the same import precedence.");
+            }
+        }
+
+        if (match is null)
+        {
+            return;
+        }
+
+        PatternAlternative[] alternatives = CompilePattern(template, match, scope);
+        string[] modes = mode is null ? new[] { string.Empty } : ModeTokens(template, mode);
+        foreach (PatternAlternative alternative in alternatives)
+        {
+            var rule = new TemplateRule(alternative, priority ?? alternative.DefaultPriority, template.Precedence, order, templateBody);
+            foreach (string modeKey in modes)
+            {
+                if (modeKey == "#all")
+                {
+                    allModeRules.Add(new KeyValuePair<PatternAlternative, TemplateRule>(alternative, rule));
+                }
+                else
+                {
+                    _program.Modes.Get(modeKey).Add(rule);
+                }
+            }
+        }
+    }
+
+    private static string[] ModeTokens(XslElement at, string mode)
+    {
+        string[] tokens = mode.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0)
+        {
+            throw XsltErrors.Error("XTSE0550", "The mode attribute is empty.");
+        }
+
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            tokens[i] = tokens[i] switch
+            {
+                "#default" => string.Empty,
+                "#all" => "#all",
+                "#current" => throw XsltErrors.Error("XTSE0550", "#current is not allowed in the mode attribute of xsl:template."),
+                _ => ResolveQName(at, tokens[i], "mode name"),
+            };
+        }
+
+        return tokens;
+    }
+
+    /// <summary>Resolves a lexical QName with no default namespace and returns its Clark name (XSLT 2.0 §5.1).</summary>
+    private static string ResolveQName(XslElement at, string lexical, string what)
+    {
+        string text = lexical.Trim();
+        int colon = text.IndexOf(':');
+        if (colon < 0)
+        {
+            return text;
+        }
+
+        string prefix = text.Substring(0, colon);
+        if (!at.Namespaces.TryGetValue(prefix, out string? uri) && !(prefix == "xml" && (uri = XslNamespaces.Xml) is not null))
+        {
+            throw XsltErrors.Error("XTSE0280", "The prefix of the " + what + " '" + lexical + "' is not declared.");
+        }
+
+        return "{" + uri + "}" + text.Substring(colon + 1);
+    }
+
+    // ---- Patterns (XSLT 2.0 §5.5, §6.4) ----
+
+    private static PatternAlternative[] CompilePattern(XslElement at, string text, TemplateScope scope)
+    {
+        AstNode ast = XPathParser.Parse(text, new ParserOptions { Level = LanguageLevel.Xslt20 });
+        var alternatives = new List<AstNode>();
+        Flatten(ast, alternatives);
+        var result = new PatternAlternative[alternatives.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            AstNode alternative = alternatives[i];
+            CheckPattern(alternative, text);
+            CompiledExpression compiled = XPathCompiler.Compile(alternative, CreateStaticContext(at));
+            scope.Note(compiled.SlotCount);
+            result[i] = new PatternAlternative(compiled.Root, compiled.SlotCount, DefaultPriority(alternative));
+        }
+
+        return result;
+    }
+
+    private static void Flatten(AstNode node, List<AstNode> into)
+    {
+        if (node is BinaryNode { Operator: BinaryOperator.Union } union)
+        {
+            Flatten(union.Left, into);
+            Flatten(union.Right, into);
+        }
+        else
+        {
+            into.Add(node);
+        }
+    }
+
+    /// <summary>A pattern is a union of path patterns: steps on the child, attribute or descendant-or-self axes, rooted at <c>/</c>, <c>id()</c>, <c>key()</c> or <c>doc()</c> (XSLT 2.0 §5.5.2).</summary>
+    private static void CheckPattern(AstNode node, string text)
+    {
+        switch (node)
+        {
+            case RootNode:
+                return;
+            case AxisStepNode step:
+                if (step.Axis is not (AxisKind.Child or AxisKind.Attribute or AxisKind.DescendantOrSelf))
+                {
+                    throw XsltErrors.Error("XTSE0340", "The pattern '" + text + "' uses the " + step.Axis + " axis, which a pattern cannot use.");
+                }
+
+                return;
+            case PathNode path:
+                CheckPattern(path.Left, text);
+                CheckPattern(path.Right, text);
+                return;
+            case FilterNode filter:
+                CheckPattern(filter.Primary, text);
+                return;
+            case FunctionCallNode { Name.Local: "id" or "key" or "doc" or "document" or "root" }:
+                return;
+            case VarRefNode:
+                return;
+            default:
+                throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid pattern.");
+        }
+    }
+
+    /// <summary>The default priority of a pattern alternative (XSLT 2.0 §6.4).</summary>
+    private static double DefaultPriority(AstNode alternative)
+    {
+        if (alternative is not AxisStepNode { Predicates.Count: 0 } step || step.Axis is not (AxisKind.Child or AxisKind.Attribute))
+        {
+            return 0.5;
+        }
+
+        switch (step.Test)
+        {
+            case NameTestNode name:
+                if (name.IsAnyName)
+                {
+                    return -0.5;
+                }
+
+                return name.Prefix is not null && name.Local is not null ? 0 : -0.25;
+            case KindTestNode kind:
+                switch (kind.Kind)
+                {
+                    case KindTestKind.Element or KindTestKind.Attribute:
+                        return kind.Name is not null && kind.TypeName is null ? 0 : kind.Name is not null ? 0.25 : kind.TypeName is not null ? 0.25 : -0.5;
+                    case KindTestKind.SchemaElement or KindTestKind.SchemaAttribute:
+                        return 0.25;
+                    case KindTestKind.ProcessingInstruction:
+                        return kind.PITarget is not null ? 0 : -0.5;
+                    default:
+                        return -0.5;
+                }
+
+            default:
+                return 0.5;
+        }
+    }
+
+    // ---- Static contexts and use-when ----
+
+    private static StaticContext CreateStaticContext(XslElement at)
+    {
+        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri };
+
+        // An XSLT expression sees only the namespaces in scope on the stylesheet element (XSLT 2.0 §5.2), not the XQuery predeclared ones.
+        foreach (string predeclared in Predeclared)
+        {
+            context.UndeclareNamespace(predeclared);
+        }
+
+        foreach (KeyValuePair<string, string> ns in at.Namespaces)
+        {
+            if (ns.Key.Length > 0)
+            {
+                context.DeclareNamespace(ns.Key, ns.Value);
+            }
+        }
+
+        context.DefaultElementNamespace = at.Inherited("xpath-default-namespace")?.Trim() ?? string.Empty;
+        return context;
+    }
+
+    private bool EvaluateUseWhen(XslElement at, string expression)
+    {
+        CompiledExpression compiled = XPathCompiler.Compile(expression, CreateStaticContext(at));
+        DynamicContext context = compiled.CreateDynamicContext();
+        return compiled.Root.EffectiveBooleanValue(context);
+    }
+
+    private static Expression Xpath(XslElement at, string text, TemplateScope scope)
+    {
+        CompiledExpression compiled = XPathCompiler.Compile(text, CreateStaticContext(at));
+        scope.Note(compiled.SlotCount);
+        return compiled.Root;
+    }
+
+    // ---- Sequence constructors (XSLT 2.0 §5.7) ----
+
+    private Expression CompileSequence(IReadOnlyList<XslNode> children, TemplateScope scope)
+    {
+        var parts = new List<Expression>(children.Count);
+        foreach (XslNode child in children)
+        {
+            Expression? compiled = CompileNode(child, scope);
+            if (compiled is not null)
+            {
+                parts.Add(compiled);
+            }
+        }
+
+        return parts.Count == 0 ? ConstantExpression.Empty : parts.Count == 1 ? parts[0] : new SequenceExpression(parts.ToArray());
+    }
+
+    private Expression? CompileNode(XslNode node, TemplateScope scope)
+    {
+        if (node is XslText text)
+        {
+            return TextOf(text.Text);
+        }
+
+        var element = (XslElement)node;
+        if (!element.IsXsl)
+        {
+            return CompileLiteralElement(element, scope);
+        }
+
+        switch (element.LocalName)
+        {
+            case "text":
+                return CompileText(element);
+            case "value-of":
+                return CompileValueOf(element, scope);
+            case "apply-templates":
+                return CompileApplyTemplates(element, scope);
+            default:
+                throw new XsltNotImplementedException("xsl:" + element.LocalName);
+        }
+    }
+
+    private Expression TextOf(string text) =>
+        text.Length == 0 ? ConstantExpression.Empty : new TextConstructorExpression(new ConstantExpression(StringValue.Of(text)), _settings);
+
+    private Expression CompileText(XslElement element)
+    {
+        if (element.Attr("disable-output-escaping")?.Trim() is "yes" or "true" or "1")
+        {
+            throw new XsltNotImplementedException("disable-output-escaping");
+        }
+
+        foreach (XslNode child in element.Children)
+        {
+            if (child is XslElement)
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:text contains the element " + child + ".");
+            }
+        }
+
+        return TextOf(element.TextContent);
+    }
+
+    private ValueOfExpression CompileValueOf(XslElement element, TemplateScope scope)
+    {
+        if (element.Attr("disable-output-escaping")?.Trim() is "yes" or "true" or "1")
+        {
+            throw new XsltNotImplementedException("disable-output-escaping");
+        }
+
+        string? select = element.Attr("select");
+        if (select is not null && element.Children.Count > 0)
+        {
+            throw XsltErrors.Error("XTSE0870", "xsl:value-of has both a select attribute and content.");
+        }
+
+        Expression content = select is not null ? Xpath(element, select, scope) : CompileSequence(element.Children, scope);
+        string? separator = element.Attr("separator");
+        Expression? separatorExpression = separator is null ? null : new AvtExpression(CompileAvt(element, separator, scope));
+        return new ValueOfExpression(content, separatorExpression, select is not null ? " " : string.Empty);
+    }
+
+    private ApplyTemplatesExpression CompileApplyTemplates(XslElement element, TemplateScope scope)
+    {
+        foreach (XslNode child in element.Children)
+        {
+            throw new XsltNotImplementedException("xsl:" + ((XslElement)child).LocalName + " inside xsl:apply-templates");
+        }
+
+        string? select = element.Attr("select");
+        Expression selectExpression = Xpath(element, select ?? "child::node()", scope);
+        string? mode = element.Attr("mode")?.Trim();
+        string modeKey = mode switch
+        {
+            null or "#default" => string.Empty,
+            "#current" => throw new XsltNotImplementedException("mode=\"#current\""),
+            _ => ResolveQName(element, mode, "mode name"),
+        };
+
+        _program.Modes.Get(modeKey);
+        return new ApplyTemplatesExpression(selectExpression, modeKey, _program.Modes);
+    }
+
+    // ---- Literal result elements (XSLT 2.0 §11.1) ----
+
+    private ElementConstructorExpression CompileLiteralElement(XslElement element, TemplateScope scope)
+    {
+        var parts = new List<Expression>();
+        foreach (XslAttribute attribute in element.Attributes)
+        {
+            if (attribute.NamespaceUri == XslNamespaces.Xsl)
+            {
+                continue;
+            }
+
+            int code = NamePool.Shared.Allocate(attribute.NamespaceUri, attribute.LocalName);
+            parts.Add(new AttributeConstructorExpression(NameSpec.Fixed(code, attribute.Prefix), CompileAvt(element, attribute.Value, scope), _settings));
+        }
+
+        if (element.Children.Count > 0)
+        {
+            parts.Add(CompileSequence(element.Children, scope));
+        }
+
+        int nameCode = NamePool.Shared.Allocate(element.NamespaceUri, element.LocalName);
+        return new ElementConstructorExpression(NameSpec.Fixed(nameCode, element.Prefix), NamespacesToCopy(element), parts.ToArray(), _settings);
+    }
+
+    /// <summary>
+    /// The namespace nodes a literal result element gets: its in-scope namespaces except the XSLT namespace and the
+    /// excluded prefixes (§11.1.3). A literal element inside another one repeats only what it declares itself.
+    /// </summary>
+    private static KeyValuePair<string, string>[] NamespacesToCopy(XslElement element)
+    {
+        HashSet<string> excluded = ExcludedPrefixes(element);
+        var result = new List<KeyValuePair<string, string>>();
+        foreach (KeyValuePair<string, string> ns in element.Namespaces)
+        {
+            if (ns.Value == XslNamespaces.Xsl || excluded.Contains(ns.Key) || (excluded.Contains("#all")))
+            {
+                continue;
+            }
+
+            if (element.Parent is { IsXsl: false } parent && parent.Namespaces.TryGetValue(ns.Key, out string? inherited) && inherited == ns.Value)
+            {
+                continue;
+            }
+
+            result.Add(ns);
+        }
+
+        return result.ToArray();
+    }
+
+    private static HashSet<string> ExcludedPrefixes(XslElement element)
+    {
+        var excluded = new HashSet<string>(StringComparer.Ordinal);
+        for (XslElement? e = element; e is not null; e = e.Parent)
+        {
+            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("exclude-result-prefixes") : e.AttrInXsl("exclude-result-prefixes"));
+            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("extension-element-prefixes") : e.AttrInXsl("extension-element-prefixes"));
+        }
+
+        return excluded;
+    }
+
+    private static void AddPrefixes(HashSet<string> into, XslElement at, string? list)
+    {
+        if (list is null)
+        {
+            return;
+        }
+
+        foreach (string token in list.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (token == "#all")
+            {
+                into.Add("#all");
+            }
+            else if (token == "#default")
+            {
+                into.Add(string.Empty);
+            }
+            else if (at.Namespaces.ContainsKey(token))
+            {
+                into.Add(token);
+            }
+            else
+            {
+                throw XsltErrors.Error("XTSE0808", "The prefix '" + token + "' in an exclude-result-prefixes or extension-element-prefixes attribute is not declared.");
+            }
+        }
+    }
+
+    // ---- Attribute value templates (XSLT 2.0 §5.6.2) ----
+
+    private static Expression[] CompileAvt(XslElement at, string value, TemplateScope scope)
+    {
+        var parts = new List<Expression>();
+        var literal = new StringBuilder();
+        int i = 0;
+        while (i < value.Length)
+        {
+            char c = value[i];
+            if (c == '{')
+            {
+                if (i + 1 < value.Length && value[i + 1] == '{')
+                {
+                    literal.Append('{');
+                    i += 2;
+                    continue;
+                }
+
+                FlushLiteral(literal, parts);
+                int end = FindExpressionEnd(value, i + 1);
+                if (end < 0)
+                {
+                    throw XsltErrors.Error("XTSE0350", "The attribute value template '" + value + "' has a '{' with no matching '}'.");
+                }
+
+                parts.Add(Xpath(at, value.Substring(i + 1, end - i - 1), scope));
+                i = end + 1;
+            }
+            else if (c == '}')
+            {
+                if (i + 1 < value.Length && value[i + 1] == '}')
+                {
+                    literal.Append('}');
+                    i += 2;
+                    continue;
+                }
+
+                throw XsltErrors.Error("XTSE0370", "The attribute value template '" + value + "' has a '}' that is not doubled.");
+            }
+            else
+            {
+                literal.Append(c);
+                i++;
+            }
+        }
+
+        FlushLiteral(literal, parts);
+        return parts.ToArray();
+    }
+
+    private static void FlushLiteral(StringBuilder literal, List<Expression> parts)
+    {
+        if (literal.Length > 0)
+        {
+            parts.Add(new ConstantExpression(StringValue.Of(literal.ToString())));
+            literal.Clear();
+        }
+    }
+
+    /// <summary>The index of the <c>}</c> that closes an expression starting at <paramref name="start"/>, skipping string literals; -1 if there is none.</summary>
+    private static int FindExpressionEnd(string value, int start)
+    {
+        char quote = '\0';
+        for (int i = start; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (quote != '\0')
+            {
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+            }
+            else if (c == '"' || c == '\'')
+            {
+                quote = c;
+            }
+            else if (c == '}')
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The frame size one template body needs.</summary>
+    private sealed class TemplateScope
+    {
+        public int SlotCount { get; private set; }
+
+        public void Note(int slots)
+        {
+            if (slots > SlotCount)
+            {
+                SlotCount = slots;
+            }
+        }
+    }
+}
