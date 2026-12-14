@@ -18,13 +18,17 @@ namespace XmlZoat.Expressions.Compilation;
 /// <summary>An expression ready to evaluate, with the size of the variable frame it needs.</summary>
 internal sealed class CompiledExpression
 {
-    public CompiledExpression(Expression root, int slotCount, StaticContext context, GlobalVariable[]? globals = null)
+    public CompiledExpression(Expression root, int slotCount, StaticContext context, GlobalVariable[]? globals = null, KeyValuePair<XdmQName, string>[]? options = null)
     {
+        Options = options ?? Array.Empty<KeyValuePair<XdmQName, string>>();
         Globals = globals ?? Array.Empty<GlobalVariable>();
         Root = root;
         SlotCount = slotCount;
         Context = context;
     }
+
+    /// <summary>The <c>declare option</c> declarations of the module, such as the serialization parameters (XQuery 1.0 §4.15).</summary>
+    public KeyValuePair<XdmQName, string>[] Options { get; }
 
     /// <summary>The variables declared in the prolog of an XQuery module, in declaration order.</summary>
     public GlobalVariable[] Globals { get; }

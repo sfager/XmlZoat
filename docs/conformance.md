@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 21472 | 522 | 522 | 2026-12-14 |
+| QT3 | `XQ10` | 21483 | 511 | 511 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -181,3 +181,30 @@ QT3 `XQ10`: 21,472 of 21,994 applicable tests pass (21,390 after slice 5). The 5
 | URI literals | A URI literal in a prolog is trimmed and its inner white space collapsed, as for `xs:anyURI`. The version and encoding declarations are not. | XQuery 1.0 §3.1.1 |
 
 All modules of one query share a single list of prolog variables, so a global's index is the same in every module; each variable remembers its module and is visible only there and in modules that import it.
+
+### Slice 7: Serialization 1.0
+
+The serializer in `XmlZoat.Serialization` now covers the output methods `xml`, `xhtml`, `html` and `text` and every Serialization 1.0 parameter except those listed as deviations. An XQuery module's `declare option output:...` declarations are kept in `CompiledExpression.Options`, and the harness serializes the result for the serialization assertions (`serialization-matches`, `assert-serialization` and `assert-serialization-error`) and takes a serialization error as the test's outcome.
+
+QT3 `XQ10`: 21,483 of 21,994 applicable tests pass (21,472 after slice 6). The 511 failures are in 47 test sets that `tests/expected-failures.txt` still lists by wildcard. The `method-xml` set passes in full. Most serialization tests in QT3 are for XQuery 3.0 and later, so they are not applicable to this run; the unit tests in `SerializerParameterTests` cover the rest of the methods and parameters.
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| Sequence normalization | An empty sequence writes nothing. Adjacent atomic values become one text node with a space between them. A document node is replaced by its children. An attribute or namespace node anywhere in the sequence is SENR0001, before anything is written. | Serialization 1.0 §2 |
+| Parameters | `SerializationOptions.FromParameters` checks each value: SEPM0016 for an invalid value or unknown method, SESU0007 for an unsupported encoding, SESU0011 for `fully-normalized`, SEPM0010 for `undeclare-prefixes` without version 1.1. | Serialization 1.0 §3 |
+| xml | XML declaration (`version`, `encoding`, `standalone`), `doctype-system` and `doctype-public`, namespace fixup, `cdata-section-elements` (a `]]>` or a character the encoding cannot hold ends the section), `indent`. `standalone` or `doctype-system` with other than one root element and no top-level text is SEPM0004, and SEPM0009 if the declaration is also omitted. | Serialization 1.0 §6 |
+| Escaping | `&`, `<`, `>` in text; also `"`, tab and newline in attributes; carriage return, `U+0085`, `U+2028` and the characters `U+007F` to `U+009F` as references. A character the encoding cannot hold is a reference in content and attributes, and SERE0008 in a comment, processing instruction, name or the text method. A control character below `U+0020` is SERE0006 in XML 1.0. | Serialization 1.0 §6 |
+| html | No XML declaration, void elements with no end tag, boolean attributes written minimized, `<script>` and `<style>` not escaped, `&` before `{` in an attribute left alone, URI attributes percent-encoded as UTF-8 (`escape-uri-attributes`), processing instructions ending in `>`, the `<meta>` content type added to `<head>` (`include-content-type`, `media-type`), namespaces ignored. | Serialization 1.0 §7 |
+| xhtml | The XML rules, with `<br />` for the HTML void elements and `<p></p>` for other empty XHTML elements, for elements in the XHTML namespace only. | Serialization 1.0 §7 |
+| text | The string value of the text nodes, nothing escaped. | Serialization 1.0 §8 |
+| Other parameters | `normalization-form` NFC, NFD, NFKC and NFKD through `string.Normalize` (with the shim that accepts noncharacters), `byte-order-mark`, `encoding` for a stream, and a character map when the host supplies one. | Serialization 1.0 §3 |
+
+**Deviations.**
+
+| Test or area | Reason |
+| --- | --- |
+| `indent` | Whitespace is added before a node only when its parent has had no text so far. After text in an element, its later children are not indented, so mixed content is written as it is. The specification leaves the choice to the serializer. |
+| `undeclare-prefixes` | The parameter is accepted and checked, but the emitter does not write `xmlns:p=""` for a prefix that the parent binds and the child does not redeclare, because the event stream carries only declarations, not the inherited bindings. XML 1.1 output of a default namespace undeclaration (`xmlns=""`) does work. |
+| `use-character-maps` | `XmlZoat.Serialization` applies a character map, but there is no XQuery syntax for one, so only XSLT will supply it (Phase 5). |
+| `fully-normalized` | Raises SESU0011. It is scheduled for Phase 10 (design.md Section 15). |
+| XML 1.1 serialization | The `version="1.1"` declaration and the reference form of control characters are written, but no QT3 `XQ10` test run with XML 1.1 is in the profile, so they are covered by unit tests only. |

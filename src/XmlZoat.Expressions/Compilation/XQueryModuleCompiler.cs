@@ -32,6 +32,7 @@ internal sealed partial class XPathCompiler
     // What each module declared and still has to compile: initializers and function bodies are compiled once every module is declared.
     private List<KeyValuePair<GlobalVariable, VarDeclNode>> _pendingInitializers = new();
     private List<KeyValuePair<FunctionDeclNode, UserFunction>> _pendingFunctions = new();
+    private const string SerializationParameterNamespace = "http://www.w3.org/2010/xslt-xquery-serialization";
     private string? _targetNamespace;
     private readonly HashSet<object> _importedModules = new();
     private readonly List<XPathCompiler> _importedList = new();
@@ -66,7 +67,7 @@ internal sealed partial class XPathCompiler
 
         _globalVisible = _globalDefinitions.Count;
         Expression body = Compile(module.Body!);
-        return new CompiledExpression(body, _maxSlot, _context, _globalDefinitions.ToArray());
+        return new CompiledExpression(body, _maxSlot, _context, _globalDefinitions.ToArray(), _graph.Options.ToArray());
     }
 
     /// <summary>Applies the prolog and declares the module's variables and functions, which are compiled later by <see cref="CompileDeclarations"/>.</summary>
@@ -291,7 +292,26 @@ internal sealed partial class XPathCompiler
                         throw _context.StaticError(ErrorCodes.XPST0081, "The option name '" + o.Name + "' must have a prefix.", d);
                     }
 
-                    _context.ResolvePrefix(o.Name.Prefix, d);
+                    string optionUri = _context.ResolvePrefix(o.Name.Prefix, d);
+                    string optionValue = o.Value;
+                    if (optionUri == SerializationParameterNamespace && o.Name.Local == "cdata-section-elements")
+                    {
+                        // The names are QNames of the prolog, so they are resolved here and passed on as {uri}local.
+                        var tokens = new List<string>();
+                        foreach (string token in optionValue.Split(new[] { (char)32, (char)9, (char)13, (char)10 }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            int colon = token.IndexOf((char)58);
+                            tokens.Add(colon < 0 ? token : "{" + _context.ResolvePrefix(token.Substring(0, colon), d) + "}" + token.Substring(colon + 1));
+                        }
+
+                        optionValue = string.Join(" ", tokens);
+                    }
+
+                    if (_targetNamespace is null)
+                    {
+                        _graph.Options.Add(new KeyValuePair<XdmQName, string>(new XdmQName(optionUri, o.Name.Local), optionValue));
+                    }
+
                     break;
 
                 case VarDeclNode v:

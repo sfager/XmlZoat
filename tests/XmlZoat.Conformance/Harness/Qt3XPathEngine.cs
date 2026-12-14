@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Xml.Linq;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Types;
 using XmlZoat.Core.Types.Comparison;
 using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Parsing;
@@ -55,7 +56,23 @@ public sealed class Qt3XPathEngine : ITestEngine
                 dynamic.SetFocus(setup.ContextItem, 1, 1);
             }
 
-            return EngineResult.Success(new Outcome(compiled.Evaluate(dynamic), setup));
+            Item[] items = compiled.Evaluate(dynamic);
+            string? serialized = null;
+            if (NeedsSerialization(testCase.Expected))
+            {
+                var parameters = new List<KeyValuePair<string, string>>();
+                foreach (KeyValuePair<XdmQName, string> option in compiled.Options)
+                {
+                    if (option.Key.NamespaceUri == XmlZoat.Serialization.SerializationOptions.ParameterNamespace)
+                    {
+                        parameters.Add(new KeyValuePair<string, string>(option.Key.LocalName, option.Value));
+                    }
+                }
+
+                serialized = XmlZoat.Serialization.Serializer.ToString(items, XmlZoat.Serialization.SerializationOptions.FromParameters(parameters));
+            }
+
+            return EngineResult.Success(new Outcome(items, setup) { Serialized = serialized });
         }
         catch (XmlZoatException ex)
         {
@@ -75,6 +92,10 @@ public sealed class Qt3XPathEngine : ITestEngine
                     return CheckValue(value, outcome);
                 case XmlAssertion xml when xml.Element.Name.LocalName == "assert-xml":
                     return CheckXml(xml, outcome);
+                case XmlAssertion serialization when serialization.Element.Name.LocalName == "assert-serialization":
+                    return string.Equals(outcome.Serialized?.Trim(), serialization.ExpectedXml.Trim(), StringComparison.Ordinal)
+                        ? null
+                        : "Expected the serialization '" + serialization.ExpectedXml.Trim() + "' but got '" + outcome.Serialized + "'.";
                 default:
                     return "Assertion " + assertion.Element.Name.LocalName + " is not supported by the XPath 2.0 adapter.";
             }
@@ -84,6 +105,16 @@ public sealed class Qt3XPathEngine : ITestEngine
             return "Evaluating the assertion raised " + ex.ErrorCode.LocalName + ": " + ex.Message;
         }
     }
+
+    /// <summary>Whether an assertion looks at the serialized result, so the result must be serialized (and a serialization error is the outcome).</summary>
+    private static bool NeedsSerialization(Assertion? assertion) =>
+        assertion switch
+        {
+            null => false,
+            CompositeAssertion composite => composite.Children.Any(NeedsSerialization),
+            ErrorAssertion error => error.Serialization,
+            _ => assertion.Element.Name.LocalName is "serialization-matches" or "assert-serialization",
+        };
 
     private static string? CheckValue(ValueAssertion a, Outcome o)
     {
@@ -130,8 +161,19 @@ public sealed class Qt3XPathEngine : ITestEngine
 
                 return string.Equals(actual, expected, StringComparison.Ordinal) ? null : "Expected string value '" + expected + "' but got '" + actual + "'.";
 
+            case ValueAssertionKind.SerializationMatches:
+                string flags = (string?)a.Element.Attribute("flags") ?? string.Empty;
+                return Holds(
+                    o,
+                    "matches($s, $p, $f)",
+                    new KeyValuePair<string, Item[]>("s", new Item[] { new StringValue(o.Serialized ?? string.Empty, BuiltInTypes.String) }),
+                    new KeyValuePair<string, Item[]>("p", new Item[] { new StringValue(a.Text, BuiltInTypes.String) }),
+                    new KeyValuePair<string, Item[]>("f", new Item[] { new StringValue(flags, BuiltInTypes.String) }))
+                    ? null
+                    : "The serialization '" + o.Serialized + "' does not match '" + a.Text + "'.";
+
             default:
-                return "Serialization assertions are not supported by the XPath 2.0 adapter.";
+                return "Assertion " + a.Kind + " is not supported by the XPath 2.0 adapter.";
         }
     }
 
@@ -238,6 +280,9 @@ public sealed class Qt3XPathEngine : ITestEngine
         public Item[] Items { get; }
 
         public Setup Setup { get; }
+
+        /// <summary>The serialization of the result, when an assertion needs it.</summary>
+        public string? Serialized { get; init; }
     }
 
     /// <summary>The environment of one test case (QT3 catalog <c>&lt;environment&gt;</c>).</summary>
