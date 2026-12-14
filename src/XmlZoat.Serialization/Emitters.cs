@@ -319,6 +319,12 @@ internal sealed class MarkupEmitter : IXdmEventSink
         {
             foreach (KeyValuePair<string, string> d in _pendingDeclarations)
             {
+                // A prefix hidden by a no-inherit copy cannot be written in XML 1.0, so it is left out.
+                if (d.Key.Length > 0 && d.Value.Length == 0)
+                {
+                    continue;
+                }
+
                 _bindings.Add(d);
             }
 

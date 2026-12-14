@@ -117,8 +117,8 @@ qt3/xq10/fn-idref/fn-idref-6 | Needs schema import or validation; blocked on Pha
 qt3/xq10/fn-idref/fn-idref-7 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/fn-idref/fn-idref-8 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/fn-idref/fn-idref-9 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-25 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-25 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/fn-nilled/cbcl-nilled-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/fn-nilled/cbcl-nilled-002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/fn-nilled/cbcl-nilled-003 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -168,9 +168,9 @@ qt3/xq10/misc-CombinedErrorCodes/XQST0059_1 | Needs schema import or validation;
 qt3/xq10/misc-CombinedErrorCodes/XQST0059_3 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/misc-CombinedErrorCodes/XQST0059_6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/misc-CombinedErrorCodes/XQST0070_1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_1 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_2 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_3 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_1 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_2 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
+qt3/xq10/misc-CombinedErrorCodes/XQTY0086_3 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
 qt3/xq10/misc-XMLEdition/line-ending-Q002 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-XMLEdition/line-ending-Q003 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-XMLEdition/line-ending-Q007 | Known gap, see the Phase 4 close-out in docs/conformance.md
@@ -283,24 +283,18 @@ qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-1 | Needs schema
 qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-2 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-5 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-6 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-CopyNamespacesDecl/K2-CopyNamespacesProlog-9 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-CopyNamespacesDecl/copynamespace-17 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-CopyNamespacesDecl/copynamespace-18 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-CopyNamespacesDecl/copynamespace-21 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-CopyNamespacesDecl/copynamespace-22 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-CopyNamespacesDecl/copynamespace-3 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
 qt3/xq10/prod-DirAttributeList/K2-DirectConElemAttr-76 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-10 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-9 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-10 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-10 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
 qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-11 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-7 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-8 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-7 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
+qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-8 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
 qt3/xq10/prod-DirElemContent/K2-DirectConElemContent-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-FLWORExpr/ForExprType010 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-FLWORExpr/ForExprType025 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-FLWORExpr/ForExprType026 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -345,10 +339,10 @@ qt3/xq10/prod-ModuleImport/modules-24 | Needs schema import or validation; block
 qt3/xq10/prod-ModuleImport/modules-25 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ModuleImport/modules-26 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ModuleImport/modules-27 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-qt3/xq10/prod-NameTest/K2-NameTest-21 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-23 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-30 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-31 | copy-namespaces no-inherit and namespace-node inheritance are not implemented; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-21 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-23 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-OrderByClause/orderBy29 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-OrderByClause/orderBy52 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-SchemaImport/cbcl-default-attribute-1 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)

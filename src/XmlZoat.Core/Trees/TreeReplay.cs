@@ -8,7 +8,7 @@ namespace XmlZoat.Core.Trees;
 internal static class TreeReplay
 {
     /// <summary>Sends the events for <paramref name="node"/> and its subtree. A document node produces document events.</summary>
-    public static void Replay(NodeItem node, IXdmEventSink sink, bool inheritNamespaces = false)
+    public static void Replay(NodeItem node, IXdmEventSink sink, bool inheritNamespaces = false, Action? afterRootNamespaces = null)
     {
         if (node.IsAttribute || node.IsNamespace)
         {
@@ -47,6 +47,11 @@ internal static class TreeReplay
                     for (int n = ns.First; n < ns.End; n++)
                     {
                         sink.Namespace(tree.NsPrefix[n], tree.NsUri[n]);
+                    }
+
+                    if (i == start)
+                    {
+                        afterRootNamespaces?.Invoke();
                     }
 
                     IndexRange atts = tree.Attributes(i);

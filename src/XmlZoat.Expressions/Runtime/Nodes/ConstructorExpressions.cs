@@ -21,6 +21,9 @@ internal sealed class ConstructionSettings
     /// <summary><c>declare copy-namespaces preserve</c>: a copied element keeps the namespaces that were in scope on the original.</summary>
     public bool PreserveNamespaces { get; init; } = true;
 
+    /// <summary><c>declare copy-namespaces no-inherit</c>: a copied element does not gain the namespaces in scope on its new parent.</summary>
+    public bool InheritNamespaces { get; init; } = true;
+
     /// <summary>The static base URI, which becomes the base URI of a constructed tree.</summary>
     public string? BaseUri { get; init; }
 }
@@ -204,11 +207,71 @@ internal sealed class ConstructionSink : IXdmEventSink
 
                 break;
             case NodeKind.Element:
-                TreeReplay.Replay(node, this, _settings.PreserveNamespaces);
+                if (_settings.InheritNamespaces || _nodeDepth == 0 || _kinds[_kinds.Count - 1] != ElementKind)
+                {
+                    TreeReplay.Replay(node, this, _settings.PreserveNamespaces);
+                }
+                else
+                {
+                    HashSet<string> used = UsedPrefixes(node);
+                    TreeReplay.Replay(node, this, _settings.PreserveNamespaces, () => HideInherited(used));
+                }
+
                 break;
             default:
                 TreeReplay.Replay(node, this);
                 break;
+        }
+    }
+
+    /// <summary>The prefixes the element names and attribute names of a copied subtree use; they stay bound whatever the inherit mode.</summary>
+    private static HashSet<string> UsedPrefixes(NodeItem node)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        TinyTree tree = node.Tree;
+        int end = tree.SubtreeEnd(node.Index);
+        for (int i = node.Index; i < end; i++)
+        {
+            if (tree.Kind(i) != NodeKind.Element)
+            {
+                continue;
+            }
+
+            used.Add(tree.Prefix(i));
+            IndexRange atts = tree.Attributes(i);
+            for (int a = atts.First; a < atts.End; a++)
+            {
+                if (tree.AttPrefix[a] is var p && tree.Prefixes[p].Length > 0)
+                {
+                    used.Add(tree.Prefixes[p]);
+                }
+            }
+        }
+
+        return used;
+    }
+
+    /// <summary>Undeclares the bindings the copied element would inherit from its new parent, except the prefixes its names need (XQuery 1.0 §4.9, <c>no-inherit</c>).</summary>
+    private void HideInherited(HashSet<string> used)
+    {
+        int own = _marks[_elements - 1];
+        var hidden = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < own; i++)
+        {
+            hidden.Add(_prefixes[i]);
+        }
+
+        for (int i = own; i < _prefixes.Count; i++)
+        {
+            hidden.Remove(_prefixes[i]);
+        }
+
+        foreach (string prefix in hidden)
+        {
+            if (!used.Contains(prefix) && Lookup(prefix) is { Length: > 0 })
+            {
+                Declare(prefix, string.Empty);
+            }
         }
     }
 
