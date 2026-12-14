@@ -286,7 +286,7 @@ qt3/xq10/prod-ConstructionDecl.schema/Constr-compelem-constrmod-6 | Needs schema
 qt3/xq10/prod-DirAttributeList/K2-DirectConElemAttr-76 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
 qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-10 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirElemContent/Constr-cont-constrmod-9 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-10 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
@@ -320,8 +320,8 @@ qt3/xq10/prod-ForClause/ForExprType009 | Known gap, see the Phase 4 close-out in
 qt3/xq10/prod-FunctionDecl/K-FunctionProlog-12a | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-GroupByClause/group-012 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-Literal/K2-Literals-18 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-Literal/K2-Literals-28 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-Literal/K2-Literals-39 | Known gap, see the Phase 4 close-out in docs/conformance.md
+qt3/xq10/prod-Literal/K2-Literals-28* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
+qt3/xq10/prod-Literal/K2-Literals-39* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
 qt3/xq10/prod-ModuleImport/cbcl-module-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ModuleImport/errata6-001 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 qt3/xq10/prod-ModuleImport/errata6-002 | Needs schema import or validation; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
