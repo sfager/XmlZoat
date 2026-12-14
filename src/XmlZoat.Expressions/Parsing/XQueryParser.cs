@@ -33,10 +33,10 @@ internal sealed partial class XPathParser
         if (LookingAtWords("xquery", "version"))
         {
             EatWords("xquery", "version");
-            version = ReadUriLiteral();
+            version = ReadUriLiteral(normalize: false);
             if (TryEatKeyword("encoding"))
             {
-                encoding = ReadUriLiteral();
+                encoding = ReadUriLiteral(normalize: false);
             }
 
             _sc.Expect(";");
@@ -48,6 +48,22 @@ internal sealed partial class XPathParser
             if (encoding is not null && !IsEncName(encoding))
             {
                 throw Located(ErrorCodes.XQST0087, "'" + encoding + "' is not a valid encoding name.", start);
+            }
+        }
+
+        string? targetPrefix = null, targetNamespace = null;
+        _sc.SkipTrivia();
+        if (LookingAtWords("module", "namespace"))
+        {
+            int headerAt = _sc.Pos;
+            EatWords("module", "namespace");
+            targetPrefix = ReadNcNameWord("a namespace prefix");
+            _sc.Expect("=");
+            targetNamespace = ReadUriLiteral();
+            _sc.Expect(";");
+            if (targetNamespace.Length == 0)
+            {
+                throw Located(ErrorCodes.XQST0088, "The target namespace of a library module cannot be empty.", headerAt);
             }
         }
 
@@ -68,6 +84,16 @@ internal sealed partial class XPathParser
         }
 
         _sc.SkipTrivia();
+        if (targetNamespace is not null)
+        {
+            if (!_sc.AtEnd)
+            {
+                throw Fail("A library module has no query body" + _sc.Found() + ".");
+            }
+
+            return At(new ModuleNode(version, encoding, declarations, null) { TargetPrefix = targetPrefix, TargetNamespace = targetNamespace }, start);
+        }
+
         if (_sc.AtEnd)
         {
             throw Fail("The query body is missing.");
@@ -138,7 +164,7 @@ internal sealed partial class XPathParser
         return true;
     }
 
-    private string ReadUriLiteral()
+    private string ReadUriLiteral(bool normalize = true)
     {
         _sc.SkipTrivia();
         char c = _sc.Current;
@@ -147,7 +173,17 @@ internal sealed partial class XPathParser
             throw Fail("Expected a string literal" + _sc.Found() + ".");
         }
 
-        return ReadStringLiteral();
+        string literal = ReadStringLiteral();
+        return normalize ? NormalizeUri(literal) : literal;
+    }
+
+    private static readonly char[] UriWhitespace = { (char)32, (char)9, (char)13, (char)10 };
+    /// <summary>A URI literal is whitespace-normalized as an xs:anyURI is: trimmed, with inner runs of whitespace collapsed (XQuery 1.0 §3.1.1).</summary>
+
+    private static string NormalizeUri(string value)
+    {
+        var parts = value.Split(UriWhitespace, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1 ? parts[0] : string.Join(" ", parts);
     }
 
     private string ReadNcNameWord(string what)

@@ -18,11 +18,23 @@ internal sealed partial class XPathCompiler
     public static CompiledExpression CompileModule(string source, StaticContext context)
     {
         ModuleNode module = XPathParser.ParseModule(source, new ParserOptions { Level = LanguageLevel.XQuery10, ModuleUri = context.BaseUri });
+        if (module.IsLibrary)
+        {
+            throw new XmlZoatStaticException(ErrorCodes.XPST0003, "A library module cannot be evaluated; import it from a main module.");
+        }
+
         StaticContext copy = context.Clone();
         copy.Level = LanguageLevel.XQuery10;
-        var compiler = new XPathCompiler(copy);
+        var compiler = new XPathCompiler(copy, new ModuleGraph(context));
         return compiler.CompileMainModule(module);
     }
+
+    // What each module declared and still has to compile: initializers and function bodies are compiled once every module is declared.
+    private List<KeyValuePair<GlobalVariable, VarDeclNode>> _pendingInitializers = new();
+    private List<KeyValuePair<FunctionDeclNode, UserFunction>> _pendingFunctions = new();
+    private string? _targetNamespace;
+    private readonly HashSet<object> _importedModules = new();
+    private readonly List<XPathCompiler> _importedList = new();
 
     private CompiledExpression CompileMainModule(ModuleNode module)
     {
@@ -34,25 +46,55 @@ internal sealed partial class XPathCompiler
                 v.Type)
             {
                 ExternalSlot = v.Slot,
+                Owner = this,
             });
             _globalCodes.Add(v.NameCode);
         }
 
-        ApplyProlog(module, out List<VarDeclNode> variables, out List<KeyValuePair<FunctionDeclNode, UserFunction>> functions);
+        DeclareModule(module);
 
-        // Initializers see the variables declared before them; functions and the body see them all.
-        var initializers = new List<KeyValuePair<GlobalVariable, VarDeclNode>>();
+        // Library modules were declared while the prolog's imports were read, so every variable and function exists
+        // before any initializer or body is compiled.
+        foreach (XPathCompiler library in _graph.Libraries)
+        {
+            library.CompileDeclarations();
+        }
+
+        CompileDeclarations();
+        CheckModuleCycles(module);
+        CheckVariableCycles(module);
+
+        _globalVisible = _globalDefinitions.Count;
+        Expression body = Compile(module.Body!);
+        return new CompiledExpression(body, _maxSlot, _context, _globalDefinitions.ToArray());
+    }
+
+    /// <summary>Applies the prolog and declares the module's variables and functions, which are compiled later by <see cref="CompileDeclarations"/>.</summary>
+    private void DeclareModule(ModuleNode module)
+    {
+        if (module.TargetNamespace is not null)
+        {
+            _targetNamespace = module.TargetNamespace;
+            _context.DeclareNamespace(module.TargetPrefix!, module.TargetNamespace);
+        }
+
+        ApplyProlog(module, out List<VarDeclNode> variables, out List<KeyValuePair<FunctionDeclNode, UserFunction>> functions);
         foreach (VarDeclNode decl in variables)
         {
             GlobalVariable variable = DeclareGlobal(decl);
             if (decl.Value is not null)
             {
-                initializers.Add(new KeyValuePair<GlobalVariable, VarDeclNode>(variable, decl));
+                _pendingInitializers.Add(new KeyValuePair<GlobalVariable, VarDeclNode>(variable, decl));
             }
         }
 
-        int total = _globalDefinitions.Count;
-        foreach (KeyValuePair<GlobalVariable, VarDeclNode> init in initializers)
+        _pendingFunctions = functions;
+    }
+
+    /// <summary>Compiles the initializers and function bodies. Initializers see the variables declared before them; functions see them all.</summary>
+    private void CompileDeclarations()
+    {
+        foreach (KeyValuePair<GlobalVariable, VarDeclNode> init in _pendingInitializers)
         {
             _globalVisible = _globalDefinitions.IndexOf(init.Key);
             _currentDeclaration = init.Key;
@@ -63,17 +105,112 @@ internal sealed partial class XPathCompiler
             init.Key.SlotCount = slots;
         }
 
-        _globalVisible = total;
-        foreach (KeyValuePair<FunctionDeclNode, UserFunction> pair in functions)
+        _globalVisible = _globalDefinitions.Count;
+        foreach (KeyValuePair<FunctionDeclNode, UserFunction> pair in _pendingFunctions)
         {
             CompileFunctionBody(pair.Key, pair.Value);
         }
 
         _currentDeclaration = null;
-        CheckVariableCycles(module);
+    }
 
-        Expression body = Compile(module.Body);
-        return new CompiledExpression(body, _maxSlot, _context, _globalDefinitions.ToArray());
+    /// <summary>Whether the variable at <paramref name="index"/> can be named here: its own module's earlier variables, and those of the modules it imports.</summary>
+    private bool IsGlobalVisible(int index)
+    {
+        object? owner = _globalDefinitions[index].Owner;
+        return ReferenceEquals(owner, this) ? index < _globalVisible : owner is not null && _importedModules.Contains(owner);
+    }
+
+    /// <summary><c>import module</c> (XQuery 1.0 §4.12): loads each library module that serves the namespace and makes its functions and variables visible.</summary>
+    private void ImportModule(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> importedNamespaces)
+    {
+        if (import.Uri.Length == 0)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0088, "The target namespace of a module import cannot be empty.", import);
+        }
+
+        if (import.Prefix is { } prefix)
+        {
+            if (prefix is "xml" or "xmlns")
+            {
+                throw _context.StaticError(ErrorCodes.XQST0070, "The prefix '" + prefix + "' cannot be bound by a module import.", import);
+            }
+
+            if (!prefixes.Add(prefix))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0033, "The prefix '" + prefix + "' is declared twice in the prolog.", import);
+            }
+
+            _context.DeclareNamespace(prefix, import.Uri);
+        }
+
+        if (!importedNamespaces.Add(import.Uri))
+        {
+            throw _context.StaticError(ErrorCodes.XQST0047, "The namespace '" + import.Uri + "' is imported twice.", import);
+        }
+
+        IModuleResolver? resolver = _context.ModuleResolver ?? (_context.ResourceResolver is { } resources ? new ResourceModuleResolver(resources) : null);
+        IReadOnlyList<ModuleSource> sources = resolver?.Resolve(import.Uri, import.Locations, _context.BaseUri) ?? Array.Empty<ModuleSource>();
+        if (sources.Count == 0)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0059, "No library module was found for the namespace '" + import.Uri + "'.", import);
+        }
+
+        foreach (ModuleSource source in sources)
+        {
+            XPathCompiler library = _graph.Load(source, import.Uri, this, import);
+            if (library._targetNamespace != import.Uri)
+            {
+                throw _context.StaticError(ErrorCodes.XQST0059, "The module imported for '" + import.Uri + "' has the target namespace '" + library._targetNamespace + "'.", import);
+            }
+
+            foreach (XPathCompiler earlier in _importedList)
+            {
+                foreach (FunctionDefinition d in library._context.Functions.Declared)
+                {
+                    if (earlier._context.Functions.Declares(d.Name.NamespaceUri, d.Name.LocalName, d.MinArity, LanguageLevel.XQuery10))
+                    {
+                        throw _context.StaticError(ErrorCodes.XQST0034, "The function " + d.Name.LocalName + " is declared by two imported modules.", import);
+                    }
+                }
+
+                for (int i = 0; i < _globalDefinitions.Count; i++)
+                {
+                    if (ReferenceEquals(_globalDefinitions[i].Owner, library))
+                    {
+                        for (int j = 0; j < _globalDefinitions.Count; j++)
+                        {
+                            if (ReferenceEquals(_globalDefinitions[j].Owner, earlier) && _globalCodes[i] == _globalCodes[j])
+                            {
+                                throw _context.StaticError(ErrorCodes.XQST0049, "The variable $" + _globalDefinitions[i].Name.LocalName + " is declared by two imported modules.", import);
+                            }
+                        }
+                    }
+                }
+            }
+
+            _importedList.Add(library);
+            _context.Functions.AddImport(library._context.Functions);
+            _importedModules.Add(library);
+        }
+    }
+
+    /// <summary>Loads a library module: parses it, and declares its prolog in a static context of its own.</summary>
+    internal XPathCompiler LoadLibrary(ModuleSource source, string namespaceUri, AstNode at)
+    {
+        ModuleNode module = XPathParser.ParseModule(source.Text, new ParserOptions { Level = LanguageLevel.XQuery10, ModuleUri = source.BaseUri });
+        if (!module.IsLibrary)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0059, "The module found for '" + namespaceUri + "' is a main module.", at);
+        }
+
+        StaticContext context = _graph.Base.Clone(keepExternals: false);
+        context.Level = LanguageLevel.XQuery10;
+        context.BaseUri = source.BaseUri;
+        var library = new XPathCompiler(context, _graph);
+        _graph.Register(source, library);
+        library.DeclareModule(module);
+        return library;
     }
 
     private void ApplyProlog(ModuleNode module, out List<VarDeclNode> variables, out List<KeyValuePair<FunctionDeclNode, UserFunction>> functions)
@@ -83,6 +220,7 @@ internal sealed partial class XPathCompiler
         var prefixes = new HashSet<string>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var signatures = new HashSet<string>(StringComparer.Ordinal);
+        var importedNamespaces = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (PrologDeclNode d in module.Declarations)
         {
@@ -138,8 +276,14 @@ internal sealed partial class XPathCompiler
                     break;
 
                 case ImportDeclNode import:
-                    // Neither schema import nor module import is available yet (modules arrive in a later Phase 4 slice, schemas in Phase 7).
-                    throw _context.StaticError(import.IsSchema ? ErrorCodes.XQST0009 : ErrorCodes.XQST0016, (import.IsSchema ? "Schema import" : "Module import") + " is not supported yet.", d);
+                    if (!import.IsSchema)
+                    {
+                        ImportModule(import, prefixes, importedNamespaces);
+                        break;
+                    }
+
+                    // Schema import arrives with Phases 7 and 8.
+                    throw _context.StaticError(ErrorCodes.XQST0009, "Schema import is not supported yet.", d);
 
                 case OptionDeclNode o:
                     if (!o.Name.HasPrefix)
@@ -222,9 +366,14 @@ internal sealed partial class XPathCompiler
         SequenceType type = decl.Type is null ? SequenceType.AnyItems : CompileSequenceType(decl.Type);
         string lexical = decl.Name.ToString();
 
+        if (_targetNamespace is not null && NamePool.Shared.GetNamespaceUri(code) != _targetNamespace)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0048, "The variable $" + lexical + " is not in the target namespace of the library module.", decl);
+        }
+
         for (int i = 0; i < _globalDefinitions.Count; i++)
         {
-            if (_globalCodes[i] != code)
+            if (_globalCodes[i] != code || (!ReferenceEquals(_globalDefinitions[i].Owner, this) && !_importedModules.Contains(_globalDefinitions[i].Owner!)))
             {
                 continue;
             }
@@ -240,7 +389,10 @@ internal sealed partial class XPathCompiler
             throw _context.StaticError(ErrorCodes.XQST0049, "The variable $" + lexical + " is declared twice.", decl);
         }
 
-        var variable = new GlobalVariable(new XdmQName(NamePool.Shared.GetNamespaceUri(code), NamePool.Shared.GetLocalName(code)), type);
+        var variable = new GlobalVariable(new XdmQName(NamePool.Shared.GetNamespaceUri(code), NamePool.Shared.GetLocalName(code)), type)
+        {
+            Owner = this,
+        };
         MarkPrologDeclared(variable);
         _globalDefinitions.Add(variable);
         _globalCodes.Add(code);
@@ -248,7 +400,7 @@ internal sealed partial class XPathCompiler
     }
 
     // What each prolog variable initializer and function body refers to, to find a variable that depends on itself (XQST0054).
-    private readonly Dictionary<object, HashSet<object>> _dependencies = new();
+    private readonly Dictionary<object, HashSet<object>> _dependencies;
     private object? _currentDeclaration;
 
     private void NoteDependency(object target)
@@ -262,6 +414,67 @@ internal sealed partial class XPathCompiler
 
             set.Add(target);
         }
+    }
+
+    /// <summary>Raises XQST0093 if a variable's initializer reaches a declaration of a module that imports the variable's own module, directly or through other imports (XQuery 1.0 §4.12).</summary>
+    private void CheckModuleCycles(AstNode at)
+    {
+        foreach (GlobalVariable start in _globalDefinitions)
+        {
+            if (start.Owner is not XPathCompiler home)
+            {
+                continue;
+            }
+
+            var visited = new HashSet<object>();
+            var stack = new Stack<object>();
+            stack.Push(start);
+            while (stack.Count > 0)
+            {
+                if (!_dependencies.TryGetValue(stack.Pop(), out HashSet<object>? next))
+                {
+                    continue;
+                }
+
+                foreach (object target in next)
+                {
+                    object? owner = target is GlobalVariable g ? g.Owner : (target as UserFunction)?.Owner;
+                    if (owner is XPathCompiler other && !ReferenceEquals(other, home) && other.ImportsTransitively(home))
+                    {
+                        throw _context.StaticError(ErrorCodes.XQST0093, "The variable $" + start.Name.LocalName + " depends on a module that imports its own module.", at);
+                    }
+
+                    if (visited.Add(target))
+                    {
+                        stack.Push(target);
+                    }
+                }
+            }
+        }
+    }
+
+    private bool ImportsTransitively(XPathCompiler module)
+    {
+        var seen = new HashSet<XPathCompiler>();
+        var stack = new Stack<XPathCompiler>();
+        stack.Push(this);
+        while (stack.Count > 0)
+        {
+            foreach (XPathCompiler imported in stack.Pop()._importedList)
+            {
+                if (ReferenceEquals(imported, module))
+                {
+                    return true;
+                }
+
+                if (seen.Add(imported))
+                {
+                    stack.Push(imported);
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Raises XQST0054 if any prolog variable can reach itself through the variables and functions its initializer uses (XQuery 1.0 §4.12).</summary>
@@ -295,7 +508,7 @@ internal sealed partial class XPathCompiler
         }
     }
 
-    private readonly HashSet<GlobalVariable> _prologVariables = new();
+    private readonly HashSet<GlobalVariable> _prologVariables;
 
     private bool IsDeclaredByProlog(GlobalVariable v) => _prologVariables.Contains(v);
 
@@ -312,6 +525,11 @@ internal sealed partial class XPathCompiler
         if (uri is NamespaceUris.Fn or NamespaceUris.Xs or NamespaceUris.Xsi or NamespaceUris.Xml or NamespaceUris.Xmlns)
         {
             throw _context.StaticError(ErrorCodes.XQST0045, "The function " + decl.Name + " is in a reserved namespace.", decl);
+        }
+
+        if (_targetNamespace is not null && uri != _targetNamespace)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0048, "The function " + decl.Name + " is not in the target namespace of the library module.", decl);
         }
 
         if (decl.Body is null)
@@ -332,6 +550,14 @@ internal sealed partial class XPathCompiler
             types[i] = p.Type is null ? SequenceType.AnyItems : CompileSequenceType(p.Type);
         }
 
+        foreach (XPathCompiler imported in _importedList)
+        {
+            if (imported._context.Functions.Declares(uri, decl.Name.Local, decl.Parameters.Count, LanguageLevel.XQuery10))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0034, "The function " + decl.Name + " with " + decl.Parameters.Count + " arguments is also declared by an imported module.", decl);
+            }
+        }
+
         string key = "{" + uri + "}" + decl.Name.Local + "#" + types.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (!signatures.Add(key))
         {
@@ -339,7 +565,10 @@ internal sealed partial class XPathCompiler
         }
 
         SequenceType returnType = decl.ReturnType is null ? SequenceType.AnyItems : CompileSequenceType(decl.ReturnType);
-        var function = new UserFunction(new XdmQName(uri, decl.Name.Local), types, returnType);
+        var function = new UserFunction(new XdmQName(uri, decl.Name.Local), types, returnType)
+        {
+            Owner = this,
+        };
         _context.Functions.Register(new FunctionDefinition(
             function.Name,
             types.Length,

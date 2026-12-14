@@ -121,6 +121,21 @@ internal static class ErrorCodes
     /// <summary>Module import is not supported by this build (XQuery 1.0 §4.14).</summary>
     public static readonly XdmQName XQST0016 = Err("XQST0016");
 
+    /// <summary>More than one module import in a prolog names the same target namespace (XQuery 1.0 §4.12).</summary>
+    public static readonly XdmQName XQST0047 = Err("XQST0047");
+
+    /// <summary>A function or variable declared in a library module is not in the module's target namespace (XQuery 1.0 §4.2).</summary>
+    public static readonly XdmQName XQST0048 = Err("XQST0048");
+
+    /// <summary>No module can be found for an import, or the module found has another target namespace (XQuery 1.0 §4.12).</summary>
+    public static readonly XdmQName XQST0059 = Err("XQST0059");
+
+    /// <summary>A module import or module declaration has an empty target namespace (XQuery 1.0 §4.2, §4.12).</summary>
+    public static readonly XdmQName XQST0088 = Err("XQST0088");
+
+    /// <summary>A variable declaration depends on a module that imports the module it is in (XQuery 1.0 §4.12).</summary>
+    public static readonly XdmQName XQST0093 = Err("XQST0093");
+
     /// <summary>A variable depends on itself, directly or through the functions it calls (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0054 = Err("XQST0054");
 

@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 21390 | 604 | 604 | 2026-12-14 |
+| QT3 | `XQ10` | 21472 | 522 | 522 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
@@ -164,3 +164,20 @@ QT3 `XQ10`: 21,390 of 21,994 applicable tests pass (21,235 after slice 4). The 6
 | Test or area | Reason |
 | --- | --- |
 | Validation against a schema | `validate` has no schema to use until Phases 7 and 8, so the `prod-ValidateExpr` tests that import a schema stay on the wildcard list. `validate-as-107` (a default `validate` of an element that carries `xsi:type`) and `validateexpr-34` (XQDY0027 from `xsi:type='xs:integer'` on an element) also fail for this reason, because `xsi:type` is a schema feature. |
+
+### Slice 6: library modules and module import
+
+`module namespace p = "uri";` library modules and `import module namespace p = "uri" at "hint", ...;` (`ModuleNode.IsLibrary`, `XQueryModuleCompiler.cs`, `ModuleResolution.cs`). The harness serves the `<module uri file>` elements of a test case through `IModuleResolver`.
+
+QT3 `XQ10`: 21,472 of 21,994 applicable tests pass (21,390 after slice 5). The 522 failures are in 48 test sets that `tests/expected-failures.txt` still lists by wildcard. All module import tests that do not also import a schema pass. What is left is schema import (about 280 tests), serialization (slice 7), and the known gaps in the earlier slices.
+
+| Where | Behaviour | Spec |
+| --- | --- | --- |
+| Finding a module | The host gives `StaticContext.ModuleResolver`, or, if it has none, each location hint is read through `IResourceResolver` (resolved against the static base URI), so nothing is fetched unless the host allows it. No module found is XQST0059, and so is a module with another target namespace than the import's. An empty import namespace is XQST0088. | XQuery 1.0 §4.12 |
+| Static context of a module | Each library module is compiled in a copy of the host's static context, so it does not see the importer's namespaces, functions, variables or base URI. `fn:static-base-uri()` is the base URI of the module the call is in. | XQuery 1.0 §4.1, §4.2 |
+| What an import brings in | The functions and variables the imported module declares itself, and nothing it imports. The prefix of the import is bound in the importer. Two imports of one namespace are XQST0047; the same function (XQST0034) or variable (XQST0049) declared by two imported modules, or by an imported module and the importer, is an error. | XQuery 1.0 §4.12 |
+| Library declarations | A function or variable outside the target namespace is XQST0048. A library module has no query body, and evaluating one as a main module is XPST0003. | XQuery 1.0 §4.2 |
+| Cycles | Modules may import each other. A module that is imported twice, or in a cycle, is loaded once. A variable initializer that reaches a declaration of a module that imports the variable's own module is XQST0093. | XQuery 1.0 §4.12 |
+| URI literals | A URI literal in a prolog is trimmed and its inner white space collapsed, as for `xs:anyURI`. The version and encoding declarations are not. | XQuery 1.0 §3.1.1 |
+
+All modules of one query share a single list of prolog variables, so a global's index is the same in every module; each variable remembers its module and is visible only there and in modules that import it.

@@ -252,11 +252,25 @@ public sealed class Qt3XPathEngine : ITestEngine
         private string? _baseUri;
         private string? _defaultCollation;
         private NodeItem? _contextItem;
+        private readonly Dictionary<string, List<string>> _modules = new(StringComparer.Ordinal);
 
         public Setup(ConformanceTestCase testCase)
         {
             _testCase = testCase;
             _baseUri = new Uri(Path.Combine(testCase.BaseDirectory, testCase.TestSet + ".xml")).AbsoluteUri;
+            foreach (XElement m in testCase.Element.Elements().Where(x => x.Name.LocalName == "module"))
+            {
+                if ((string?)m.Attribute("uri") is { } moduleUri && (string?)m.Attribute("file") is { } moduleFile)
+                {
+                    if (!_modules.TryGetValue(moduleUri, out List<string>? files))
+                    {
+                        _modules[moduleUri] = files = new List<string>();
+                    }
+
+                    files.Add(Path.GetFullPath(Path.Combine(testCase.BaseDirectory, moduleFile)));
+                }
+            }
+
             if (testCase.Environment is null)
             {
                 return;
@@ -341,6 +355,7 @@ public sealed class Qt3XPathEngine : ITestEngine
         public StaticContext CreateStaticContext()
         {
             var context = new StaticContext { BaseUri = _baseUri };
+            context.ModuleResolver = new CatalogModules(_modules);
             foreach (KeyValuePair<string, string> ns in _namespaces)
             {
                 if (ns.Key.Length == 0)
@@ -388,6 +403,28 @@ public sealed class Qt3XPathEngine : ITestEngine
         {
             using FileStream stream = File.OpenRead(path);
             return XmlReaderParser.Load(stream, baseUri);
+        }
+    }
+
+    /// <summary>Serves the library modules a test case declares with <c>module uri file</c>, whatever location hints the import gives.</summary>
+    private sealed class CatalogModules : IModuleResolver
+    {
+        private readonly Dictionary<string, List<string>> _modules;
+
+        public CatalogModules(Dictionary<string, List<string>> modules) => _modules = modules;
+
+        public IReadOnlyList<ModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri)
+        {
+            var found = new List<ModuleSource>();
+            if (_modules.TryGetValue(namespaceUri, out List<string>? files))
+            {
+                foreach (string file in files)
+                {
+                    found.Add(new ModuleSource(File.ReadAllText(file), new Uri(file).AbsoluteUri));
+                }
+            }
+
+            return found;
         }
     }
 

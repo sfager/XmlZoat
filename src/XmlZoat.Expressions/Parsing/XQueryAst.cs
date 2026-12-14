@@ -5,7 +5,7 @@ namespace XmlZoat.Expressions.Parsing;
 /// <summary>A main module: the version declaration, the prolog and the query body (XQuery 1.0 §4, A.1.1).</summary>
 internal sealed class ModuleNode : AstNode
 {
-    public ModuleNode(string? version, string? encoding, IReadOnlyList<PrologDeclNode> declarations, AstNode body)
+    public ModuleNode(string? version, string? encoding, IReadOnlyList<PrologDeclNode> declarations, AstNode? body)
     {
         Version = version;
         Encoding = encoding;
@@ -20,7 +20,16 @@ internal sealed class ModuleNode : AstNode
 
     public IReadOnlyList<PrologDeclNode> Declarations { get; }
 
-    public AstNode Body { get; }
+    /// <summary>The query body; null for a library module.</summary>
+    public AstNode? Body { get; }
+
+    /// <summary>The prefix of a library module's <c>module namespace</c> declaration, or null for a main module.</summary>
+    public string? TargetPrefix { get; init; }
+
+    /// <summary>The target namespace of a library module, or null for a main module.</summary>
+    public string? TargetNamespace { get; init; }
+
+    public bool IsLibrary => TargetNamespace is not null;
 }
 
 /// <summary>One declaration of a prolog.</summary>
