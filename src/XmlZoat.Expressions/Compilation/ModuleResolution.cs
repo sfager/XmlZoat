@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using XmlZoat.Core;
 using System.Text;
 using XmlZoat.Expressions.Runtime.Nodes;
 
@@ -94,6 +95,9 @@ internal sealed class ModuleGraph
 
     /// <summary>The library modules, in the order they were first imported.</summary>
     public List<XPathCompiler> Libraries { get; } = new();
+
+    /// <summary>The option declarations of the main module, with a prefixed name resolved to its namespace.</summary>
+    public List<KeyValuePair<XdmQName, string>> Options { get; } = new();
 
     private static string KeyOf(ModuleSource source) => source.BaseUri ?? ("text:" + source.Text);
 
