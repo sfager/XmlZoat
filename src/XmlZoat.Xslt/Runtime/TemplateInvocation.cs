@@ -14,12 +14,16 @@ internal sealed class ApplyTemplatesExpression : Expression
     private readonly Expression _select;
     private readonly string _mode;
     private readonly ModeTable _modes;
+    private readonly SortKey[] _sorts;
+    private readonly WithParam[] _params;
 
-    public ApplyTemplatesExpression(Expression select, string mode, ModeTable modes)
+    public ApplyTemplatesExpression(Expression select, string mode, ModeTable modes, SortKey[]? sorts = null, WithParam[]? parameters = null)
     {
         _select = select;
         _mode = mode;
         _modes = modes;
+        _sorts = sorts ?? Array.Empty<SortKey>();
+        _params = parameters ?? Array.Empty<WithParam>();
     }
 
     public override Expression[] Children => new[] { _select };
@@ -28,50 +32,41 @@ internal sealed class ApplyTemplatesExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
-        var nodes = new List<NodeItem>();
-        SequenceIterator selected = _select.Iterate(context);
-        while (selected.MoveNext())
+        Item[] selected = _select.Iterate(context).ToArray();
+        if (_sorts.Length > 0)
         {
-            if (selected.Current is not NodeItem node)
-            {
-                throw ErrorCodes.CreateException(
-                    new XdmQName("err", XmlZoat.Core.Names.NamespaceUris.Err, "XTTE0510"),
-                    "The select expression of xsl:apply-templates returned an item that is not a node.");
-            }
-
-            nodes.Add(node);
+            selected = Sorter.Sort(context, selected, _sorts);
         }
 
+        ParamArgument[]? arguments = WithParam.Evaluate(_params, context);
         var results = new List<Item>();
         RuleSet rules = _modes.Get(_mode);
-        for (int i = 0; i < nodes.Count; i++)
+        for (int i = 0; i < selected.Length; i++)
         {
-            ApplyTo(context, rules, nodes[i], i + 1, nodes.Count, results);
+            if (selected[i] is not NodeItem node)
+            {
+                throw XsltErrors.Error("XTTE0520", "The select expression of xsl:apply-templates returned an item that is not a node.");
+            }
+
+            ApplyTo(context, rules, node, i + 1, selected.Length, results, arguments);
         }
 
         return SequenceIterator.Of(results.ToArray());
     }
 
     /// <summary>Applies the best rule, or the built-in rule of the node kind (XSLT 2.0 §6.6), to one node.</summary>
-    internal static void ApplyTo(DynamicContext context, RuleSet rules, NodeItem node, int position, int size, List<Item> results)
+    internal static void ApplyTo(DynamicContext context, RuleSet rules, NodeItem node, int position, int size, List<Item> results, ParamArgument[]? arguments = null)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
         TemplateRule? rule = rules.Find(context, node);
+        if (rule is not null)
+        {
+            TemplateEntry.Invoke(context, rule.Body, arguments, node, position, size, results);
+            return;
+        }
+
         using (context.EnterDepth())
         {
-            if (rule is not null)
-            {
-                DynamicContext frame = context.CreateFrame(rule.Body.SlotCount);
-                frame.SetFocus(node, position, size);
-                SequenceIterator body = rule.Body.Expression.Iterate(frame);
-                while (body.MoveNext())
-                {
-                    results.Add(body.Current);
-                }
-
-                return;
-            }
-
             BuiltIn(context, rules, node, results);
         }
     }
@@ -130,8 +125,17 @@ internal sealed class ValueOfExpression : Expression
             separator = _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
         }
 
+        string text = Join(context, _content, separator);
+
+        // A zero-length text node is not part of the result (XDM: text nodes are never empty in a tree).
+        return text.Length == 0 ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { TextNode.Create(text) });
+    }
+
+    /// <summary>The atomized items of <paramref name="content"/> joined with <paramref name="separator"/> (XSLT 2.0 §11.4.2).</summary>
+    public static string Join(DynamicContext context, Expression content, string separator)
+    {
         var sb = new System.Text.StringBuilder();
-        SequenceIterator items = Sequences.Atomize(_content.Iterate(context));
+        SequenceIterator items = Sequences.Atomize(content.Iterate(context));
         bool first = true;
         while (items.MoveNext())
         {
@@ -144,7 +148,28 @@ internal sealed class ValueOfExpression : Expression
             first = false;
         }
 
-        // A zero-length text node is not part of the result (XDM: text nodes are never empty in a tree).
-        return sb.Length == 0 ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { TextNode.Create(sb.ToString()) });
+        return sb.ToString();
+    }
+}
+
+/// <summary>The implicit <c>select="child::node()"</c> of <c>xsl:apply-templates</c>: the context item must be a node (XSLT 2.0 §6.1).</summary>
+internal sealed class ImplicitSelectExpression : Expression
+{
+    private readonly Expression _children;
+
+    public ImplicitSelectExpression(Expression children) => _children = children;
+
+    public override Expression[] Children => new[] { _children };
+
+    protected override Dependencies LocalDependencies => Dependencies.ContextItem;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        if (!context.HasFocus || context.ContextItem is not NodeItem)
+        {
+            throw XsltErrors.Error("XTTE0510", "xsl:apply-templates without a select attribute needs a node as the context item.");
+        }
+
+        return _children.Iterate(context);
     }
 }

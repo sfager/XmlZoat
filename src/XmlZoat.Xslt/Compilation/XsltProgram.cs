@@ -25,4 +25,24 @@ internal sealed class XsltProgram
     public Dictionary<string, NamedTemplate> NamedTemplates { get; } = new(System.StringComparer.Ordinal);
 
     public string? BaseUri { get; set; }
+
+    /// <summary>The global variables and parameters, in the order the compiler declared them; an expression reads them by index.</summary>
+    public XmlZoat.Expressions.Runtime.Nodes.GlobalVariable[] Globals { get; set; } = System.Array.Empty<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable>();
+
+    /// <summary>The stylesheet parameters a caller may supply, by expanded name (Clark notation).</summary>
+    public Dictionary<string, GlobalParameter> Parameters { get; } = new(System.StringComparer.Ordinal);
+}
+
+/// <summary>A global <c>xsl:param</c>: where its value lives and the type a supplied value must have.</summary>
+internal sealed class GlobalParameter
+{
+    public GlobalParameter(int index, XmlZoat.Expressions.Types.SequenceType? type)
+    {
+        Index = index;
+        Type = type;
+    }
+
+    public int Index { get; }
+
+    public XmlZoat.Expressions.Types.SequenceType? Type { get; }
 }

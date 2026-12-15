@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using XmlZoat.Core.Errors;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
+using XmlZoat.Expressions.Types;
+using XmlZoat.Xslt.Compilation;
+
+namespace XmlZoat.Xslt.Runtime;
+
+/// <summary><c>xsl:for-each</c> (XSLT 2.0 §8): evaluates the body once for each item of the selected sequence, in the order the sort keys give.</summary>
+internal sealed class ForEachExpression : Expression
+{
+    private readonly Expression _select;
+    private readonly SortKey[] _sorts;
+    private readonly Expression _body;
+
+    public ForEachExpression(Expression select, SortKey[] sorts, Expression body)
+    {
+        _select = select;
+        _sorts = sorts;
+        _body = body;
+    }
+
+    public override Expression[] Children => new[] { _select, _body };
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        Item[] items = _select.Iterate(context).ToArray();
+        if (_sorts.Length > 0)
+        {
+            items = Sorter.Sort(context, items, _sorts);
+        }
+
+        var results = new List<Item>();
+        DynamicContext.SavedFocus saved = context.SaveFocus();
+        try
+        {
+            for (int i = 0; i < items.Length; i++)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                context.SetFocus(items[i], i + 1, items.Length);
+                SequenceIterator body = _body.Iterate(context);
+                while (body.MoveNext())
+                {
+                    results.Add(body.Current);
+                }
+            }
+        }
+        finally
+        {
+            context.RestoreFocus(saved);
+        }
+
+        return SequenceIterator.Of(results.ToArray());
+    }
+}
+
+/// <summary><c>xsl:copy-of</c> (XSLT 2.0 §11.9.2): a deep copy of each selected node; atomic values are returned as they are.</summary>
+internal sealed class CopyOfExpression : Expression
+{
+    private readonly Expression _select;
+    private readonly ConstructionSettings _settings;
+
+    public CopyOfExpression(Expression select, ConstructionSettings settings)
+    {
+        _select = select;
+        _settings = settings;
+    }
+
+    public override Expression[] Children => new[] { _select };
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        var results = new List<Item>();
+        SequenceIterator items = _select.Iterate(context);
+        while (items.MoveNext())
+        {
+            if (items.Current is NodeItem node)
+            {
+                results.Add(Copy(node, _settings));
+            }
+            else
+            {
+                results.Add(items.Current);
+            }
+        }
+
+        return SequenceIterator.Of(results.ToArray());
+    }
+
+    /// <summary>A deep copy of <paramref name="node"/> that has no parent.</summary>
+    public static NodeItem Copy(NodeItem node, ConstructionSettings settings)
+    {
+        var builder = new TreeBuilder(fragment: true, node.NodeKind is NodeKind.Document or NodeKind.Element ? settings.BaseUri : null) { ReplaceDuplicateAttributes = true };
+        var sink = new ConstructionSink(builder, settings);
+        if (node.NodeKind == NodeKind.Document && !node.IsAttribute && !node.IsNamespace)
+        {
+            sink.StartDocument(node.Tree.DocumentUri);
+            sink.CopyNode(node);
+            sink.EndDocument();
+        }
+        else
+        {
+            sink.CopyNode(node);
+        }
+
+        TinyTree tree = builder.Build();
+        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+    }
+}
+
+/// <summary><c>xsl:copy</c> (XSLT 2.0 §11.9.1): a shallow copy of the context item, with the instruction's content as the content of the copy.</summary>
+internal sealed class CopyExpression : ConstructorExpression
+{
+    private readonly Expression _body;
+    private readonly bool _copyNamespaces;
+
+    public CopyExpression(Expression body, ConstructionSettings settings, bool copyNamespaces)
+        : base(NodeKind.Element, settings)
+    {
+        _body = body;
+        _copyNamespaces = copyNamespaces;
+    }
+
+    public override Expression[] Children => new[] { _body };
+
+    public override Item? EvaluateItem(DynamicContext context)
+    {
+        Item item = FocusItem(context);
+        return item is NodeItem ? base.EvaluateItem(context) : item;
+    }
+
+    private static Item FocusItem(DynamicContext context) =>
+        context.HasFocus ? context.ContextItem : throw XsltErrors.Error("XTTE0945", "xsl:copy is evaluated with no context item.");
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        Item item = FocusItem(context);
+        if (item is not NodeItem node)
+        {
+            sink.Text(item.GetStringValue().AsSpan());
+            return;
+        }
+
+        if (node.IsAttribute)
+        {
+            sink.Attribute(node.NameCode, node.Prefix, node.GetStringValue(), node.TypeCode);
+            return;
+        }
+
+        if (node.IsNamespace)
+        {
+            sink.DeclareNamespace(NamePool.Shared.GetLocalName(node.NameCode), node.GetStringValue());
+            return;
+        }
+
+        switch (node.NodeKind)
+        {
+            case NodeKind.Document:
+                sink.StartDocument(node.Tree.DocumentUri);
+                ConstructorSupport.WriteContent(_body, context, sink);
+                sink.EndDocument();
+                break;
+            case NodeKind.Element:
+                sink.StartElement(node.NameCode, node.Prefix, node.TypeCode);
+                if (_copyNamespaces)
+                {
+                    CopyNamespaces(node, sink);
+                }
+
+                ConstructorSupport.WriteContent(_body, context, sink);
+                sink.EndElement();
+                break;
+            case NodeKind.Text:
+                sink.Text(node.GetStringValue().AsSpan());
+                break;
+            case NodeKind.Comment:
+                sink.Comment(node.GetStringValue());
+                break;
+            case NodeKind.ProcessingInstruction:
+                sink.ProcessingInstruction(NamePool.Shared.GetLocalName(node.NameCode), node.GetStringValue());
+                break;
+        }
+    }
+
+    /// <summary>The namespace nodes of the source element, outermost binding first (§11.9.1: copied unless <c>copy-namespaces="no"</c>).</summary>
+    private static void CopyNamespaces(NodeItem element, ConstructionSink sink)
+    {
+        TinyTree tree = element.Tree;
+        var chain = new List<int>();
+        for (int p = element.Index; p >= 0; p = tree.Parent(p))
+        {
+            chain.Add(p);
+        }
+
+        for (int a = chain.Count - 1; a >= 0; a--)
+        {
+            IndexRange ns = tree.NamespaceBindings(chain[a]);
+            for (int n = ns.First; n < ns.End; n++)
+            {
+                sink.Namespace(tree.NsPrefix[n], tree.NsUri[n]);
+            }
+        }
+    }
+}
+
+/// <summary>How <c>xsl:element</c> and <c>xsl:attribute</c> compute a name from a lexical QName and an optional namespace (XSLT 2.0 §11.2, §11.3).</summary>
+internal sealed class XslName
+{
+    private readonly Expression _name;
+    private readonly Expression? _namespace;
+    private readonly IReadOnlyDictionary<string, string> _scope;
+    private readonly bool _isAttribute;
+
+    public XslName(Expression name, Expression? namespaceExpression, IReadOnlyDictionary<string, string> scope, bool isAttribute)
+    {
+        _name = name;
+        _namespace = namespaceExpression;
+        _scope = scope;
+        _isAttribute = isAttribute;
+    }
+
+    public IEnumerable<Expression> Expressions
+    {
+        get
+        {
+            yield return _name;
+            if (_namespace is not null)
+            {
+                yield return _namespace;
+            }
+        }
+    }
+
+    public void Resolve(DynamicContext context, out int nameCode, out string prefix)
+    {
+        string lexical = (_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+        string badName = _isAttribute ? "XTDE0850" : "XTDE0820";
+        string badPrefix = _isAttribute ? "XTDE0860" : "XTDE0830";
+        int colon = lexical.IndexOf(':');
+        prefix = colon < 0 ? string.Empty : lexical.Substring(0, colon);
+        string local = colon < 0 ? lexical : lexical.Substring(colon + 1);
+        if (!ConstructorSupport.IsNCName(local) || (colon >= 0 && !ConstructorSupport.IsNCName(prefix)))
+        {
+            throw XsltErrors.Error(badName, "'" + lexical + "' is not a valid QName.");
+        }
+
+        string uri;
+        if (_namespace is not null)
+        {
+            uri = (_namespace.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+            if (uri.Length == 0)
+            {
+                prefix = string.Empty;
+            }
+        }
+        else if (colon >= 0)
+        {
+            if (prefix == "xml")
+            {
+                uri = NamespaceUris.Xml;
+            }
+            else if (!_scope.TryGetValue(prefix, out string? found))
+            {
+                throw XsltErrors.Error(badPrefix, "The prefix of the name '" + lexical + "' is not declared.");
+            }
+            else
+            {
+                uri = found;
+            }
+        }
+        else
+        {
+            uri = !_isAttribute && _scope.TryGetValue(string.Empty, out string? defaultNamespace) ? defaultNamespace : string.Empty;
+        }
+
+        if (_isAttribute && prefix.Length == 0 && local == "xmlns" && uri.Length == 0)
+        {
+            throw XsltErrors.Error(badName, "An attribute cannot be named xmlns.");
+        }
+
+        nameCode = NamePool.Shared.Allocate(uri, local);
+    }
+}
+
+/// <summary><c>xsl:element</c> (XSLT 2.0 §11.2).</summary>
+internal sealed class XslElementExpression : ConstructorExpression
+{
+    private readonly XslName _name;
+    private readonly Expression _content;
+
+    public XslElementExpression(XslName name, Expression content, ConstructionSettings settings)
+        : base(NodeKind.Element, settings)
+    {
+        _name = name;
+        _content = content;
+    }
+
+    public override Expression[] Children
+    {
+        get
+        {
+            var all = new List<Expression>(_name.Expressions) { _content };
+            return all.ToArray();
+        }
+    }
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        _name.Resolve(context, out int nameCode, out string prefix);
+        string uri = NamePool.Shared.GetNamespaceUri(nameCode);
+        if (prefix == "xmlns" || uri == NamespaceUris.Xmlns || ((prefix == "xml") != (uri == NamespaceUris.Xml)))
+        {
+            throw XsltErrors.Error("XTDE0820", "The element name uses a reserved prefix or namespace.");
+        }
+
+        sink.StartElement(nameCode, prefix, TypeCodes.Untyped);
+        ConstructorSupport.WriteContent(_content, context, sink);
+        sink.EndElement();
+    }
+}
+
+/// <summary><c>xsl:attribute</c> (XSLT 2.0 §11.3).</summary>
+internal sealed class XslAttributeExpression : ConstructorExpression
+{
+    private readonly XslName _name;
+    private readonly Expression _content;
+    private readonly Expression? _separator;
+    private readonly string _defaultSeparator;
+
+    public XslAttributeExpression(XslName name, Expression content, Expression? separator, string defaultSeparator, ConstructionSettings settings)
+        : base(NodeKind.Attribute, settings)
+    {
+        _name = name;
+        _content = content;
+        _separator = separator;
+        _defaultSeparator = defaultSeparator;
+    }
+
+    public override Expression[] Children
+    {
+        get
+        {
+            var all = new List<Expression>(_name.Expressions) { _content };
+            return all.ToArray();
+        }
+    }
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        _name.Resolve(context, out int nameCode, out string prefix);
+        string separator = _separator is null ? _defaultSeparator : _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
+        string value = ValueOfExpression.Join(context, _content, separator);
+        if (NamePool.Shared.GetNamespaceUri(nameCode) == NamespaceUris.Xmlns)
+        {
+            throw XsltErrors.Error("XTDE0850", "An attribute cannot be in the xmlns namespace.");
+        }
+
+        sink.Attribute(nameCode, prefix, value, TypeCodes.UntypedAtomic);
+    }
+}
+
+/// <summary><c>xsl:comment</c> (XSLT 2.0 §11.7).</summary>
+internal sealed class XslCommentExpression : ConstructorExpression
+{
+    private readonly Expression _content;
+    private readonly string _defaultSeparator;
+
+    public XslCommentExpression(Expression content, string defaultSeparator, ConstructionSettings settings)
+        : base(NodeKind.Comment, settings)
+    {
+        _content = content;
+        _defaultSeparator = defaultSeparator;
+    }
+
+    public override Expression[] Children => new[] { _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        string text = ValueOfExpression.Join(context, _content, _defaultSeparator);
+        var sb = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            sb.Append(text[i]);
+            if (text[i] == '-' && (i + 1 == text.Length || text[i + 1] == '-'))
+            {
+                sb.Append(' ');
+            }
+        }
+
+        sink.Comment(sb.ToString());
+    }
+}
+
+/// <summary><c>xsl:processing-instruction</c> (XSLT 2.0 §11.8).</summary>
+internal sealed class XslProcessingInstructionExpression : ConstructorExpression
+{
+    private readonly Expression _name;
+    private readonly Expression _content;
+    private readonly string _defaultSeparator;
+
+    public XslProcessingInstructionExpression(Expression name, Expression content, string defaultSeparator, ConstructionSettings settings)
+        : base(NodeKind.ProcessingInstruction, settings)
+    {
+        _name = name;
+        _content = content;
+        _defaultSeparator = defaultSeparator;
+    }
+
+    public override Expression[] Children => new[] { _name, _content };
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        string target = (_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+        if (!ConstructorSupport.IsNCName(target) || string.Equals(target, "xml", StringComparison.OrdinalIgnoreCase))
+        {
+            throw XsltErrors.Error("XTDE0890", "'" + target + "' is not a valid processing instruction target.");
+        }
+
+        string data = ValueOfExpression.Join(context, _content, _defaultSeparator).TrimStart(' ', '\t', '\r', '\n');
+        sink.ProcessingInstruction(target, data.Replace("?>", "? >"));
+    }
+}
+
+/// <summary><c>xsl:namespace</c> (XSLT 2.0 §11.6): a namespace node for the element being constructed.</summary>
+internal sealed class XslNamespaceExpression : ConstructorExpression
+{
+    private readonly Expression _name;
+    private readonly Expression _content;
+    private readonly string _defaultSeparator;
+
+    public XslNamespaceExpression(Expression name, Expression content, string defaultSeparator, ConstructionSettings settings)
+        : base(NodeKind.Element, settings)
+    {
+        _name = name;
+        _content = content;
+        _defaultSeparator = defaultSeparator;
+    }
+
+    public override Expression[] Children => new[] { _name, _content };
+
+    public override Item? EvaluateItem(DynamicContext context) =>
+        throw new XsltNotImplementedException("xsl:namespace outside an element constructor");
+
+    public override void Construct(DynamicContext context, ConstructionSink sink)
+    {
+        string prefix = (_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+        if (prefix.Length > 0 && (!ConstructorSupport.IsNCName(prefix) || prefix == "xmlns"))
+        {
+            throw XsltErrors.Error("XTDE0920", "'" + prefix + "' is not a valid namespace prefix.");
+        }
+
+        if (!sink.StartTagOpen)
+        {
+            throw XsltErrors.Error("XTDE0410", "A namespace node cannot follow other content of an element.");
+        }
+
+        string uri = ValueOfExpression.Join(context, _content, _defaultSeparator);
+        if (prefix.Length > 0 && uri.Length == 0)
+        {
+            throw XsltErrors.Error("XTDE0930", "A namespace node with a prefix needs a non-empty URI.");
+        }
+
+        sink.DeclareNamespace(prefix, uri);
+    }
+}
+
+/// <summary><c>xsl:message</c> (XSLT 2.0 §17): hands the content to the message handler, and stops the transformation if it terminates.</summary>
+internal sealed class MessageExpression : Expression
+{
+    private readonly Expression _content;
+    private readonly Expression? _terminate;
+
+    public MessageExpression(Expression content, Expression? terminate)
+    {
+        _content = content;
+        _terminate = terminate;
+    }
+
+    public override Expression[] Children => _terminate is null ? new[] { _content } : new[] { _content, _terminate };
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        Item[] content = _content.Iterate(context).ToArray();
+        context.TraceHandler?.Invoke("xsl:message", content);
+        if (_terminate is not null)
+        {
+            string value = (_terminate.EvaluateItem(context)?.GetStringValue() ?? "no").Trim();
+            if (value is "yes" or "true" or "1")
+            {
+                throw XsltErrors.Error("XTMM9000", "Processing terminated by xsl:message.");
+            }
+
+            if (value is not ("no" or "false" or "0"))
+            {
+                throw XsltErrors.Error("XTDE0030", "The terminate value '" + value + "' is not yes or no.");
+            }
+        }
+
+        return SequenceIterator.Empty;
+    }
+}
+
+/// <summary><c>xsl:call-template</c> (XSLT 2.0 §10.1): evaluates a named template in the focus of the caller.</summary>
+internal sealed class CallTemplateExpression : Expression
+{
+    private readonly string _name;
+    private readonly Dictionary<string, NamedTemplate> _templates;
+    private readonly WithParam[] _params;
+
+    public CallTemplateExpression(string name, Dictionary<string, NamedTemplate> templates, WithParam[] parameters)
+    {
+        _name = name;
+        _templates = templates;
+        _params = parameters;
+    }
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        if (!_templates.TryGetValue(_name, out NamedTemplate? template))
+        {
+            throw XsltErrors.Error("XTDE0040", "There is no template named " + _name + ".");
+        }
+
+        var results = new List<Item>();
+        TemplateEntry.Invoke(context, template.Body, WithParam.Evaluate(_params, context), null, 0, 0, results);
+        return SequenceIterator.Of(results.ToArray());
+    }
+}

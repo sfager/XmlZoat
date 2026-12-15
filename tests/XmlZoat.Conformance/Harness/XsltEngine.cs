@@ -47,6 +47,23 @@ public sealed class XsltEngine : ITestEngine
                 transformer.WithInitialMode(modeName);
             }
 
+            foreach (XElement parameter in (testCase.Environment?.Element.Elements().Where(e => e.Name.LocalName == "param") ?? Enumerable.Empty<XElement>()).Concat(test.Elements().Where(e => e.Name.LocalName == "param")))
+            {
+                if (((string?)parameter.Attribute("static"))?.Trim() is "yes" or "true")
+                {
+                    return EngineResult.NotImplemented("Static parameters are XSLT 3.0.");
+                }
+
+                if (QName(parameter, "name") is { } parameterName && (string?)parameter.Attribute("select") is { } select)
+                {
+                    var parameterContext = new StaticContext();
+                    CompiledExpression compiled = XPathCompiler.Compile(select, parameterContext);
+                    transformer.WithParameter(parameterName, XdmValue.From(compiled.Evaluate(compiled.CreateDynamicContext())));
+                }
+            }
+
+            var messages = new List<Item[]>();
+            transformer.WithMessageHandler(m => messages.Add(m.ToItems()));
             XdmNode? source = null;
             XElement? sourceElement = testCase.Environment?.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "source" && ((string?)e.Attribute("role") is "." or null));
             if (sourceElement?.Elements().FirstOrDefault(e => e.Name.LocalName == "content") is { } content)
@@ -67,7 +84,7 @@ public sealed class XsltEngine : ITestEngine
                 serialized = XmlZoat.Serialization.Serializer.ToString(new Item[] { result.Item }, XmlZoat.Serialization.SerializationOptions.FromParameters(new List<KeyValuePair<string, string>>()));
             }
 
-            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized });
+            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized, Messages = messages });
         }
         catch (XsltNotImplementedException ex)
         {
@@ -89,6 +106,8 @@ public sealed class XsltEngine : ITestEngine
             {
                 case ValueAssertion value:
                     return CheckValue(value, outcome);
+                case OtherAssertion { Kind: "assert-message" }:
+                    return CheckMessages(assertion, outcome, testCase);
                 case XmlAssertion xml when xml.Element.Name.LocalName == "assert-xml":
                     return CheckXml(xml, outcome);
                 case XmlAssertion serialization when serialization.Element.Name.LocalName == "assert-serialization":
@@ -103,6 +122,32 @@ public sealed class XsltEngine : ITestEngine
         {
             return "Evaluating the assertion raised " + ex.ErrorCode.LocalName + ": " + ex.Message;
         }
+    }
+
+    /// <summary>An <c>assert-message</c> holds if some message satisfies every assertion inside it.</summary>
+    private string? CheckMessages(Assertion assertion, Outcome outcome, ConformanceTestCase testCase)
+    {
+        var inner = assertion.Element.Elements().Select(e => Assertion.Parse(e, testCase.BaseDirectory)).ToList();
+        foreach (Item[] message in outcome.Messages)
+        {
+            var asResult = new Outcome(message) { Serialized = string.Join(" ", message.Select(i => i.GetStringValue())) };
+            bool all = true;
+            foreach (Assertion a in inner)
+            {
+                if (Check(a, EngineResult.Success(asResult), testCase) is not null)
+                {
+                    all = false;
+                    break;
+                }
+            }
+
+            if (all)
+            {
+                return null;
+            }
+        }
+
+        return "No message satisfied the assert-message assertions (" + outcome.Messages.Count + " messages).";
     }
 
     /// <summary>The directory the stylesheet modules and source documents of a test may be read from: the root of the suite.</summary>
@@ -245,5 +290,7 @@ public sealed class XsltEngine : ITestEngine
         public Item[] Items { get; }
 
         public string? Serialized { get; init; }
+
+        public List<Item[]> Messages { get; init; } = new();
     }
 }

@@ -237,6 +237,13 @@ internal sealed class DynamicContext
         }
     }
 
+    /// <summary>Supplies the value of the variable at <paramref name="index"/> before anything reads it, such as a stylesheet parameter the caller set.</summary>
+    internal void PresetGlobal(int index, Item[] items)
+    {
+        _globalValues![index] = new SequenceValue(items);
+        _globalState![index] = 2;
+    }
+
     /// <summary>The value of a prolog variable, evaluated on first use. A variable that depends on itself is XQST0054.</summary>
     internal Item[] GetGlobal(int index)
     {
@@ -248,7 +255,7 @@ internal sealed class DynamicContext
 
         if (_globalState[index] == 1)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.XQST0054, "The variable $" + definition.Name.LocalName + " depends on itself.");
+            throw ErrorCodes.CreateException(definition.CircularityError ?? ErrorCodes.XQST0054, "The variable $" + definition.Name.LocalName + " depends on itself.");
         }
 
         Item[] items;

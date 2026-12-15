@@ -92,15 +92,19 @@ internal sealed class TemplateRule
 /// <summary>The compiled content of a template and the frame size it needs.</summary>
 internal sealed class TemplateBody
 {
-    public TemplateBody(Expression expression, int slotCount)
+    public TemplateBody(Expression expression, int slotCount, TemplateParam[]? parameters = null)
     {
         Expression = expression;
         SlotCount = slotCount;
+        Params = parameters ?? Array.Empty<TemplateParam>();
     }
 
     public Expression Expression { get; }
 
     public int SlotCount { get; }
+
+    /// <summary>The <c>xsl:param</c> declarations, in order; each is bound before the body runs.</summary>
+    public TemplateParam[] Params { get; }
 }
 
 /// <summary>The template rules of one mode, best first.</summary>

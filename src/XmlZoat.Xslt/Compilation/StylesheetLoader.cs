@@ -140,6 +140,11 @@ internal sealed class StylesheetLoader
         }
 
         bool inText = element.IsXslNamed("text");
+
+        // Whitespace kept by xml:space="preserve" is still dropped where the element cannot hold text, and before the
+        // xsl:param, xsl:sort and xsl:with-param elements that must come first (XSLT 2.0 §4.3, §6.1, §9.2).
+        bool holdsText = !(element.IsXsl && NoTextContent.Contains(element.LocalName));
+        XslText? pendingWhitespace = null;
         foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
         {
             switch (child.NodeKind)
@@ -148,23 +153,56 @@ internal sealed class StylesheetLoader
                     XslElement? read = ReadElement(child, element, element.BaseUri, preserveSpace);
                     if (read is not null)
                     {
+                        if (pendingWhitespace is not null && !(read.IsXsl && read.LocalName is "param" or "sort" or "with-param"))
+                        {
+                            element.AddChild(pendingWhitespace);
+                        }
+
+                        pendingWhitespace = null;
                         element.AddChild(read);
                     }
 
                     break;
                 case NodeKind.Text:
                     string text = child.GetStringValue();
-                    if (preserveSpace || inText || !IsWhitespace(text))
+                    if (!IsWhitespace(text) || inText)
                     {
+                        if (pendingWhitespace is not null)
+                        {
+                            element.AddChild(pendingWhitespace);
+                            pendingWhitespace = null;
+                        }
+
                         element.AddChild(new XslText(text));
+                    }
+                    else if (preserveSpace && holdsText)
+                    {
+                        if (pendingWhitespace is not null)
+                        {
+                            element.AddChild(pendingWhitespace);
+                        }
+
+                        pendingWhitespace = new XslText(text);
                     }
 
                     break;
             }
         }
 
+        if (pendingWhitespace is not null)
+        {
+            element.AddChild(pendingWhitespace);
+        }
+
         return element;
     }
+
+    private static readonly HashSet<string> NoTextContent = new(StringComparer.Ordinal)
+    {
+        "stylesheet", "transform", "apply-templates", "call-template", "choose", "analyze-string", "attribute-set", "character-map",
+        "apply-imports", "next-match", "perform-sort", "decimal-format", "import", "include", "import-schema", "key", "namespace-alias",
+        "output", "output-character", "preserve-space", "strip-space",
+    };
 
     private static XslElement Rebase(XslElement element, string xmlBase, string? current)
     {

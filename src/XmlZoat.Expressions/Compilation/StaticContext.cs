@@ -233,6 +233,18 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Which XSD version governs casts.</summary>
     public XsdVersion XsdVersion { get; set; } = XsdVersion.Xsd11;
 
+    /// <summary>Variables a host (such as an XSLT stylesheet) declares for every expression. They are read through the dynamic context rather than a frame slot, so functions and templates see them, and they are evaluated on first use.</summary>
+    internal List<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable> HostGlobals { get; } = new();
+
+    internal List<int> HostGlobalCodes { get; } = new();
+
+    /// <summary>Declares a host global variable; its index in <see cref="HostGlobals"/> is the index <c>DynamicContext.SetGlobals</c> must use.</summary>
+    internal void DeclareHostGlobal(XdmQName name, XmlZoat.Expressions.Runtime.Nodes.GlobalVariable variable)
+    {
+        HostGlobals.Add(variable);
+        HostGlobalCodes.Add(NamePool.Shared.Allocate(name.NamespaceUri, name.LocalName));
+    }
+
     /// <summary>The variables the host supplies, in slot order. Their slots come first in the frame.</summary>
     public IReadOnlyList<ExternalVariable> ExternalVariables => _externals;
 

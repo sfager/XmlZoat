@@ -24,6 +24,9 @@ internal sealed class ConstructionSettings
     /// <summary><c>declare copy-namespaces no-inherit</c>: a copied element does not gain the namespaces in scope on its new parent.</summary>
     public bool InheritNamespaces { get; init; } = true;
 
+    /// <summary>XSLT instead of XQuery rules for attributes: a repeated attribute replaces the earlier one, and one added after other content is XTDE0410 (XSLT 2.0 §5.7.1).</summary>
+    public bool XsltAttributes { get; init; }
+
     /// <summary>The static base URI, which becomes the base URI of a constructed tree.</summary>
     public string? BaseUri { get; init; }
 }
@@ -55,6 +58,9 @@ internal sealed class ConstructionSink : IXdmEventSink
         _inner = inner;
         _settings = settings;
     }
+
+    /// <summary>Whether an element's start tag is still open, so attributes and namespaces can be added.</summary>
+    public bool StartTagOpen => _startTagOpen;
 
     /// <summary>Whether any node has been written.</summary>
     public bool Produced { get; private set; }
@@ -128,12 +134,16 @@ internal sealed class ConstructionSink : IXdmEventSink
         bool standalone = _nodeDepth == 0;
         if (!standalone && _kinds[_kinds.Count - 1] == DocumentKind)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The content of a document node cannot contain an attribute node.");
+            throw ErrorCodes.CreateException(
+                _settings.XsltAttributes ? new XdmQName("err", NamespaceUris.Err, "XTDE0420") : ErrorCodes.XPTY0004,
+                "The content of a document node cannot contain an attribute node.");
         }
 
         if (!standalone && !_startTagOpen)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.XQTY0024, "An attribute node cannot follow other content in an element or document.");
+            throw ErrorCodes.CreateException(
+                _settings.XsltAttributes ? new XdmQName("err", NamespaceUris.Err, "XTDE0410") : ErrorCodes.XQTY0024,
+                "An attribute node cannot follow other content in an element or document.");
         }
 
         Produced = true;
@@ -568,7 +578,7 @@ internal abstract class ConstructorExpression : Expression
 
     public override Item? EvaluateItem(DynamicContext context)
     {
-        var builder = new TreeBuilder(fragment: true, _kind is NodeKind.Element or NodeKind.Document ? Settings.BaseUri : null);
+        var builder = new TreeBuilder(fragment: true, _kind is NodeKind.Element or NodeKind.Document ? Settings.BaseUri : null) { ReplaceDuplicateAttributes = Settings.XsltAttributes };
         var sink = new ConstructionSink(builder, Settings);
         Construct(context, sink);
         if (!sink.Produced)
