@@ -6,9 +6,9 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15294 | 39 | 39 | 2026-12-08 |
-| QT3 | `XQ10` | 21483 | 511 | 511 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 0 | 6298 | 6298 | 2026-12-06 |
+| QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
+| QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
+| XSLT test suite | XSLT 2.0 | 1108 | 5190 | 5190 | 2026-12-14 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -253,3 +253,29 @@ Fixed in this slice:
 | XQuery 3.0 syntax (`group by`, `!`, one-argument `string-join`) | Not in XQuery 1.0. |
 
 Phase 4 exit criterion: QT3 `XQ10` passes except for the tests that depend on a schema or on static typing, and the other failures are recorded above.
+
+## XSLT 2.0 (Phase 5)
+
+`tests/expected-failures.txt` lists the XSLT 2.0 run as one wildcard (`xslt/xslt20/*`) until the close-out slice narrows it to exact ids; a wildcard tolerates tests that pass. Tests that need a feature a later slice builds report "Not implemented", not a made-up error code, so they cannot pass by accident.
+
+### Slice 1: foundation
+
+`XsltExecutable.Compile` (text) and `XsltExecutable.Load` (an absolute URI through `XsltOptions.Resolver`) compile a stylesheet; `CreateTransformer()` gives a single-threaded `XsltTransformer` with `WithInitialMode`, `WithInitialTemplate`, `Transform` (the principal result as a document node) and `TransformToString`. XSLT 2.0 passes 1,108 of 6,298 applicable tests; the rest wait for later slices.
+
+| Area | Behaviour |
+| --- | --- |
+| Modules | The loader strips whitespace-only text (except in `xsl:text` and under `xml:space="preserve"`), drops comments and processing instructions, honours `xml:base`, evaluates `use-when`, and turns a simplified stylesheet into `xsl:stylesheet` with a template matching `/`. `xsl:include` and `xsl:import` resolve through the resolver, with cycles XTSE0180 and a late `xsl:import` XTSE0200. |
+| Import precedence | Imported modules get lower precedence than the importing module; included declarations share the including module's precedence. |
+| Patterns | A match pattern is parsed as XPath and checked against the pattern grammar (XTSE0340). A node matches if the pattern, evaluated with some ancestor-or-self as the context item, selects it; a single child or attribute step is decided from the node alone. Default priorities follow §6.4, and a union splits into alternatives that each have their own priority. |
+| Template rules | A mode's rules are ordered by import precedence, then priority, then position (later wins, the recovery §6.4 allows). The built-in rules of §6.6 apply when no rule matches. `mode="#all"` and several modes per template work. |
+| Instructions | Literal result elements (with attribute value templates, namespace copying and `exclude-result-prefixes`), `xsl:text`, `xsl:value-of` (with `separator`) and `xsl:apply-templates` (`select` and `mode`). |
+| Static errors | XTSE0010, 0120, 0130, 0150, 0165, 0180, 0200, 0340, 0350, 0370, 0500, 0530, 0550, 0660, 0808. |
+
+**Deviations and limits.**
+
+| Area | Reason |
+| --- | --- |
+| `xsl:output` | The declaration is accepted but not used yet, so the result is serialized with the default XML parameters. Slice 6 applies it. |
+| Everything else in the instruction set | Raises "not implemented" in the harness: `xsl:param`, `xsl:variable`, `xsl:sort`, `xsl:with-param`, `mode="#current"`, and `disable-output-escaping`, among others, arrive in slices 2 to 6. |
+| `use-when` | Evaluated with the standard function library only. `system-property`, `element-available` and the other static functions arrive with slice 4. |
+| Initial parameters, packages, `xsl:initial-function` | The harness skips tests that use them. |

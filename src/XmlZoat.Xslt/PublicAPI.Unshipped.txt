@@ -1,1 +1,18 @@
 #nullable enable
+static XmlZoat.Xslt.XsltExecutable.Compile(string! stylesheet, XmlZoat.Xslt.XsltOptions? options = null) -> XmlZoat.Xslt.XsltExecutable!
+static XmlZoat.Xslt.XsltExecutable.Load(string! absoluteUri, XmlZoat.Xslt.XsltOptions? options = null) -> XmlZoat.Xslt.XsltExecutable!
+XmlZoat.Xslt.XsltExecutable
+XmlZoat.Xslt.XsltExecutable.CreateTransformer() -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltOptions
+XmlZoat.Xslt.XsltOptions.BaseUri.get -> string?
+XmlZoat.Xslt.XsltOptions.BaseUri.set -> void
+XmlZoat.Xslt.XsltOptions.CollectionResolver.get -> XmlZoat.ICollectionResolver?
+XmlZoat.Xslt.XsltOptions.CollectionResolver.set -> void
+XmlZoat.Xslt.XsltOptions.Resolver.get -> XmlZoat.IResourceResolver?
+XmlZoat.Xslt.XsltOptions.Resolver.set -> void
+XmlZoat.Xslt.XsltOptions.XsltOptions() -> void
+XmlZoat.Xslt.XsltTransformer
+XmlZoat.Xslt.XsltTransformer.Transform(XmlZoat.XdmNode? source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> XmlZoat.XdmNode!
+XmlZoat.Xslt.XsltTransformer.TransformToString(XmlZoat.XdmNode? source, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> string!
+XmlZoat.Xslt.XsltTransformer.WithInitialMode(XmlZoat.XdmQName? mode) -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltTransformer.WithInitialTemplate(XmlZoat.XdmQName? name) -> XmlZoat.Xslt.XsltTransformer!
