@@ -178,7 +178,7 @@ internal static partial class StandardFunctions
     }
 
     /// <summary>The base URI of a node (XDM 1.0 §6.1.5 and xml:base): the nearest <c>xml:base</c> resolved against the enclosing base, else the document URI.</summary>
-    private static string? NodeBaseUri(NodeItem node)
+    internal static string? NodeBaseUri(NodeItem node)
     {
         if (node.IsNamespace)
         {

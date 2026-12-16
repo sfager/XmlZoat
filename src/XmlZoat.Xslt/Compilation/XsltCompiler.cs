@@ -38,6 +38,7 @@ internal sealed partial class XsltCompiler
         _resolver = resolver;
         _loader = new StylesheetLoader(resolver, EvaluateUseWhen);
         _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, XsltAttributes = true };
+        RegisterXsltFunctions();
     }
 
     public XsltProgram CompileText(string stylesheet, string? baseUri)
@@ -140,6 +141,8 @@ internal sealed partial class XsltCompiler
     private XsltProgram Compile()
     {
         DeclareGlobals();
+        DeclareFunctions();
+        DeclareDecimalFormats();
         int order = 0;
         var allModeRules = new List<KeyValuePair<PatternAlternative, TemplateRule>>();
         foreach (XslElement declaration in _declarations)
@@ -172,6 +175,14 @@ internal sealed partial class XsltCompiler
                 case "variable":
                 case "param":
                     CompileGlobal(declaration);
+                    break;
+                case "function":
+                    CompileFunction(declaration);
+                    break;
+                case "key":
+                    CompileKey(declaration);
+                    break;
+                case "decimal-format":
                     break;
                 default:
                     throw new XsltNotImplementedException("xsl:" + declaration.LocalName);
@@ -365,9 +376,11 @@ internal sealed partial class XsltCompiler
         {
             AstNode alternative = alternatives[i];
             CheckPattern(alternative, text);
-            CompiledExpression compiled = XPathCompiler.Compile(alternative, CreateStaticContext(at));
+            StaticContext context = CreateStaticContext(at);
+            int currentSlot = text.IndexOf("current", StringComparison.Ordinal) >= 0 ? context.DeclareVariable(CurrentName) : -1;
+            CompiledExpression compiled = XPathCompiler.Compile(alternative, context);
             scope.Note(compiled.SlotCount);
-            result[i] = new PatternAlternative(compiled.Root, compiled.SlotCount, DefaultPriority(alternative));
+            result[i] = new PatternAlternative(compiled.Root, compiled.SlotCount, DefaultPriority(alternative), currentSlot);
         }
 
         return result;
@@ -467,9 +480,10 @@ internal sealed partial class XsltCompiler
 
     // ---- Static contexts and use-when ----
 
-    private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null)
+    private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null, bool useWhen = false)
     {
-        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri };
+        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri, Functions = useWhen ? _useWhenFunctions : _functions };
+        _defaultNamespace = at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) ? defaultNamespace : string.Empty;
 
         // An XSLT expression sees only the namespaces in scope on the stylesheet element (XSLT 2.0 §5.2), not the XQuery predeclared ones.
         foreach (string predeclared in Predeclared)
@@ -518,16 +532,21 @@ internal sealed partial class XsltCompiler
 
     private bool EvaluateUseWhen(XslElement at, string expression)
     {
-        CompiledExpression compiled = XPathCompiler.Compile(expression, CreateStaticContext(at));
+        CompiledExpression compiled = XPathCompiler.Compile(expression, CreateStaticContext(at, null, useWhen: true));
         DynamicContext context = compiled.CreateDynamicContext();
         return compiled.Root.EffectiveBooleanValue(context);
     }
 
     private Expression Xpath(XslElement at, string text, TemplateScope scope)
     {
-        CompiledExpression compiled = XPathCompiler.Compile(text, CreateStaticContext(at, scope));
+        StaticContext context = CreateStaticContext(at, scope);
+
+        // An expression that calls current() records its context item in one more frame slot, after the variables in scope.
+        bool usesCurrent = text.IndexOf("current", StringComparison.Ordinal) >= 0;
+        int currentSlot = usesCurrent ? context.DeclareVariable(CurrentName) : -1;
+        CompiledExpression compiled = XPathCompiler.Compile(text, context);
         scope.Note(compiled.SlotCount);
-        return compiled.Root;
+        return usesCurrent ? new CurrentBindingExpression(currentSlot, compiled.Root) : compiled.Root;
     }
 
     // ---- Sequence constructors (XSLT 2.0 §5.7) ----
@@ -538,32 +557,44 @@ internal sealed partial class XsltCompiler
     private Expression CompileSequenceFrom(IReadOnlyList<XslNode> children, int start, TemplateScope scope)
     {
         var parts = new List<Expression>(children.Count - start);
-        for (int i = start; i < children.Count; i++)
+        bool tail = _tail;
+        try
         {
-            if (children[i] is XslElement { IsXsl: true, LocalName: "variable" } variable)
+            for (int i = start; i < children.Count; i++)
             {
-                XdmQName name = BindingName(variable);
-                Expression value = CompileBinding(variable, scope, "XTTE0570", "the variable $" + name.LocalName, out SequenceType? type);
-                int slot = scope.Push(name, type);
-                Expression rest;
-                try
+                if (children[i] is XslElement { IsXsl: true, LocalName: "variable" } variable)
                 {
-                    rest = CompileSequenceFrom(children, i + 1, scope);
-                }
-                finally
-                {
-                    scope.Pop();
+                    XdmQName name = BindingName(variable);
+                    _tail = false;
+                    Expression value = CompileBinding(variable, scope, "XTTE0570", "the variable $" + name.LocalName, out SequenceType? type);
+                    int slot = scope.Push(name, type);
+                    Expression rest;
+                    try
+                    {
+                        _tail = tail;
+                        rest = CompileSequenceFrom(children, i + 1, scope);
+                    }
+                    finally
+                    {
+                        scope.Pop();
+                    }
+
+                    parts.Add(new LetExpression(slot, value, rest));
+                    break;
                 }
 
-                parts.Add(new LetExpression(slot, value, rest));
-                break;
+                // Only the last instruction of a sequence can be a tail call (XSLT 2.0 §10.3).
+                _tail = tail && i == children.Count - 1;
+                Expression? compiled = CompileNode(children[i], scope);
+                if (compiled is not null)
+                {
+                    parts.Add(compiled);
+                }
             }
-
-            Expression? compiled = CompileNode(children[i], scope);
-            if (compiled is not null)
-            {
-                parts.Add(compiled);
-            }
+        }
+        finally
+        {
+            _tail = tail;
         }
 
         return parts.Count == 0 ? ConstantExpression.Empty : parts.Count == 1 ? parts[0] : new SequenceExpression(parts.ToArray());
@@ -571,6 +602,8 @@ internal sealed partial class XsltCompiler
 
     private Expression? CompileNode(XslNode node, TemplateScope scope)
     {
+        bool tail = _tail;
+        _tail = false;
         if (node is XslText text)
         {
             return TextOf(text.Text);
@@ -591,7 +624,16 @@ internal sealed partial class XsltCompiler
             case "apply-templates":
                 return CompileApplyTemplates(element, scope);
             default:
-                return CompileInstruction(element, scope);
+                // The instructions that pass on the result of their last child pass on tail position too.
+                _tail = tail && element.LocalName is "if" or "choose" or "sequence";
+                try
+                {
+                    return CompileInstruction(element, scope);
+                }
+                finally
+                {
+                    _tail = false;
+                }
         }
     }
 

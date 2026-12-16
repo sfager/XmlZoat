@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 3144 | 3154 | 3154 | 2026-12-15 |
+| XSLT test suite | XSLT 2.0 | 3664 | 2634 | 2634 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -299,7 +299,7 @@ XSLT 2.0 passes 2,803 of 6,298 applicable tests (slice 1: 1,108). The tests that
 | `construct-node-018` to `020`, `match-249`, `match-251`, `message-0304` | An `xsl:value-of` or `xsl:text` that produces the empty string should give a zero-length text node (§11.4.2, §11.4.1). The tree model has no empty text nodes, so the instruction gives the empty sequence, and a variable declared `as="text()"` raises XTTE0570. The same limit is recorded for XQuery `text {''}`. |
 | `xsl:sort` `lang` and `case-order` | Accepted and ignored; strings compare by the codepoint collation unless `collation` names another. Tests that depend on a language collation fail. |
 | `inherit-namespaces="no"`, `type`, `validation="strict"` and `"lax"`, `xsl:namespace` that is not inside an element | Raise "not implemented" in the harness; the schema phases and later slices build them. |
-| Deep recursion | `xsl:call-template` and `xsl:apply-templates` recurse on the .NET stack and stop at the 1,000-level depth guard (FOER0000), so `call-template-1002` fails. Tail calls through the trampoline arrive with `xsl:function` in slice 4. |
+| Deep recursion | `xsl:call-template` and `xsl:apply-templates` recurse on the .NET stack and stop at the 1,000-level depth guard (FOER0000), so `call-template-1002` fails. Slice 4 adds tail calls for `xsl:function` only. |
 | Documents with DTD entity declarations (`copy-1201`, `copy-1202`, `docbook-002`, `whitespace-011`) | The source parser does not read the internal DTD subset; these tests fail with FODC0002. |
 
 ### Slice 3: modes, tunnel parameters, next-match, apply-imports, whitespace and attribute sets
@@ -330,3 +330,38 @@ XSLT 2.0 passes 3,144 of 6,298 applicable tests (slice 2: 2,803), with no test t
 | `strip-space-003`, `-005`, `-025` | The tests use XPath 3.0 (`!` in the assertion, `Q{}` names). |
 | `strip-space-007` to `-009` | Need a schema (types decide which elements have element-only content). |
 | `call-template-1002` | The 1,000-level guard from slice 2 still applies. |
+
+### Slice 4: functions, keys and the XSLT function library
+
+XSLT 2.0 passes 3,664 of 6,298 applicable tests (slice 3: 3,144), with no test that passed before failing now. XP20 and XQ10 are unchanged. The tests that remain need a later slice (`xsl:number`, `xsl:for-each-group`, `xsl:analyze-string`, `xsl:result-document`, `xsl:character-map`, `xsl:namespace-alias`, `xsl:perform-sort`, `format-date`, `unparsed-text`), `xsl:import-schema`, backwards-compatible mode (slice 7) or packages.
+
+| Area | Behaviour |
+| --- | --- |
+| `xsl:function` | A stylesheet function is registered, with its signature, before any expression compiles, so any function can call any other (§10.3). Its name must be in a namespace (XTSE0740); the parameters take `as` and nothing else (`tunnel` is XTSE0020, `required` is XTSE0090 as XSLT 2.0 has neither), and two functions with one name and arity at the same import precedence are XTSE0770 (a lower precedence is hidden). `override` is validated and otherwise ignored. Arguments are converted to the declared types (XTTE0790) and the result to `as` (XTTE0780) by the function conversion rules. A call runs in a new frame with no focus, no current template rule and no tunnel parameters; it sees global variables and keys. |
+| Tail calls | A call is a tail call when it is the `xsl:sequence select` that is the last instruction of a function body, directly or through `xsl:if`, `xsl:choose` and `xsl:variable`, and the callee's `as` is the same text as the caller's. The call returns a request and the running call loops, so a tail recursion of any depth runs in constant stack and constant depth (a 100,000-deep recursion is a unit test). Output the body produced before the tail call stays in front of what the callee returns. Any other recursion goes through the 1,000-level depth guard (FOER0000). |
+| `xsl:key`, `key()` | Declarations of one name add up (XTSE1220 if their collations differ; XTSE1205 for `use` with content, or neither). `match` is a pattern; `use` or the content gives the key values, each atomized item being one value. The index of a tree is built the first time `key()` needs it, from the document node (or the node of the third argument, searching only its subtree, §16.4) down, including attributes, and is kept in the run's `RunState` so the executable stays immutable. Values are compared as `eq` does: numbers by value, strings and untyped values as strings under the key's collation (a non-codepoint collation scans), booleans, and every other type through the value comparer (so `xs:dateTime` values with different timezones that are the same instant are equal); values that cannot be compared are unequal. A key that needs itself to be built is XTDE0640; an unknown name is XTDE1260; no context node, or a tree not rooted at a document node, is XTDE1270. `key()` can be used in a pattern. |
+| `current()` | An expression that mentions `current` records the context item when it starts, in a frame slot of its own, and `current()` reads it, so it is the outer item inside predicates, sort keys and attribute value templates. In a match pattern it is the node being matched. With no context item it is XTDE1360. |
+| `document()`, `doc()` | `document(uris, base?)` resolves each URI against the base URI of the node that gave it, of the second argument, or of the stylesheet element that contains the call (`xml:base` counts); a fragment identifier selects the element with that ID. It loads through the same document pool as `fn:doc`, so both return the same node, and an error from loading is the `fn:doc` error. `doc()` in a stylesheet also resolves against the base URI of the calling element. Both apply `xsl:strip-space` and `xsl:preserve-space` to the document, once per run. `document('')` is the stylesheet module that contains the call. |
+| `static-base-uri()` | The base URI of the stylesheet element that contains the call, not of the executable. |
+| `generate-id` | `t<tree>e<node>` for an element, text, comment, processing instruction or document node, `t<tree>a<n>` for an attribute and `t<tree>n<element>_<n>` for a namespace node: unique per node within a run, the same for the same node, and an NCName. Two runs may give a node different ids because trees are numbered as they are made. |
+| `system-property` | `xsl:version` 2.0, `xsl:vendor` and `xsl:product-name` XmlZoat, `xsl:vendor-url`, `xsl:product-version` (the assembly version), `xsl:is-schema-aware` no, `xsl:supports-serialization` yes, `xsl:supports-backwards-compatibility` yes, `xsl:supports-namespace-axis` yes; any other name gives the zero-length string. |
+| `function-available`, `element-available`, `type-available` | `function-available` knows the core functions, the XSLT functions, the stylesheet's own functions (by arity) and the constructor functions of concrete atomic types; `element-available` the elements the processor supports (an unprefixed name has the default namespace of the call, §18.1) and `type-available` the built-in atomic types. In `use-when` only the core functions, `system-property` and these three are visible (§3.12). |
+| `xsl:decimal-format`, `format-number` | Declarations of one name are merged property by property: the value from the highest import precedence wins, and two declarations of that precedence that disagree are XTSE1290. A property is one character (XTSE0020), `zero-digit` is a digit with value zero (XTSE1295) and the seven picture characters are distinct (XTSE1300). `format-number` follows §16.4.2: at most one pattern separator, one decimal separator and one percent or per-mille sign per sub-picture, at least one digit, no `0` before `#` in the integer part or `#` before `0` in the fractional part, no passive character between the digits, no adjacent or trailing grouping separators (XTDE1310); an unknown format name is XTDE1280. Integers and decimals are formatted exactly, a double through the shortest decimal that reads back as the same double (so `1E25` is a 1 and twenty-five zeros). Rounding is half to even. Grouping repeats if the picture's separators are at multiples of the first one, and otherwise is exactly as written (`###,##0,00.00` gives `9876,543,21.00`). A negative number uses the second sub-picture if there is one, and otherwise the minus sign and the first. |
+| `unparsed-entity-uri`, `unparsed-entity-public-id` | The source parser does not keep the unparsed entities of a DTD, so no entity is declared and both functions give the zero-length string. |
+
+**Deviations and limits.**
+
+| Test or area | Reason |
+| --- | --- |
+| `function-0302` | Uses `||`, an XPath 3.0 operator. |
+| `function-1009` | Expects zero-length text nodes from `xsl:text` and `xsl:value-of`; the tree model has none (the slice 2 limit). |
+| `function-1902` | Uses `expand-text`, an XSLT 3.0 attribute. |
+| `function-2002` | Expects `current-group`, `regex-group`, `format-date` and the other 2.0 functions that slices 5 and 6 add to report `true`. |
+| `format-number-014`, `-035`, `-038` to `-041` | Need backwards-compatible mode (`version="1.0"` converts a string to NaN); slice 7. |
+| `format-number-050`, `-051` | Use decimal-format characters outside the Basic Multilingual Plane; the format keeps UTF-16 code units. |
+| `format-number-070` | An XSLT 3.0 stylesheet; the catalog names an initial template `main` that it does not declare. |
+| `unparsed-entity-01`, `-02`, `-05`, `-06`, `-11`, `-50` | Need the DTD's unparsed entities, which the parser does not keep. |
+| `catalog-004`, `-012` | Need internal DTD entity declarations (as `include-0101`). |
+| `base-uri-002`, `-003`, `-006`, `-013`, `-014`, `-016`, `-024`, `-025`, `-028` to `-042`, `-046` to `-048` | `base-uri()` of nodes built from the stylesheet (literal result elements and `xsl:copy-of` of them, `xml:base` on declarations and instructions) does not follow the stylesheet's `xml:base`; only `static-base-uri()` and the URIs `document()` and `doc()` resolve do. |
+| `element-available` | Reports every element the processor supports, declarations such as `xsl:key` included, because `function-0302` expects `xsl:key` to be available; XSLT 2.0 §18.1 speaks of instructions only. |
+| `document()` errors | An error from loading a document is signalled as the `fn:doc` error (FODC0002), which §16.1 allows; the other permitted behaviour, ignoring the URI, is not offered. |

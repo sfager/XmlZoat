@@ -28,6 +28,12 @@ internal sealed class XsltProgram
     /// <summary>The attribute sets (XSLT 2.0 §10.2).</summary>
     public AttributeSetTable AttributeSets { get; } = new();
 
+    /// <summary>The <c>xsl:key</c> declarations (XSLT 2.0 §16.3).</summary>
+    public KeyTable Keys { get; } = new();
+
+    /// <summary>The <c>xsl:decimal-format</c> declarations, resolved (XSLT 2.0 §16.4.1).</summary>
+    public DecimalFormatTable DecimalFormats { get; } = new();
+
     public Dictionary<string, NamedTemplate> NamedTemplates { get; } = new(System.StringComparer.Ordinal);
 
     public string? BaseUri { get; set; }

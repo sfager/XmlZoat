@@ -17,9 +17,11 @@ internal sealed class PatternAlternative
     private readonly Expression _expression;
     private readonly int _slotCount;
     private readonly AxisStepExpression? _simple;
+    private readonly int _currentSlot;
 
-    public PatternAlternative(Expression expression, int slotCount, double defaultPriority)
+    public PatternAlternative(Expression expression, int slotCount, double defaultPriority, int currentSlot = -1)
     {
+        _currentSlot = currentSlot;
         _expression = expression;
         _slotCount = slotCount;
         DefaultPriority = defaultPriority;
@@ -47,6 +49,13 @@ internal sealed class PatternAlternative
         }
 
         DynamicContext frame = context.CreateFrame(_slotCount);
+
+        // current() in a pattern is the node being matched (XSLT 2.0 §12.4.1).
+        if (_currentSlot >= 0)
+        {
+            frame.Variables[_currentSlot] = new SequenceValue(new Item[] { node });
+        }
+
         for (NodeItem? candidate = node; candidate is not null; candidate = candidate.Parent)
         {
             frame.SetFocus(candidate, 1, 1);

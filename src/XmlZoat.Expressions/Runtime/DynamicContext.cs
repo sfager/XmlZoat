@@ -192,13 +192,16 @@ internal sealed class DynamicContext
         _globalState = new byte[definitions.Length];
     }
 
+    /// <summary>State a host language keeps per invocation (XSLT: the current template rule, mode and tunnel parameters); copied into frames, reset for global variables.</summary>
+    internal object? Host { get; set; }
+
+    /// <summary>State a host language keeps for the whole run (XSLT: key indexes, generated identifiers); shared by every frame, never reset.</summary>
+    internal object? Shared { get; set; }
+
     /// <summary>
     /// Creates the context for one call of a user function: a fresh frame of <paramref name="slots"/> variables and no
     /// focus, sharing everything else (the clock, resolvers, document pool and prolog variables) with this one.
     /// </summary>
-    /// <summary>State a host language keeps per invocation (XSLT: the current template rule, mode and tunnel parameters); copied into frames, reset for global variables.</summary>
-    internal object? Host { get; set; }
-
     internal DynamicContext CreateFrame(int slots)
     {
         var frame = new DynamicContext(slots)
@@ -220,6 +223,7 @@ internal sealed class DynamicContext
         frame._globalDefinitions = _globalDefinitions;
         frame._globalValues = _globalValues;
         frame.Host = Host;
+        frame.Shared = Shared;
         frame._globalState = _globalState;
         return frame;
     }

@@ -26,7 +26,7 @@ internal static partial class StandardFunctions
     }
 
     /// <summary>Resolves a possibly relative URI against the static base URI and drops its fragment, or raises FODC0005.</summary>
-    private static string AbsoluteDocumentUri(DynamicContext c, string uri, XdmQName error)
+    internal static string AbsoluteDocumentUri(DynamicContext c, string uri, XdmQName error)
     {
         int hash = uri.IndexOf('#');
         if (hash >= 0)
@@ -73,7 +73,7 @@ internal static partial class StandardFunctions
         return slash < 0 || colon < slash;
     }
 
-    private static NodeItem? LoadDocument(DynamicContext c, string uri, bool failIfMissing)
+    internal static NodeItem? LoadDocument(DynamicContext c, string uri, bool failIfMissing)
     {
         string absolute = AbsoluteDocumentUri(c, uri, ErrorCodes.FODC0005);
         if (c.DocumentPool.TryGetValue(absolute, out NodeItem? cached))

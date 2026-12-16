@@ -295,7 +295,7 @@ internal sealed partial class XsltCompiler
         return result.ToArray();
     }
 
-    private Expression CompileNextRule(XslElement element, TemplateScope scope) =>
+    private NextRuleExpression CompileNextRule(XslElement element, TemplateScope scope) =>
         new NextRuleExpression(element.LocalName == "apply-imports", CompileWithParams(element, 0, scope));
 
     // ---- Sorting (XSLT 2.0 §13) ----
@@ -364,7 +364,7 @@ internal sealed partial class XsltCompiler
                 return new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
             case "fallback":
                 return null;
-            case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable":
+            case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias":
                 throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not allowed here.");
             default:
                 throw new XsltNotImplementedException("xsl:" + element.LocalName);
@@ -504,7 +504,20 @@ internal sealed partial class XsltCompiler
             }
         }
 
-        return select is null ? ConstantExpression.Empty : Xpath(element, select, scope);
+        if (select is null)
+        {
+            return ConstantExpression.Empty;
+        }
+
+        Expression selected = Xpath(element, select, scope);
+
+        // A call of a function whose result is converted like the caller's is a tail call (§10.3): the running call loops instead of recursing.
+        if (_tail && _currentFunction is { } caller && selected is XsltFunctionCall call && call.Function.ReturnTypeKey == caller.ReturnTypeKey)
+        {
+            call.MakeTail();
+        }
+
+        return selected;
     }
 
     private CopyOfExpression CompileCopyOf(XslElement element, TemplateScope scope)
@@ -667,7 +680,7 @@ internal sealed partial class XsltCompiler
     }
 
     /// <summary>Compiles the <c>use-attribute-sets</c> attribute of an instruction (<c>xsl:use-attribute-sets</c> on a literal result element) to the expression that yields the attributes, or null if there is none.</summary>
-    private Expression? UseAttributeSets(XslElement element, string attribute, bool inXslNamespace = false)
+    private UseAttributeSetsExpression? UseAttributeSets(XslElement element, string attribute, bool inXslNamespace = false)
     {
         string[]? names = AttributeSetNames(element, attribute, inXslNamespace);
         return names is null || names.Length == 0 ? null : new UseAttributeSetsExpression(names, _program.AttributeSets);
