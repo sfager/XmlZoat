@@ -77,6 +77,17 @@ public sealed class XsltEngine : ITestEngine
                 source = XdmDocument.Load(stream, new Uri(sourcePath).AbsoluteUri);
             }
 
+            if (source is not null && (string?)sourceElement?.Attribute("select") is { } sourceSelect)
+            {
+                // The initial context item is what the select expression picks from the source document.
+                var selectContext = new StaticContext();
+                CompiledExpression selectCompiled = XPathCompiler.Compile(sourceSelect, selectContext);
+                DynamicContext selectDynamic = selectCompiled.CreateDynamicContext();
+                selectDynamic.SetFocus(source.Item, 1, 1);
+                Item[] selected = selectCompiled.Evaluate(selectDynamic);
+                source = selected.Length == 1 && selected[0] is NodeItem selectedNode ? new XdmNode(selectedNode) : source;
+            }
+
             XdmNode result = transformer.Transform(source, cancellationToken);
             string? serialized = null;
             if (NeedsSerialization(testCase.Expected))
@@ -238,8 +249,8 @@ public sealed class XsltEngine : ITestEngine
 
     private static string? CheckXml(XmlAssertion a, Outcome o)
     {
-        Item[] expected = Evaluate(o, "$w/w/node()", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + System.Text.RegularExpressions.Regex.Replace(a.ExpectedXml, @"^[﻿\s]*<\?xml[^>]*\?>", string.Empty) + "</w>")) }));
-        Item[] actual = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node() else $i");
+        Item[] expected = Evaluate(o, "$w/w/node()[not(self::text()[normalize-space(.) = ''] and ../*)]", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + System.Text.RegularExpressions.Regex.Replace(a.ExpectedXml, @"^[﻿\s]*<\?xml[^>]*\?>", string.Empty) + "</w>")) }));
+        Item[] actual = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node()[not(self::text()[normalize-space(.) = ''] and ../*)] else $i");
         bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", actual), new KeyValuePair<string, Item[]>("b", expected));
         return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml;
     }

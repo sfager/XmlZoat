@@ -113,6 +113,14 @@ internal static class AttributeRules
     {
         if (element.IsXsl)
         {
+            foreach (XslAttribute attribute in element.Attributes)
+            {
+                if (attribute.NamespaceUri == XslNamespaces.Xsl)
+                {
+                    throw XsltErrors.Error("XTSE0090", "xsl:" + element.LocalName + " has the attribute xsl:" + attribute.LocalName + ", which an XSLT element cannot have.");
+                }
+            }
+
             if (!Allowed.TryGetValue(element.LocalName, out string[]? names))
             {
                 return;

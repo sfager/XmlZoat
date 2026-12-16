@@ -110,8 +110,9 @@ internal sealed class TemplateParam
 /// <summary>The value of one <c>xsl:with-param</c>, evaluated in the caller.</summary>
 internal readonly struct ParamArgument
 {
-    public ParamArgument(string key, Item[] value)
+    public ParamArgument(string key, Item[] value, bool tunnel = false)
     {
+        Tunnel = tunnel;
         Key = key;
         Value = value;
     }
@@ -119,6 +120,8 @@ internal readonly struct ParamArgument
     public string Key { get; }
 
     public Item[] Value { get; }
+
+    public bool Tunnel { get; }
 }
 
 /// <summary>An <c>xsl:with-param</c> of a call (XSLT 2.0 §10.1.1).</summary>
@@ -148,7 +151,7 @@ internal sealed class WithParam
         var result = new ParamArgument[parameters.Length];
         for (int i = 0; i < result.Length; i++)
         {
-            result[i] = new ParamArgument(parameters[i].Key, parameters[i].Value.Iterate(context).ToArray());
+            result[i] = new ParamArgument(parameters[i].Key, parameters[i].Value.Iterate(context).ToArray(), parameters[i].Tunnel);
         }
 
         return result;
@@ -160,24 +163,34 @@ internal static class TemplateEntry
 {
     /// <summary>
     /// Evaluates <paramref name="body"/> in a new frame. The focus is <paramref name="node"/> at <paramref name="position"/> of
-    /// <paramref name="size"/>, or the focus of the caller when <paramref name="node"/> is null (<c>xsl:call-template</c>).
+    /// <paramref name="size"/>, or the focus of the caller when <paramref name="node"/> is null (<c>xsl:call-template</c>, which also
+    /// leaves the current template rule and mode unchanged, XSLT 2.0 §10.1). Tunnel parameters of the caller are passed on, with
+    /// those of <paramref name="arguments"/> added (§10.1.2).
     /// </summary>
-    public static void Invoke(DynamicContext context, TemplateBody body, ParamArgument[]? arguments, NodeItem? node, int position, int size, List<Item> results)
+    public static void Invoke(DynamicContext context, TemplateBody body, ParamArgument[]? arguments, NodeItem? node, int position, int size, List<Item> results, TemplateRule? rule = null, RuleSet? rules = null)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
         using (context.EnterDepth())
         {
+            var caller = context.Host as TemplateState;
+            Dictionary<string, Item[]>? tunnels = TemplateState.Merge(caller?.Tunnels, arguments);
             DynamicContext frame = context.CreateFrame(body.SlotCount);
             if (node is not null)
             {
                 frame.SetFocus(node, position, size);
+                frame.Host = new TemplateState(rule, rules, tunnels);
             }
-            else if (context.HasFocus)
+            else
             {
-                frame.RestoreFocus(context.SaveFocus());
+                if (context.HasFocus)
+                {
+                    frame.RestoreFocus(context.SaveFocus());
+                }
+
+                frame.Host = ReferenceEquals(tunnels, caller?.Tunnels) ? caller : new TemplateState(caller?.Rule, caller?.Rules, tunnels);
             }
 
-            BindParameters(frame, body, arguments);
+            BindParameters(frame, body, arguments, tunnels);
             SequenceIterator content = body.Expression.Iterate(frame);
             while (content.MoveNext())
             {
@@ -186,16 +199,23 @@ internal static class TemplateEntry
         }
     }
 
-    private static void BindParameters(DynamicContext frame, TemplateBody body, ParamArgument[]? arguments)
+    private static void BindParameters(DynamicContext frame, TemplateBody body, ParamArgument[]? arguments, Dictionary<string, Item[]>? tunnels)
     {
         foreach (TemplateParam parameter in body.Params)
         {
             Item[]? value = null;
-            if (arguments is not null)
+            if (parameter.Tunnel)
+            {
+                if (tunnels is not null && tunnels.TryGetValue(parameter.Key, out Item[]? passed))
+                {
+                    value = parameter.Type is null ? passed : TypedExpression.Convert(passed, parameter.Type, "XTTE0590", "the parameter " + parameter.Key, frame);
+                }
+            }
+            else if (arguments is not null)
             {
                 foreach (ParamArgument argument in arguments)
                 {
-                    if (argument.Key == parameter.Key)
+                    if (!argument.Tunnel && argument.Key == parameter.Key)
                     {
                         value = parameter.Type is null ? argument.Value : TypedExpression.Convert(argument.Value, parameter.Type, "XTTE0590", "the parameter " + parameter.Key, frame);
                         break;
@@ -215,6 +235,62 @@ internal static class TemplateEntry
 
             frame.Variables[parameter.Slot] = new SequenceValue(value);
         }
+    }
+}
+
+/// <summary>
+/// What a running template body knows about how it was invoked: the current template rule and its rule set, which
+/// <c>xsl:next-match</c>, <c>xsl:apply-imports</c> and <c>mode="#current"</c> use (XSLT 2.0 §6.6, §6.7), and the tunnel
+/// parameters in effect (§10.1.2). Immutable; a new one is made for each invocation.
+/// </summary>
+internal sealed class TemplateState
+{
+    public TemplateState(TemplateRule? rule, RuleSet? rules, Dictionary<string, Item[]>? tunnels)
+    {
+        Rule = rule;
+        Rules = rules;
+        Tunnels = tunnels;
+    }
+
+    /// <summary>The current template rule; null when the body was not started by a template rule.</summary>
+    public TemplateRule? Rule { get; }
+
+    /// <summary>The rules of the current mode; null for the default mode when no rule has applied.</summary>
+    public RuleSet? Rules { get; }
+
+    public Dictionary<string, Item[]>? Tunnels { get; }
+
+    /// <summary>The same state with no current template rule, as inside <c>xsl:for-each</c>.</summary>
+    public TemplateState WithoutRule() => new(null, Rules, Tunnels);
+
+    /// <summary>The current mode as a Clark name, empty for the default mode.</summary>
+    public string Mode => Rules?.Name ?? string.Empty;
+
+    /// <summary>The tunnel parameters of the caller plus the tunnel arguments of a call; the caller's set itself if there are none.</summary>
+    public static Dictionary<string, Item[]>? Merge(Dictionary<string, Item[]>? inherited, ParamArgument[]? arguments)
+    {
+        if (arguments is null)
+        {
+            return inherited;
+        }
+
+        Dictionary<string, Item[]>? merged = inherited;
+        foreach (ParamArgument argument in arguments)
+        {
+            if (!argument.Tunnel)
+            {
+                continue;
+            }
+
+            if (ReferenceEquals(merged, inherited))
+            {
+                merged = inherited is null ? new Dictionary<string, Item[]>(StringComparer.Ordinal) : new Dictionary<string, Item[]>(inherited, StringComparer.Ordinal);
+            }
+
+            merged![argument.Key] = argument.Value;
+        }
+
+        return merged;
     }
 }
 

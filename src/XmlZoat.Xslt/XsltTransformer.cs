@@ -104,7 +104,16 @@ public sealed class XsltTransformer
         root.SetGlobals(program.Globals);
         if (source is not null)
         {
-            root.SetFocus(source.Item, 1, 1);
+            Item? sourceItem = source.Item;
+            if (sourceItem is NodeItem sourceNode)
+            {
+                sourceItem = program.Whitespace.Apply(sourceNode);
+            }
+
+            if (sourceItem is not null)
+            {
+                root.SetFocus(sourceItem, 1, 1);
+            }
         }
 
         foreach (KeyValuePair<string, XdmValue> parameter in _parameters)

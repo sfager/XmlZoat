@@ -196,6 +196,9 @@ internal sealed class DynamicContext
     /// Creates the context for one call of a user function: a fresh frame of <paramref name="slots"/> variables and no
     /// focus, sharing everything else (the clock, resolvers, document pool and prolog variables) with this one.
     /// </summary>
+    /// <summary>State a host language keeps per invocation (XSLT: the current template rule, mode and tunnel parameters); copied into frames, reset for global variables.</summary>
+    internal object? Host { get; set; }
+
     internal DynamicContext CreateFrame(int slots)
     {
         var frame = new DynamicContext(slots)
@@ -216,6 +219,7 @@ internal sealed class DynamicContext
         frame._root = Root;
         frame._globalDefinitions = _globalDefinitions;
         frame._globalValues = _globalValues;
+        frame.Host = Host;
         frame._globalState = _globalState;
         return frame;
     }
@@ -275,6 +279,7 @@ internal sealed class DynamicContext
             else
             {
                 DynamicContext frame = CreateFrame(definition.SlotCount);
+                frame.Host = null;
                 DynamicContext start = Root;
                 if (start.HasFocus)
                 {

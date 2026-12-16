@@ -78,6 +78,9 @@ internal sealed class XslElement : XslNode
     /// <summary>The import precedence of a top-level declaration; higher wins.</summary>
     public int Precedence { get; internal set; }
 
+    /// <summary>Import precedences above this and below <see cref="Precedence"/> belong to the modules this declaration's module imports (XSLT 2.0 §3.6.2).</summary>
+    public int ImportFloor { get; internal set; }
+
     public bool IsXsl => NamespaceUri == XslNamespaces.Xsl;
 
     public bool IsXslNamed(string local) => NamespaceUri == XslNamespaces.Xsl && LocalName == local;

@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 2803 | 3495 | 3495 | 2026-12-15 |
+| XSLT test suite | XSLT 2.0 | 3144 | 3154 | 3154 | 2026-12-15 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -298,6 +298,35 @@ XSLT 2.0 passes 2,803 of 6,298 applicable tests (slice 1: 1,108). The tests that
 | --- | --- |
 | `construct-node-018` to `020`, `match-249`, `match-251`, `message-0304` | An `xsl:value-of` or `xsl:text` that produces the empty string should give a zero-length text node (§11.4.2, §11.4.1). The tree model has no empty text nodes, so the instruction gives the empty sequence, and a variable declared `as="text()"` raises XTTE0570. The same limit is recorded for XQuery `text {''}`. |
 | `xsl:sort` `lang` and `case-order` | Accepted and ignored; strings compare by the codepoint collation unless `collation` names another. Tests that depend on a language collation fail. |
-| `inherit-namespaces="no"`, `use-attribute-sets`, `type`, `validation="strict"` and `"lax"`, `tunnel="yes"`, `xsl:namespace` that is not inside an element | Raise "not implemented" in the harness; later slices (3, and the schema phases) build them. |
+| `inherit-namespaces="no"`, `type`, `validation="strict"` and `"lax"`, `xsl:namespace` that is not inside an element | Raise "not implemented" in the harness; the schema phases and later slices build them. |
 | Deep recursion | `xsl:call-template` and `xsl:apply-templates` recurse on the .NET stack and stop at the 1,000-level depth guard (FOER0000), so `call-template-1002` fails. Tail calls through the trampoline arrive with `xsl:function` in slice 4. |
 | Documents with DTD entity declarations (`copy-1201`, `copy-1202`, `docbook-002`, `whitespace-011`) | The source parser does not read the internal DTD subset; these tests fail with FODC0002. |
+
+### Slice 3: modes, tunnel parameters, next-match, apply-imports, whitespace and attribute sets
+
+XSLT 2.0 passes 3,144 of 6,298 applicable tests (slice 2: 2,803), with no test that passed before failing now. XP20 and XQ10 are unchanged.
+
+| Area | Behaviour |
+| --- | --- |
+| Invocation state | Each template body runs with a `TemplateState` (kept in `DynamicContext.Host`, reset for global variables): the current template rule, the rule set of the current mode, and the tunnel parameters. `xsl:call-template` keeps the caller's rule and mode, and `xsl:for-each` sets the current rule to null while its body runs, so `xsl:next-match` and `xsl:apply-imports` there are XTDE0560. |
+| Modes | `mode="#current"` on `xsl:apply-templates` uses the current mode; outside any rule it is the default mode. `mode="#all"` on a template adds the rule to every mode. A mode no template declares has no rules, and the run never changes the mode table, so executables stay immutable. |
+| Tunnel parameters | `xsl:param` and `xsl:with-param` take `tunnel`. A call passes on the caller's tunnel parameters plus its own `tunnel="yes"` ones; a tunnel parameter and an ordinary one with the same name are separate (XTSE0670 only for two of the same kind). A required tunnel parameter that is not passed is XTDE0700. The built-in rules pass the ordinary parameters of the call they handle, and the tunnel ones, on to the children. |
+| `xsl:next-match`, `xsl:apply-imports` | `xsl:next-match` selects the best matching rule ranked below the current one in the current mode; the alternatives of a union pattern are one rule when the template has a `priority` attribute (so it is not reached again), and separate rules, each with its own default priority, when it has none. `xsl:apply-imports` considers only rules from modules the current rule's module imports (`XslElement.ImportFloor`). With nothing found, the built-in rule runs. Both take `xsl:with-param`, keep the focus, and are XTDE0560 with no current rule. |
+| Rule order | Higher import precedence, then higher priority, then later in the stylesheet, then the order the rules were made. The default priority of `/` is -0.5 and of `document-node(element(N))` is that of the element test (§6.4, as the tests require). |
+| Whitespace | `xsl:strip-space` and `xsl:preserve-space` take name tests (`*`, `p:*`, `*:n`, QName, and an unprefixed name in `xpath-default-namespace`) with the priorities -0.5, -0.25 and 0; the best rule by import precedence, priority, then position decides. The source document (the transformer's input, and the tree it belongs to) is copied with the stripped whitespace-only text nodes removed; the nearest `xml:space="preserve"` on the parent or an ancestor keeps them. An empty `elements` is allowed. |
+| Attribute sets | `xsl:attribute-set`, and `use-attribute-sets` on `xsl:element`, `xsl:copy` (elements only) and `xsl:use-attribute-sets` on a literal result element. Declarations with one name are merged by import precedence and position; used sets come first, and an attribute the instruction makes itself replaces one from a set. The attributes are evaluated with the focus of the instruction that uses the set and see global variables only. XTSE0710 for an unknown set and XTSE0720 for a cycle. |
+| Simple content | The text nodes in the content of `xsl:attribute`, `xsl:value-of`, `xsl:comment`, `xsl:processing-instruction` and `xsl:namespace` are merged before the string is built, so the separator is not placed between them (§5.7.2). |
+| Static checks | An XSLT element with an attribute in the XSLT namespace is XTSE0090. A comment or processing instruction inside a stylesheet text run is removed before whitespace is stripped, so `a<!--c--> ` is one text node. |
+
+**Deviations and limits.**
+
+| Test or area | Reason |
+| --- | --- |
+| `attribute-set-1508`, `-1509` | The expected result has whitespace-only text between elements that neither the stylesheet nor the source document in the catalog produces (the environment's source has no whitespace). The processor output is what the stylesheet specifies. |
+| `attribute-set-1814` | `static-base-uri()` in an attribute set should see the `xml:base` of its declaration. Expressions get the base URI of the executable, not of the declaring element. |
+| `include-0101`, `whitespace-011` | Need the internal DTD subset (entity declarations). |
+| `include-0102`, `include-0103` | An included module that is an element inside another document (`href="file.xml#id"`) or a simplified stylesheet without `xsl:version` is not handled; slice 7 reviews module loading. |
+| `import-1201` | An imported module defines a long sequence; the failure is a FORG0001 from a cast, a different gap that is not part of this slice. |
+| `strip-space-003`, `-005`, `-025` | The tests use XPath 3.0 (`!` in the assertion, `Q{}` names). |
+| `strip-space-007` to `-009` | Need a schema (types decide which elements have element-only content). |
+| `call-template-1002` | The 1,000-level guard from slice 2 still applies. |

@@ -22,6 +22,12 @@ internal sealed class XsltProgram
 {
     public ModeTable Modes { get; } = new();
 
+    /// <summary>The <c>xsl:strip-space</c> and <c>xsl:preserve-space</c> rules for source documents (XSLT 2.0 §4.3).</summary>
+    public WhitespaceRules Whitespace { get; } = new();
+
+    /// <summary>The attribute sets (XSLT 2.0 §10.2).</summary>
+    public AttributeSetTable AttributeSets { get; } = new();
+
     public Dictionary<string, NamedTemplate> NamedTemplates { get; } = new(System.StringComparer.Ordinal);
 
     public string? BaseUri { get; set; }

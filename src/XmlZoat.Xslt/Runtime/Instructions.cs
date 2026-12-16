@@ -41,6 +41,14 @@ internal sealed class ForEachExpression : Expression
 
         var results = new List<Item>();
         DynamicContext.SavedFocus saved = context.SaveFocus();
+        object? savedHost = context.Host;
+
+        // The current template rule is null while the body runs, so xsl:next-match and xsl:apply-imports are errors there (XSLT 2.0 §6.7).
+        if (savedHost is TemplateState { Rule: not null } state)
+        {
+            context.Host = state.WithoutRule();
+        }
+
         try
         {
             for (int i = 0; i < items.Length; i++)
@@ -57,6 +65,7 @@ internal sealed class ForEachExpression : Expression
         finally
         {
             context.RestoreFocus(saved);
+            context.Host = savedHost;
         }
 
         return SequenceIterator.Of(results.ToArray());
@@ -360,7 +369,7 @@ internal sealed class XslAttributeExpression : ConstructorExpression
     {
         _name.Resolve(context, out int nameCode, out string prefix);
         string separator = _separator is null ? _defaultSeparator : _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
-        string value = ValueOfExpression.Join(context, _content, separator);
+        string value = ValueOfExpression.Join(context, _content, separator, _defaultSeparator.Length == 0);
         if (NamePool.Shared.GetNamespaceUri(nameCode) == NamespaceUris.Xmlns)
         {
             throw XsltErrors.Error("XTDE0850", "An attribute cannot be in the xmlns namespace.");
@@ -387,7 +396,7 @@ internal sealed class XslCommentExpression : ConstructorExpression
 
     public override void Construct(DynamicContext context, ConstructionSink sink)
     {
-        string text = ValueOfExpression.Join(context, _content, _defaultSeparator);
+        string text = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0);
         var sb = new StringBuilder(text.Length);
         for (int i = 0; i < text.Length; i++)
         {
@@ -427,7 +436,7 @@ internal sealed class XslProcessingInstructionExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0890", "'" + target + "' is not a valid processing instruction target.");
         }
 
-        string data = ValueOfExpression.Join(context, _content, _defaultSeparator).TrimStart(' ', '\t', '\r', '\n');
+        string data = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0).TrimStart(' ', '\t', '\r', '\n');
         sink.ProcessingInstruction(target, data.Replace("?>", "? >"));
     }
 }
@@ -465,7 +474,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0410", "A namespace node cannot follow other content of an element.");
         }
 
-        string uri = ValueOfExpression.Join(context, _content, _defaultSeparator);
+        string uri = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0);
         if (prefix.Length > 0 && uri.Length == 0)
         {
             throw XsltErrors.Error("XTDE0930", "A namespace node with a prefix needs a non-empty URI.");

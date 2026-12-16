@@ -145,11 +145,45 @@ internal sealed class StylesheetLoader
         // xsl:param, xsl:sort and xsl:with-param elements that must come first (XSLT 2.0 §4.3, §6.1, §9.2).
         bool holdsText = !(element.IsXsl && NoTextContent.Contains(element.LocalName));
         XslText? pendingWhitespace = null;
+        var pendingText = new System.Text.StringBuilder();
+
+        // Comments and processing instructions are removed before whitespace is stripped, so the text around one is a single text node (XSLT 2.0 §4.2).
+        void FlushText()
+        {
+            if (pendingText.Length == 0)
+            {
+                return;
+            }
+
+            string text = pendingText.ToString();
+            pendingText.Clear();
+            if (!IsWhitespace(text) || inText)
+            {
+                if (pendingWhitespace is not null)
+                {
+                    element.AddChild(pendingWhitespace);
+                    pendingWhitespace = null;
+                }
+
+                element.AddChild(new XslText(text));
+            }
+            else if (preserveSpace && holdsText)
+            {
+                if (pendingWhitespace is not null)
+                {
+                    element.AddChild(pendingWhitespace);
+                }
+
+                pendingWhitespace = new XslText(text);
+            }
+        }
+
         foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
         {
             switch (child.NodeKind)
             {
                 case NodeKind.Element:
+                    FlushText();
                     XslElement? read = ReadElement(child, element, element.BaseUri, preserveSpace);
                     if (read is not null)
                     {
@@ -164,30 +198,12 @@ internal sealed class StylesheetLoader
 
                     break;
                 case NodeKind.Text:
-                    string text = child.GetStringValue();
-                    if (!IsWhitespace(text) || inText)
-                    {
-                        if (pendingWhitespace is not null)
-                        {
-                            element.AddChild(pendingWhitespace);
-                            pendingWhitespace = null;
-                        }
-
-                        element.AddChild(new XslText(text));
-                    }
-                    else if (preserveSpace && holdsText)
-                    {
-                        if (pendingWhitespace is not null)
-                        {
-                            element.AddChild(pendingWhitespace);
-                        }
-
-                        pendingWhitespace = new XslText(text);
-                    }
-
+                    pendingText.Append(child.GetStringValue());
                     break;
             }
         }
+
+        FlushText();
 
         if (pendingWhitespace is not null)
         {
