@@ -6,6 +6,7 @@ using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
 using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
 
 namespace XmlZoat.Xslt.Runtime;
 
@@ -80,6 +81,7 @@ internal enum NumberLevel
 internal sealed class NumberExpression : Expression
 {
     private readonly Expression? _value;
+    private readonly bool _backwardsCompatible;
     private readonly Expression? _select;
     private readonly NumberLevel _level;
     private readonly ScopedPattern? _count;
@@ -91,9 +93,10 @@ internal sealed class NumberExpression : Expression
     private readonly Expression? _lang;
     private readonly Expression? _letterValue;
 
-    public NumberExpression(Expression? value, Expression? select, NumberLevel level, ScopedPattern? count, ScopedPattern? from, Expression? format, Expression? ordinal, Expression? groupingSeparator, Expression? groupingSize, Expression? lang, Expression? letterValue)
+    public NumberExpression(Expression? value, Expression? select, NumberLevel level, ScopedPattern? count, ScopedPattern? from, Expression? format, Expression? ordinal, Expression? groupingSeparator, Expression? groupingSize, Expression? lang, Expression? letterValue, bool backwardsCompatible = false)
     {
         _value = value;
+        _backwardsCompatible = backwardsCompatible;
         _select = select;
         _level = level;
         _count = count;
@@ -148,6 +151,18 @@ internal sealed class NumberExpression : Expression
             throw XsltErrors.Error("XTDE0030", "The letter-value '" + letterValue + "' is not alphabetic or traditional.");
         }
 
+        if (_backwardsCompatible && _value is not null)
+        {
+            // XSLT 2.0 §12.3: with a version below 2.0 only the first item counts, converted by fn:number, and NaN is written as it is.
+            Item? first = CompatibilityConversions.First(_value, context);
+            if (first is null || double.IsNaN(CompatibilityConversions.Number(first)))
+            {
+                return SequenceIterator.Of(new Item[] { StringValue.Of("NaN") });
+            }
+
+            return SequenceIterator.Of(new Item[] { StringValue.Of(NumberFormatter.Format(NumbersOf(CompatibilityConversions.Number(first)), format, ordinal, separator, size)) });
+        }
+
         List<long> numbers = _value is not null ? FromValue(context) : FromPosition(context);
         return SequenceIterator.Of(new Item[] { StringValue.Of(NumberFormatter.Format(numbers, format, ordinal, separator, size)) });
     }
@@ -173,6 +188,18 @@ internal sealed class NumberExpression : Expression
         }
 
         return true;
+    }
+
+    private static List<long> NumbersOf(double value)
+    {
+        // xs:integer(round(number($V))): round half up.
+        double rounded = Math.Floor(value + 0.5);
+        if (double.IsInfinity(rounded) || rounded < 0 || rounded > long.MaxValue)
+        {
+            throw XsltErrors.Error("XTDE0980", "The value of xsl:number is not a non-negative integer.");
+        }
+
+        return new List<long> { (long)rounded };
     }
 
     private List<long> FromValue(DynamicContext context)

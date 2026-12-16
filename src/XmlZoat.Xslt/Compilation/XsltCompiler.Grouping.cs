@@ -54,7 +54,8 @@ internal sealed partial class XsltCompiler
             Avt("grouping-separator"),
             Avt("grouping-size"),
             Avt("lang"),
-            Avt("letter-value"));
+            Avt("letter-value"),
+            element.EffectiveVersion() < 2.0);
         return new TextConstructorExpression(number, _settings);
     }
 

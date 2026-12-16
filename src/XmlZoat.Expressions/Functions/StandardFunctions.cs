@@ -66,7 +66,7 @@ internal sealed class Registrar
             parameters.Length,
             parameters.Length,
             LanguageLevel.XPath20,
-            (args, _) => new FunctionExpression(name, Convert(args, parameters), returnType, body, dependencies)));
+            (args, context) => new FunctionExpression(name, Convert(args, parameters, context), returnType, body, dependencies)));
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ internal sealed class Registrar
             0,
             0,
             LanguageLevel.XPath20,
-            (_, _) => new FunctionExpression(name, Convert(new Expression[] { new ContextItemExpression() }, new[] { parameter }), returnType, body, Dependencies.None)));
+            (_, context) => new FunctionExpression(name, Convert(new Expression[] { new ContextItemExpression() }, new[] { parameter }, context), returnType, body, Dependencies.None)));
     }
 
     /// <summary>
@@ -98,12 +98,12 @@ internal sealed class Registrar
             shorter.Length,
             shorter.Length,
             LanguageLevel.XPath20,
-            (args, _) =>
+            (args, context) =>
             {
                 var full = new Expression[args.Length + 1];
                 args.CopyTo(full, 0);
                 full[args.Length] = new ContextItemExpression();
-                return new FunctionExpression(name, Convert(full, parameters), returnType, body, Dependencies.None);
+                return new FunctionExpression(name, Convert(full, parameters, context), returnType, body, Dependencies.None);
             }));
     }
 
@@ -115,7 +115,7 @@ internal sealed class Registrar
             minimum,
             int.MaxValue,
             LanguageLevel.XPath20,
-            (args, _) =>
+            (args, context) =>
             {
                 var types = new SequenceType[args.Length];
                 for (int i = 0; i < types.Length; i++)
@@ -123,19 +123,41 @@ internal sealed class Registrar
                     types[i] = parameter;
                 }
 
-                return new FunctionExpression(name, Convert(args, types), returnType, body, Dependencies.None);
+                return new FunctionExpression(name, Convert(args, types, context), returnType, body, Dependencies.None);
             }));
     }
 
-    private static Expression[] Convert(Expression[] args, SequenceType[] parameters)
+    private static Expression[] Convert(Expression[] args, SequenceType[] parameters, StaticContext context)
     {
         var converted = new Expression[args.Length];
         for (int i = 0; i < args.Length; i++)
         {
-            converted[i] = args[i].StaticType.IsSubtypeOf(parameters[i]) ? args[i] : new ArgumentConversion(args[i], parameters[i]);
+            Expression argument = context.XPath10Compatibility ? Compatible(args[i], parameters[i]) : args[i];
+            converted[i] = argument.StaticType.IsSubtypeOf(parameters[i]) ? argument : new ArgumentConversion(argument, parameters[i]);
         }
 
         return converted;
+    }
+
+    /// <summary>
+    /// The function conversion rules of XPath 1.0 compatibility mode (XPath 2.0 §3.1.5): a parameter that takes one atomic
+    /// value is given the first item of the argument, as a string or a double where the parameter is one.
+    /// </summary>
+    private static Expression Compatible(Expression argument, SequenceType parameter)
+    {
+        if (parameter.AllowsMany || parameter.Item is null)
+        {
+            return argument;
+        }
+
+        CompatibilityArgumentExpression.Target target = parameter.Item switch
+        {
+            NumericItemType => CompatibilityArgumentExpression.Target.Double,
+            AtomicItemType a when a.Type == BuiltInTypes.String => CompatibilityArgumentExpression.Target.String,
+            AtomicItemType a when a.Type == BuiltInTypes.Double || a.Type == BuiltInTypes.Float => CompatibilityArgumentExpression.Target.Double,
+            _ => CompatibilityArgumentExpression.Target.Item,
+        };
+        return new CompatibilityArgumentExpression(argument, target, parameter.AllowsZero);
     }
 }
 

@@ -103,10 +103,7 @@ internal static class AttributeRules
         }
     }
 
-    private static bool IsForwardsCompatible(XslElement element) =>
-        element.Inherited("version") is { } version
-        && double.TryParse(version.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number)
-        && number > 2.0;
+    private static bool IsForwardsCompatible(XslElement element) => element.EffectiveVersion() > 2.0;
 
     /// <summary>Raises XTSE0090 for an attribute of an XSLT element that the element does not have, and XTSE0805 for an unknown XSLT attribute on a literal result element.</summary>
     public static void Check(XslElement element)

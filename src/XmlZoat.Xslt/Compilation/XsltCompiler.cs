@@ -127,10 +127,12 @@ internal sealed partial class XsltCompiler
 
         string baseUri = element.BaseUri ?? from.BaseUri ?? string.Empty;
         string absolute = UriResolver.IsAbsolute(href) ? href : UriResolver.Resolve(href, baseUri);
-        int fragment = absolute.IndexOf('#');
-        if (fragment >= 0)
+        int fragmentStart = absolute.IndexOf('#');
+        string? fragment = null;
+        if (fragmentStart >= 0)
         {
-            absolute = absolute.Substring(0, fragment);
+            fragment = Uri.UnescapeDataString(absolute.Substring(fragmentStart + 1));
+            absolute = absolute.Substring(0, fragmentStart);
         }
 
         if (_loading.Contains(absolute))
@@ -139,7 +141,7 @@ internal sealed partial class XsltCompiler
         }
 
         _loading.Add(absolute);
-        return _loader.LoadUri(absolute);
+        return _loader.LoadUri(absolute, fragment);
     }
 
     // ---- Declarations ----
@@ -195,8 +197,16 @@ internal sealed partial class XsltCompiler
                 case "namespace-alias":
                 case "decimal-format":
                     break;
+                case "import-schema":
+                    throw new XsltNotImplementedException("xsl:import-schema");
                 default:
-                    throw new XsltNotImplementedException("xsl:" + declaration.LocalName);
+                    // An element that is not a declaration is an error, except in forwards-compatible mode, where it is ignored (§3.9).
+                    if (!IsForwardsCompatible(declaration))
+                    {
+                        throw XsltErrors.Error("XTSE0010", "xsl:" + declaration.LocalName + " is not an XSLT declaration.");
+                    }
+
+                    break;
             }
         }
 
@@ -504,7 +514,7 @@ internal sealed partial class XsltCompiler
 
     private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null, bool useWhen = false)
     {
-        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri, Functions = useWhen ? _useWhenFunctions : _functions };
+        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri, Functions = useWhen ? _useWhenFunctions : _functions, XPath10Compatibility = at.EffectiveVersion() < 2.0, DeferUnknownFunctions = at.EffectiveVersion() is not 2.0 and not null };
         _defaultNamespace = at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) ? defaultNamespace : string.Empty;
 
         // An XSLT expression sees only the namespaces in scope on the stylesheet element (XSLT 2.0 §5.2), not the XQuery predeclared ones.
@@ -634,7 +644,7 @@ internal sealed partial class XsltCompiler
         var element = (XslElement)node;
         if (!element.IsXsl)
         {
-            return CompileLiteralElement(element, scope);
+            return IsExtensionInstruction(element) ? CompileUnsupportedInstruction(element, scope) : CompileLiteralElement(element, scope);
         }
 
         switch (element.LocalName)
@@ -693,8 +703,10 @@ internal sealed partial class XsltCompiler
             throw XsltErrors.Error("XTSE0870", "xsl:value-of has both a select attribute and content.");
         }
 
-        Expression content = select is not null ? Xpath(element, select, scope) : Temporary(element.Children, scope);
         string? separator = element.Attr("separator");
+        Expression content = select is not null
+            ? (separator is null ? FirstIfBackwardsCompatible(element, Xpath(element, select, scope)) : Xpath(element, select, scope))
+            : Temporary(element.Children, scope);
         Expression? separatorExpression = separator is null ? null : new AvtExpression(CompileAvt(element, separator, scope));
         return new ValueOfExpression(content, separatorExpression, select is not null ? " " : string.Empty);
     }
@@ -852,6 +864,12 @@ internal sealed partial class XsltCompiler
         }
     }
 
+    /// <summary>With an effective version below 2.0 only the first item of the value counts (XSLT 2.0 §3.8: value-of, AVTs, sort keys).</summary>
+    private static Expression FirstIfBackwardsCompatible(XslElement at, Expression expression) =>
+        at.EffectiveVersion() < 2.0
+            ? new CompatibilityArgumentExpression(expression, CompatibilityArgumentExpression.Target.Item, allowsZero: true)
+            : expression;
+
     // ---- Attribute value templates (XSLT 2.0 §5.6.2) ----
 
     private Expression[] CompileAvt(XslElement at, string value, TemplateScope scope)
@@ -878,7 +896,7 @@ internal sealed partial class XsltCompiler
                     throw XsltErrors.Error("XTSE0350", "The attribute value template '" + value + "' has a '{' with no matching '}'.");
                 }
 
-                parts.Add(Xpath(at, value.Substring(i + 1, end - i - 1), scope));
+                parts.Add(FirstIfBackwardsCompatible(at, Xpath(at, value.Substring(i + 1, end - i - 1), scope)));
                 i = end + 1;
             }
             else if (c == '}')

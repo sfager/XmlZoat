@@ -76,7 +76,7 @@ public sealed class XsltEngine : ITestEngine
             XElement? sourceElement = testCase.Environment?.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "source" && ((string?)e.Attribute("role") is "." or null));
             if (sourceElement?.Elements().FirstOrDefault(e => e.Name.LocalName == "content") is { } content)
             {
-                source = XdmDocument.Parse(content.Value.TrimStart(), string.Empty.Length == 0 ? new Uri(Path.Combine(testCase.Environment!.BaseDirectory, "inline.xml")).AbsoluteUri : null);
+                source = XdmDocument.Parse(content.Value.TrimStart(), new Uri(InlineSourcePath(testCase)).AbsoluteUri);
             }
             else if (sourceElement is not null && (string?)sourceElement.Attribute("file") is { } sourceFile)
             {
@@ -195,14 +195,16 @@ public sealed class XsltEngine : ITestEngine
     private string? CheckMessages(Assertion assertion, Outcome outcome, ConformanceTestCase testCase)
     {
         var inner = assertion.Element.Elements().Select(e => Assertion.Parse(e, testCase.BaseDirectory)).ToList();
+        string lastReason = string.Empty;
         foreach (Item[] message in outcome.Messages)
         {
             var asResult = new Outcome(message) { Serialized = string.Join(" ", message.Select(i => i.GetStringValue())) };
             bool all = true;
             foreach (Assertion a in inner)
             {
-                if (Check(a, EngineResult.Success(asResult), testCase) is not null)
+                if (AssertionEvaluator.Evaluate(a, EngineResult.Success(asResult), this, testCase) is { } reason)
                 {
+                    lastReason = reason;
                     all = false;
                     break;
                 }
@@ -214,7 +216,8 @@ public sealed class XsltEngine : ITestEngine
             }
         }
 
-        return "No message satisfied the assert-message assertions (" + outcome.Messages.Count + " messages).";
+        return "No message satisfied the assert-message assertions (" + outcome.Messages.Count + " messages: "
+            + string.Join(" | ", outcome.Messages.Select(m => XmlZoat.Serialization.Serializer.ToString(m).Replace("\n", " "))) + "; last failure: " + lastReason + ").";
     }
 
     /// <summary>The directory the stylesheet modules and source documents of a test may be read from: the root of the suite.</summary>
@@ -259,6 +262,14 @@ public sealed class XsltEngine : ITestEngine
     }
 
     private static string? Lf(string? text) => text?.Replace("\r\n", "\n");
+
+    /// <summary>The base URI of an inline source: the test-set file that holds its content, which is what the suite's expected base URIs name.</summary>
+    private static string InlineSourcePath(ConformanceTestCase testCase)
+    {
+        string directory = testCase.Environment!.BaseDirectory;
+        string testSetFile = Path.Combine(directory, "_" + testCase.TestSet + "-test-set.xml");
+        return File.Exists(testSetFile) ? testSetFile : Path.Combine(directory, "inline.xml");
+    }
 
     private static bool NeedsSerialization(Assertion? assertion) =>
         assertion switch
@@ -310,7 +321,7 @@ public sealed class XsltEngine : ITestEngine
         Item[] expected = Evaluate(o, "$w/w/node()[not(self::text()[normalize-space(.) = ''] and ../*)]", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + System.Text.RegularExpressions.Regex.Replace(a.ExpectedXml, @"^[﻿\s]*<\?xml[^>]*\?>", string.Empty) + "</w>")) }));
         Item[] actual = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node()[not(self::text()[normalize-space(.) = ''] and ../*)] else $i");
         bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", actual), new KeyValuePair<string, Item[]>("b", expected));
-        return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml;
+        return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml + " (got " + XmlZoat.Serialization.Serializer.ToString(actual).Replace("\n", " ") + ")";
     }
 
     private static bool Holds(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)

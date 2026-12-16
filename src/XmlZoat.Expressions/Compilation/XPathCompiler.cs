@@ -189,7 +189,12 @@ internal sealed partial class XPathCompiler
             case BinaryNode b:
                 return CompileBinary(b);
             case UnaryNode u:
-                return _context.Level == LanguageLevel.XPath10 && u.Negate ? new XPath10NegateExpression(Compile(u.Operand)) : new UnaryExpression(u.Negate, Compile(u.Operand));
+                if (_context.Level == LanguageLevel.XPath10 && u.Negate)
+                {
+                    return new XPath10NegateExpression(Compile(u.Operand));
+                }
+
+                return new UnaryExpression(u.Negate, _context.XPath10Compatibility ? new CompatibilityOperandExpression(Compile(u.Operand)) : Compile(u.Operand));
             case RootNode:
                 return new RootExpression();
             case PathNode p:
@@ -356,6 +361,11 @@ internal sealed partial class XPathCompiler
             return created;
         }
 
+        if (_context.DeferUnknownFunctions)
+        {
+            return new DeferredErrorExpression(ErrorCodes.XPST0017, "There is no function named " + f.Name + " with " + args.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " arguments in the static context.");
+        }
+
         string known = _context.Functions.HasName(uri, f.Name.Local) ? " with " + args.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " arguments" : string.Empty;
         throw _context.StaticError(ErrorCodes.XPST0017, "There is no function named " + f.Name + known + " in the static context.", f);
     }
@@ -369,7 +379,9 @@ internal sealed partial class XPathCompiler
             case BinaryOperator.And:
                 return new LogicalExpression(isAnd: true, Compile(b.Left), Compile(b.Right));
             case BinaryOperator.To:
-                return new RangeExpression(Compile(b.Left), Compile(b.Right));
+                return _context.XPath10Compatibility
+                    ? new RangeExpression(FirstItem(Compile(b.Left)), FirstItem(Compile(b.Right)))
+                    : new RangeExpression(Compile(b.Left), Compile(b.Right));
             case BinaryOperator.Is:
                 return new NodeComparison(NodeComparison.BinaryKind.Is, Compile(b.Left), Compile(b.Right));
             case BinaryOperator.Precedes:
@@ -388,13 +400,20 @@ internal sealed partial class XPathCompiler
             case BinaryOperator.Divide:
             case BinaryOperator.IntegerDivide:
             case BinaryOperator.Modulo:
-                return _context.Level == LanguageLevel.XPath10
-                    ? new XPath10ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right))
+                if (_context.Level == LanguageLevel.XPath10)
+                {
+                    return new XPath10ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right));
+                }
+
+                return _context.XPath10Compatibility
+                    ? new ArithmeticExpression(MapArithmetic(b.Operator), new CompatibilityOperandExpression(Compile(b.Left)), new CompatibilityOperandExpression(Compile(b.Right)))
                     : new ArithmeticExpression(MapArithmetic(b.Operator), Compile(b.Left), Compile(b.Right));
             default:
                 return CompileComparison(b);
         }
     }
+
+    private static CompatibilityArgumentExpression FirstItem(Expression operand) => new CompatibilityArgumentExpression(operand, CompatibilityArgumentExpression.Target.Item, allowsZero: true);
 
     private static ArithmeticOperator MapArithmetic(BinaryOperator op) => op switch
     {
@@ -420,6 +439,14 @@ internal sealed partial class XPathCompiler
     {
         Expression left = Compile(b.Left);
         Expression right = Compile(b.Right);
+        Expression compared = CompileOrdinaryComparison(b, left, right);
+        return _context.XPath10Compatibility && b.Operator is BinaryOperator.GeneralEq or BinaryOperator.GeneralNe or BinaryOperator.GeneralLt or BinaryOperator.GeneralLe or BinaryOperator.GeneralGt or BinaryOperator.GeneralGe
+            ? new CompatibilityComparisonExpression(MapComparison(b.Operator), left, right, compared)
+            : compared;
+    }
+
+    private Expression CompileOrdinaryComparison(BinaryNode b, Expression left, Expression right)
+    {
         if (_context.Level == LanguageLevel.XPath10)
         {
             return new XPath10ComparisonExpression(MapComparison(b.Operator), left, right);

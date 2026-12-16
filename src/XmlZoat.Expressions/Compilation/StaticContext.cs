@@ -233,6 +233,12 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Which XSD version governs casts.</summary>
     public XsdVersion XsdVersion { get; set; } = XsdVersion.Xsd11;
 
+    /// <summary>Whether XPath 1.0 compatibility mode is on (XPath 2.0 §3.6): an XSLT stylesheet sets it where the effective version is below 2.0 (XSLT 2.0 §3.8).</summary>
+    public bool XPath10Compatibility { get; set; }
+
+    /// <summary>Whether a call to a function that does not exist is an error only if it is evaluated (XSLT 2.0 §3.8 and §3.9: backwards and forwards-compatible processing).</summary>
+    public bool DeferUnknownFunctions { get; set; }
+
     /// <summary>Variables a host (such as an XSLT stylesheet) declares for every expression. They are read through the dynamic context rather than a frame slot, so functions and templates see them, and they are evaluated on first use.</summary>
     internal List<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable> HostGlobals { get; } = new();
 

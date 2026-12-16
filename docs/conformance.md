@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 5328 | 970 | 970 | 2026-12-16 |
+| XSLT test suite | XSLT 2.0 | 5452 | 846 | 846 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -256,7 +256,7 @@ Phase 4 exit criterion: QT3 `XQ10` passes except for the tests that depend on a 
 
 ## XSLT 2.0 (Phase 5)
 
-`tests/expected-failures.txt` lists the XSLT 2.0 run as one wildcard (`xslt/xslt20/*`) until the close-out slice narrows it to exact ids; a wildcard tolerates tests that pass. Tests that need a feature a later slice builds report "Not implemented", not a made-up error code, so they cannot pass by accident.
+The XSLT 2.0 failures are listed by exact id in `tests/expected-failures.txt`. Tests that need a feature a later slice builds report "Not implemented", not a made-up error code, so they cannot pass by accident.
 
 ### Slice 1: foundation
 
@@ -433,3 +433,36 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 | `result-document-0286`, `-0287` | Use an EQName (`Q{uri}name`) as the `format`, which is XSLT 3.0. |
 | `result-document-1006` | Uses `current-output-uri()` (XSLT 3.0). |
 | Base output URI | The base output URI is the static base URI of the stylesheet, which the specification leaves implementation-defined; a test that expects another value fails. |
+
+### Slice 7: backwards compatibility, forwards-compatible processing and module loading
+
+| Area | Behaviour |
+| --- | --- |
+| Effective version | The version of an element is the nearest `version` attribute (or `xsl:version` on a literal result element) going outwards. `version` on `xsl:output` and `xsl:result-document` is the output version and is skipped. A version below 2.0 turns XPath 1.0 compatibility mode on for the expressions in that element (XSLT 2.0 §3.8). |
+| Compatibility mode | It is XPath 2.0 with the compatibility rules of XPath 2.0 §3.6, not the XPath 1.0 dialect: arithmetic converts operands with `fn:number` and gives `xs:double` (so `1 div 0` is `INF`); a general comparison with a boolean compares effective boolean values and one with a number compares numbers; a function parameter that takes one value is given the first item, as `fn:string` or `fn:number` of it for `xs:string` and numeric parameters (an empty value is `""` or `NaN`); the operands of `to` use the first item. |
+| XSLT instructions | In compatibility mode `xsl:value-of` without `separator`, attribute value templates and `xsl:sort` keys use only the first item; `xsl:number value` takes the first item and writes `NaN` for a value that is not a number; `xsl:call-template` ignores a `xsl:with-param` the template does not declare; `xsl:key` indexes a number or boolean under its string too, and `key()` looks both up. |
+| Unknown functions | In a stylesheet whose version is not 2.0, a call to a function that does not exist is the error XPST0017 only when it is evaluated (§3.8, §3.9). |
+| Forwards-compatible processing | With a version above 2.0, an unknown XSLT instruction runs its `xsl:fallback` children (all of them, in order), or is the error XTDE1450 when it is evaluated; an unknown top-level XSLT element is ignored. With version 2.0 they are XTSE0010. |
+| Extension instructions | A literal result element in a namespace named by `extension-element-prefixes` is an extension instruction. No extensions are implemented, so it runs its `xsl:fallback` or is XTDE1450 when evaluated (§18.2). |
+| Embedded modules | `xsl:include` and `xsl:import` accept `file.xml#id`: the module is the element with that `id` or `xml:id` (XSLT 2.0 §3.11.1). A simplified stylesheet works as an included module. |
+| `xsl:message` | The message is a document node built from the `select` items and then the content (§17.1), so `select` and content together are one message. |
+| `format-number` | An untyped first argument, such as a variable holding text, is converted to `xs:double`; in compatibility mode a string is converted with `fn:number`. |
+
+**Not done in compatibility mode.** The argument conversions apply to the built-in `fn:` functions. A call to a stylesheet function or a function of the XSLT library (`key`, `document`, ...) uses the XPath 2.0 rules, apart from `key` and `format-number`. `xsl:apply-templates` in compatibility mode still requires nodes. Compatibility comparisons use code point order for strings, not the default collation.
+
+### Phase 5 close-out
+
+`XSLT 2.0` now passes 5,452 of 6,298 applicable tests, and the 846 failures are listed by exact id in `tests/expected-failures.txt`; the wildcard is gone. XP20 (15,307) and XQ10 (21,505) are unchanged. **The Phase 5 exit criterion, "XSLT 2.0 tests without schema-aware dependencies", is not fully met:** 513 failures need a schema, and 333 do not. The 333 are listed below so that the decision whether to close them before Phase 5b rests on the numbers.
+
+| Count | Area | Reason |
+| --- | --- | --- |
+| 513 | Schema (`import-schema`, `validation`, `strip-type-annotations`, `notation`, and schema types in `as`, `match`, `nodetest`, `copy` and others) | Blocked on Phases 7 and 8. |
+| 26 | `base-uri` | `xml:base` on a stylesheet instruction does not set the base URI of the nodes it constructs; the base URI of a constructed node is that of the stylesheet. Some tests also depend on an environment source with a given base URI. |
+| 16 | `xml-version` | The XML parser reads XML 1.0 only. |
+| 12 | `xsl:namespace` | It is built only inside an element constructor. |
+| 7 | `inherit-namespaces="no"` | Not implemented. |
+| 7 | `unparsed-text` | `fn:unparsed-text` and `fn:unparsed-text-available` are not implemented. |
+| 7 | `disable-output-escaping` | Not implemented. |
+| 258 | Other | Spread over many sets: `error` 44 (static and dynamic errors that the compiler does not raise), `match` 29, `collations` 24 (collation URIs and `lang`/`case-order` handling), `output` 19, `namespace` 13, `as` 9, `unparsed-entity-uri` 6, `strip-space` 6, `sort` 6, `copy` 6, `collection` 6, `character-map` 6, and 1 to 5 each in about 40 more. Not analysed one by one. |
+
+Five of the "other" failures are crashes rather than wrong results and should be fixed first: `copy-3501`, `namespace-0601`, `-0602`, `-0603` and `-2001` (an `IndexOutOfRangeException` or an `InvalidOperationException` from the namespace handling of a constructed element). Also in "other": `backwards-046` and 3 more tests use the XSLT 3.0 initial template name `xsl:initial-template`; `include-0101` and `whitespace-011` use internal DTD entities that the parser does not expand.

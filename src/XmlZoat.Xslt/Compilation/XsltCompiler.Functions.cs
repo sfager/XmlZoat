@@ -9,6 +9,7 @@ using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Functions;
 using XmlZoat.Expressions.Parsing;
 using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
 using XmlZoat.Expressions.Types;
 using XmlZoat.Xslt.Runtime;
 
@@ -46,12 +47,12 @@ internal sealed partial class XsltCompiler
             Register(functions, "type-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Type, a[0], null, c.Snapshot(), string.Empty, functions, c.Level));
         }
 
-        Register(_functions, "key", 2, 3, (a, c) => new KeyExpression(a[0], a[1], a.Length > 2 ? a[2] : null, _program.Keys, c.Snapshot()));
+        Register(_functions, "key", 2, 3, (a, c) => new KeyExpression(a[0], c.XPath10Compatibility ? new CompatibilityKeyValuesExpression(a[1]) : a[1], a.Length > 2 ? a[2] : null, _program.Keys, c.Snapshot()));
         Register(_functions, "current", 0, 0, (_, c) => new CurrentItemExpression(CurrentSlot(c)));
         Register(_functions, "document", 1, 2, (a, c) => new DocumentExpression(a[0], a.Length > 1 ? a[1] : null, c.BaseUri, _program.Whitespace));
         Register(_functions, "doc", 1, 1, (a, c) => new StylesheetDocExpression(a[0], c.BaseUri, _program.Whitespace));
         Register(_functions, "static-base-uri", 0, 0, (_, c) => c.BaseUri is { } baseUri ? new ConstantExpression(new StringValue(baseUri, BuiltInTypes.AnyURI)) : new ConstantExpression(Array.Empty<Item>()));
-        Register(_functions, "format-number", 2, 3, (a, c) => new FormatNumberExpression(a[0], a[1], a.Length > 2 ? a[2] : null, _program.DecimalFormats, c.Snapshot()));
+        Register(_functions, "format-number", 2, 3, (a, c) => new FormatNumberExpression(c.XPath10Compatibility ? new CompatibilityArgumentExpression(a[0], CompatibilityArgumentExpression.Target.Double, allowsZero: false) : a[0], a[1], a.Length > 2 ? a[2] : null, _program.DecimalFormats, c.Snapshot()));
         RegisterDateFormat("format-dateTime", DateKind.DateTime);
         RegisterDateFormat("format-date", DateKind.Date);
         RegisterDateFormat("format-time", DateKind.Time);
@@ -288,6 +289,12 @@ internal sealed partial class XsltCompiler
         }
 
         Expression useExpression = content ?? Xpath(declaration, use!, scope);
+        if (declaration.EffectiveVersion() < 2.0)
+        {
+            // A number or boolean is keyed by its string too, as XPath 1.0 compared them (XSLT 2.0 §16.3).
+            useExpression = new CompatibilityKeyValuesExpression(useExpression);
+        }
+
         _program.Keys.Add(name, new KeyDefinition(patterns, useExpression, scope.SlotCount), collation);
     }
 

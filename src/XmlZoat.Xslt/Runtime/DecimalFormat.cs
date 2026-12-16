@@ -468,8 +468,21 @@ internal sealed class FormatNumberExpression : Expression
 
         if (valueItem is not NumericValue number)
         {
-            Item converted = Sequences.Atomize(valueItem);
-            number = converted as NumericValue ?? throw XsltErrors.Error("XTTE0000", "The first argument of format-number() is not a number.");
+            AtomicValue converted = Sequences.Atomize(valueItem);
+            // An untyped value, such as the text of a node, is converted to xs:double as for any numeric parameter (XPath 2.0 §3.1.5).
+            if (converted is NumericValue numeric)
+            {
+                number = numeric;
+            }
+            else if (converted.Type.IsSameOrDerivedFrom(XmlZoat.Core.Types.BuiltInTypes.UntypedAtomic)
+                && XmlZoat.Core.Types.Casting.LexicalParser.TryParseDouble(converted.GetStringValue().Trim(), XsdVersion.Xsd11, out double parsed))
+            {
+                number = DoubleValue.Of(parsed);
+            }
+            else
+            {
+                throw XsltErrors.Error("XTTE0000", "The first argument of format-number() is not a number.");
+            }
         }
 
         if (number.IsNaN)
