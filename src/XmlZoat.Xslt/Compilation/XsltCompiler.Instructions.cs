@@ -269,7 +269,7 @@ internal sealed partial class XsltCompiler
         var result = new List<WithParam>();
         for (int i = start; i < element.Children.Count; i++)
         {
-            if (element.Children[i] is not XslElement { IsXsl: true } child || child.LocalName is not ("with-param" or "fallback"))
+            if (element.Children[i] is not XslElement { IsXsl: true } child || child.LocalName is not ("with-param" or "fallback") || (child.LocalName == "fallback" && element.LocalName != "next-match"))
             {
                 throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " contains something other than xsl:with-param.");
             }
@@ -544,6 +544,24 @@ internal sealed partial class XsltCompiler
     private Expression CompileSequenceInstruction(XslElement element, TemplateScope scope)
     {
         string? select = element.Attr("select");
+
+        // XSLT 2.0 §11.1: xsl:sequence has a select attribute and no content but xsl:fallback; a later version may allow a sequence constructor.
+        if (element.EffectiveVersion() is not > 2.0)
+        {
+            if (select is null)
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:sequence has no select attribute.");
+            }
+
+            foreach (XslNode child in element.Children)
+            {
+                if (child is not XslElement { IsXsl: true, LocalName: "fallback" })
+                {
+                    throw XsltErrors.Error("XTSE0010", "xsl:sequence has content other than xsl:fallback.");
+                }
+            }
+        }
+
         foreach (XslNode child in element.Children)
         {
             if (child is not XslElement { IsXsl: true, LocalName: "fallback" })

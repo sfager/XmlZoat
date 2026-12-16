@@ -86,12 +86,83 @@ internal static class AttributeRules
         "extension-element-prefixes", "use-when", "version", "xpath-default-namespace",
     };
 
+    /// <summary>Elements whose content must be empty (XSLT 2.0 §3.5 and each element's section): any child, including preserved whitespace, is XTSE0260.</summary>
+    private static readonly string[] EmptyElements =
+    {
+        "include", "import", "copy-of", "strip-space", "preserve-space", "decimal-format", "namespace-alias", "output", "output-character",
+    };
+
+    /// <summary>Whether <paramref name="text"/> is a lexical xs:decimal (no exponent), after trimming whitespace.</summary>
+    public static bool IsDecimal(string text)
+    {
+        string s = text.Trim();
+        int i = 0;
+        if (i < s.Length && (s[i] == '+' || s[i] == '-'))
+        {
+            i++;
+        }
+
+        int digits = 0;
+        while (i < s.Length && s[i] >= '0' && s[i] <= '9')
+        {
+            i++;
+            digits++;
+        }
+
+        if (i < s.Length && s[i] == '.')
+        {
+            i++;
+            while (i < s.Length && s[i] >= '0' && s[i] <= '9')
+            {
+                i++;
+                digits++;
+            }
+        }
+
+        return i == s.Length && digits > 0;
+    }
+
+    /// <summary>Checks the content and attribute combinations the attribute table cannot express: empty elements (XTSE0260), a version that is not a decimal (XTSE0110), and both type and validation (XTSE1505).</summary>
+    private static void CheckShape(XslElement element)
+    {
+        if (element.IsXsl)
+        {
+            if (element.Children.Count > 0 && System.Array.IndexOf(EmptyElements, element.LocalName) >= 0)
+            {
+                throw XsltErrors.Error("XTSE0260", "xsl:" + element.LocalName + " must be empty.");
+            }
+
+            if (element.LocalName is not ("output" or "result-document") && element.Attr("version") is { } version && !IsDecimal(version))
+            {
+                throw XsltErrors.Error("XTSE0110", "The version '" + version + "' is not a decimal.");
+            }
+
+            if (element.Attr("type") is not null && element.Attr("validation") is not null)
+            {
+                throw XsltErrors.Error("XTSE1505", "xsl:" + element.LocalName + " has both a type and a validation attribute.");
+            }
+        }
+        else
+        {
+            if (element.AttrInXsl("version") is { } version && !IsDecimal(version))
+            {
+                throw XsltErrors.Error("XTSE0110", "The version '" + version + "' is not a decimal.");
+            }
+
+            if (element.AttrInXsl("type") is not null && element.AttrInXsl("validation") is not null)
+            {
+                throw XsltErrors.Error("XTSE1505", "The literal result element " + element.LocalName + " has both an xsl:type and an xsl:validation attribute.");
+            }
+        }
+    }
+
     /// <summary>Checks the attributes of <paramref name="root"/> and every element below it, except where the stylesheet asks for forwards-compatible processing (§3.9).</summary>
     public static void CheckTree(XslElement root)
     {
         if (!IsForwardsCompatible(root))
         {
             Check(root);
+            CheckShape(root);
         }
 
         foreach (XslNode child in root.Children)

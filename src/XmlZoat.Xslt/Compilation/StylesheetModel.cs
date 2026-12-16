@@ -121,7 +121,7 @@ internal sealed class XslElement : XslNode
                 : e.AttrInXsl("version");
             if (v is not null)
             {
-                return double.TryParse(v.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) ? number : null;
+                return AttributeRules.IsDecimal(v) && double.TryParse(v.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) ? number : null;
             }
         }
 

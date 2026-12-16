@@ -78,10 +78,57 @@ internal sealed partial class XsltCompiler
         }
     }
 
+    /// <summary>XSLT 2.0 §3.5: a default-collation attribute must name at least one collation URI the processor recognises (XTSE0125).</summary>
+    private string? _inputTypeAnnotations;
+
+    private void CheckDefaultCollations(XslElement element)
+    {
+        string? list = element.IsXsl ? element.Attr("default-collation") : element.AttrInXsl("default-collation");
+        if (list is not null)
+        {
+            ICollationRegistry collations = CreateStaticContext(element).Collations;
+            bool recognised = false;
+            foreach (string token in list.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (collations.Find(token) is not null
+                    || (element.BaseUri is { Length: > 0 } baseUri && XmlZoat.Expressions.Functions.UriResolver.IsAbsolute(baseUri) && collations.Find(XmlZoat.Expressions.Functions.UriResolver.Resolve(token, baseUri)) is not null))
+                {
+                    recognised = true;
+                    break;
+                }
+            }
+
+            if (!recognised)
+            {
+                throw XsltErrors.Error("XTSE0125", "The default-collation '" + list + "' names no collation this processor recognises.");
+            }
+        }
+
+        foreach (XslNode child in element.Children)
+        {
+            if (child is XslElement childElement)
+            {
+                CheckDefaultCollations(childElement);
+            }
+        }
+    }
+
     /// <summary>Gathers the declarations of a module, with those of the modules it includes in place. Imported modules are assembled first, so they get lower precedence.</summary>
     private void CollectModule(StylesheetModule module, List<XslElement> own, bool allowImports)
     {
         AttributeRules.CheckTree(module.Root);
+        CheckDefaultCollations(module.Root);
+        if (module.Root.Attr("input-type-annotations") is { } annotations && annotations.Trim() is "strip" or "preserve")
+        {
+            string value = annotations.Trim();
+            if (_inputTypeAnnotations is not null && _inputTypeAnnotations != value)
+            {
+                throw XsltErrors.Error("XTSE0265", "One stylesheet module has input-type-annotations=\"" + _inputTypeAnnotations + "\" and another has \"" + value + "\".");
+            }
+
+            _inputTypeAnnotations = value;
+        }
+
         bool importsAllowed = true;
         foreach (XslNode node in module.Root.Children)
         {
@@ -253,7 +300,7 @@ internal sealed partial class XsltCompiler
         double? priority = null;
         if (priorityText is not null)
         {
-            if (!double.TryParse(priorityText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p))
+            if (!AttributeRules.IsDecimal(priorityText) || !double.TryParse(priorityText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p))
             {
                 throw XsltErrors.Error("XTSE0530", "The priority '" + priorityText + "' is not a number.");
             }
@@ -325,6 +372,11 @@ internal sealed partial class XsltCompiler
 
         for (int i = 0; i < tokens.Length; i++)
         {
+            if (Array.IndexOf(tokens, tokens[i], i + 1) >= 0 || (tokens[i] == "#all" && tokens.Length > 1))
+            {
+                throw XsltErrors.Error("XTSE0550", "The mode attribute repeats a token or combines #all with other values.");
+            }
+
             tokens[i] = tokens[i] switch
             {
                 "#default" => string.Empty,
@@ -851,6 +903,11 @@ internal sealed partial class XsltCompiler
             }
             else if (token == "#default")
             {
+                if (!at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) || defaultNamespace.Length == 0)
+                {
+                    throw XsltErrors.Error("XTSE0809", "#default is used in an exclude-result-prefixes or extension-element-prefixes attribute, but there is no default namespace.");
+                }
+
                 into.Add(string.Empty);
             }
             else if (at.Namespaces.ContainsKey(token))
