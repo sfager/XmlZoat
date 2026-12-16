@@ -12,6 +12,9 @@ internal sealed class StripRule
 {
     /// <param name="uri">The namespace of the name test, or null for a wildcard.</param>
     /// <param name="local">The local name of the name test, or null for a wildcard.</param>
+    /// <param name="strip">True for <c>xsl:strip-space</c>, false for <c>xsl:preserve-space</c>.</param>
+    /// <param name="precedence">The import precedence of the declaration.</param>
+    /// <param name="order">The position of the declaration in the stylesheet.</param>
     public StripRule(string? uri, string? local, bool strip, int precedence, int order)
     {
         Uri = uri;
