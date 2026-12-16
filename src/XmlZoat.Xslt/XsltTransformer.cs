@@ -18,6 +18,8 @@ public sealed class XsltTransformer
     private readonly XsltExecutable _executable;
     private XdmQName? _initialMode;
     private XdmQName? _initialTemplate;
+    private readonly Dictionary<string, XdmValue> _parameters = new(StringComparer.Ordinal);
+    private Action<XdmValue>? _messageHandler;
 
     internal XsltTransformer(XsltExecutable executable) => _executable = executable;
 
@@ -32,6 +34,27 @@ public sealed class XsltTransformer
     public XsltTransformer WithInitialTemplate(XdmQName? name)
     {
         _initialTemplate = name;
+        return this;
+    }
+
+    /// <summary>Receives the content of each <c>xsl:message</c> (XSLT 2.0 §17); without a handler messages are discarded.</summary>
+    /// <returns>This transformer.</returns>
+    public XsltTransformer WithMessageHandler(Action<XdmValue>? handler)
+    {
+        _messageHandler = handler;
+        return this;
+    }
+
+    /// <summary>Supplies the value of a global stylesheet parameter (XSLT 2.0 §9.5). A name the stylesheet does not declare is ignored.</summary>
+    /// <returns>This transformer.</returns>
+    public XsltTransformer WithParameter(XdmQName name, XdmValue value)
+    {
+        if (name is null)
+        {
+            throw new ArgumentNullException(nameof(name));
+        }
+
+        _parameters[name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName] = value ?? throw new ArgumentNullException(nameof(value));
         return this;
     }
 
@@ -67,18 +90,52 @@ public sealed class XsltTransformer
             CollectionResolver = _executable.Options.CollectionResolver,
         };
 
+        if (_messageHandler is { } handler)
+        {
+            root.TraceHandler = (label, items) =>
+            {
+                if (label == "xsl:message")
+                {
+                    handler(XdmValue.From(items));
+                }
+            };
+        }
+
+        root.SetGlobals(program.Globals);
+        if (source is not null)
+        {
+            root.SetFocus(source.Item, 1, 1);
+        }
+
+        foreach (KeyValuePair<string, XdmValue> parameter in _parameters)
+        {
+            if (program.Parameters.TryGetValue(parameter.Key, out GlobalParameter? declared))
+            {
+                Item[] value = parameter.Value.ToItems();
+                if (declared.Type is not null)
+                {
+                    value = TypedExpression.Convert(value, declared.Type, "XTTE0590", "the parameter " + parameter.Key, root);
+                }
+
+                root.PresetGlobal(declared.Index, value);
+            }
+        }
+
         Expression start;
-        DynamicContext context = root;
         if (_initialTemplate is { } name)
         {
             string key = name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
-            if (!program.NamedTemplates.TryGetValue(key, out NamedTemplate? template))
+            if (!program.NamedTemplates.TryGetValue(key, out NamedTemplate? initial))
             {
                 throw XsltErrors.Error("XTDE0040", "The stylesheet has no named template " + name.ClarkName + ".");
             }
 
-            context = root.CreateFrame(template.Body.SlotCount);
-            start = template.Body.Expression;
+            if (Array.Exists(initial.Body.Params, p => p.Required))
+            {
+                throw XsltErrors.Error("XTDE0060", "The initial template " + name.ClarkName + " has a required parameter.");
+            }
+
+            start = new CallTemplateExpression(key, program.NamedTemplates, Array.Empty<WithParam>());
         }
         else
         {
@@ -91,13 +148,8 @@ public sealed class XsltTransformer
             start = new ApplyTemplatesExpression(new ContextItemExpression(), mode, program.Modes);
         }
 
-        if (source is not null)
-        {
-            context.SetFocus(source.Item, 1, 1);
-        }
-
-        var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri };
+        var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true };
         var document = new DocumentConstructorExpression(start, settings);
-        return (NodeItem)document.EvaluateItem(context)!;
+        return (NodeItem)document.EvaluateItem(root)!;
     }
 }

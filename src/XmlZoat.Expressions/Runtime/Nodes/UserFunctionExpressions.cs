@@ -96,6 +96,9 @@ internal sealed class GlobalVariable
 
     public int SlotCount { get; set; }
 
+    /// <summary>The error raised when the variable depends on itself; null means the XQuery one, XQST0054.</summary>
+    public XdmQName? CircularityError { get; set; }
+
     /// <summary>For an external variable, the slot of the host-supplied value in the root frame, or -1 if the host supplied none.</summary>
     public int ExternalSlot { get; set; } = -1;
 

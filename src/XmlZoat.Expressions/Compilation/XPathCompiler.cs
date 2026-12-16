@@ -131,6 +131,15 @@ internal sealed partial class XPathCompiler
         _nextSlot = _maxSlot = context.ExternalVariables.Count;
     }
 
+    /// <summary>Parses a sequence type written as in an <c>as</c> attribute, such as <c>xs:integer*</c>, against <paramref name="context"/>.</summary>
+    public static SequenceType CompileSequenceType(string text, StaticContext context)
+    {
+        AstNode ast = XPathParser.Parse("() instance of " + text, new ParserOptions { Level = context.Level });
+        return ast is TypeOperatorNode op
+            ? new XPathCompiler(context).CompileSequenceType(op.Type)
+            : throw ErrorCodes.CreateException(ErrorCodes.XPST0003, "'" + text + "' is not a sequence type.");
+    }
+
     /// <summary>Parses and compiles <paramref name="source"/>.</summary>
     public static CompiledExpression Compile(string source, StaticContext context)
     {
@@ -289,6 +298,14 @@ internal sealed partial class XPathCompiler
             {
                 NoteDependency(_globalDefinitions[i]);
                 return new GlobalVariableReference(i, _globalDefinitions[i].Type);
+            }
+        }
+
+        for (int i = _context.HostGlobals.Count - 1; i >= 0; i--)
+        {
+            if (_context.HostGlobalCodes[i] == code)
+            {
+                return new GlobalVariableReference(i, _context.HostGlobals[i].Type);
             }
         }
 

@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 1108 | 5190 | 5190 | 2026-12-14 |
+| XSLT test suite | XSLT 2.0 | 2803 | 3495 | 3495 | 2026-12-15 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -279,3 +279,25 @@ Phase 4 exit criterion: QT3 `XQ10` passes except for the tests that depend on a 
 | Everything else in the instruction set | Raises "not implemented" in the harness: `xsl:param`, `xsl:variable`, `xsl:sort`, `xsl:with-param`, `mode="#current"`, and `disable-output-escaping`, among others, arrive in slices 2 to 6. |
 | `use-when` | Evaluated with the standard function library only. `system-property`, `element-available` and the other static functions arrive with slice 4. |
 | Initial parameters, packages, `xsl:initial-function` | The harness skips tests that use them. |
+
+### Slice 2: variables, parameters and the core instructions
+
+XSLT 2.0 passes 2,803 of 6,298 applicable tests (slice 1: 1,108). The tests that remain need a later slice (`xsl:key`, `xsl:number`, `xsl:function`, grouping, `xsl:result-document`, output parameters, `xsl:import-schema`, packages), the functions that slice 4 adds, or backwards-compatible mode (slice 7).
+
+| Area | Behaviour |
+| --- | --- |
+| Variables | `xsl:variable` in a sequence constructor binds a frame slot for the instructions that follow it. A variable with content and no `as` is a temporary tree (a document node); with `as` it is the sequence converted by the function conversion rules (XTTE0570). Global variables and parameters are declared before any expression compiles, so they can refer to each other in any order, are evaluated on first use, and a dependency cycle is XTDE0640. A declaration of lower import precedence is hidden (XTSE0630 when two have the same precedence). |
+| Parameters | Template parameters (`as`, `required`, defaults that see earlier parameters), `xsl:with-param` on `xsl:call-template` and `xsl:apply-templates`, and global parameters supplied through `XsltTransformer.WithParameter`. `xsl:call-template` is checked statically: XTSE0650, XTSE0680, XTSE0690. A required parameter that is not supplied is XTDE0700; an initial template with one is XTDE0060. |
+| Flow control | `xsl:if`, `xsl:choose`, `xsl:for-each`, `xsl:sort` (several keys, `order`, `data-type`, `collation`, stable) on `xsl:for-each` and `xsl:apply-templates`. |
+| Constructors | `xsl:sequence`, `xsl:copy` (shallow, `copy-namespaces`), `xsl:copy-of` (deep, `copy-namespaces`), `xsl:element`, `xsl:attribute` (`separator`), `xsl:comment`, `xsl:processing-instruction`, `xsl:namespace`, `xsl:document`, `xsl:message` (`XsltTransformer.WithMessageHandler`, `terminate`). A repeated attribute replaces the earlier one (§5.7.1) and one added after other content is XTDE0410; both differ from XQuery and are selected by `ConstructionSettings.XsltAttributes`. |
+| Static checks | An attribute an XSLT element cannot have is XTSE0090 and an unknown `xsl:` attribute on a literal result element is XTSE0805 (skipped under forwards-compatible processing); a name in a reserved namespace is XTSE0080; a circular `xsl:import` is XTSE0210 and a circular `xsl:include` XTSE0180; text children of `xsl:choose`, `xsl:apply-templates` and the other elements that hold no text are ignored even under `xml:space="preserve"`, and so is whitespace before `xsl:param` and `xsl:sort`. |
+
+**Deviations and limits.**
+
+| Test or area | Reason |
+| --- | --- |
+| `construct-node-018` to `020`, `match-249`, `match-251`, `message-0304` | An `xsl:value-of` or `xsl:text` that produces the empty string should give a zero-length text node (§11.4.2, §11.4.1). The tree model has no empty text nodes, so the instruction gives the empty sequence, and a variable declared `as="text()"` raises XTTE0570. The same limit is recorded for XQuery `text {''}`. |
+| `xsl:sort` `lang` and `case-order` | Accepted and ignored; strings compare by the codepoint collation unless `collation` names another. Tests that depend on a language collation fail. |
+| `inherit-namespaces="no"`, `use-attribute-sets`, `type`, `validation="strict"` and `"lax"`, `tunnel="yes"`, `xsl:namespace` that is not inside an element | Raise "not implemented" in the harness; later slices (3, and the schema phases) build them. |
+| Deep recursion | `xsl:call-template` and `xsl:apply-templates` recurse on the .NET stack and stop at the 1,000-level depth guard (FOER0000), so `call-template-1002` fails. Tail calls through the trampoline arrive with `xsl:function` in slice 4. |
+| Documents with DTD entity declarations (`copy-1201`, `copy-1202`, `docbook-002`, `whitespace-011`) | The source parser does not read the internal DTD subset; these tests fail with FODC0002. |

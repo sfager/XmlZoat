@@ -61,6 +61,9 @@ internal sealed class TreeBuilder : IXdmEventSink
     private readonly bool _fragment;
 
     /// <summary>Makes a builder for a document tree.</summary>
+    /// <summary>Whether an attribute that repeats the name of one already on the element replaces it, as XSLT adds attributes (XSLT 2.0 §5.7.1), instead of raising XQDY0025.</summary>
+    public bool ReplaceDuplicateAttributes { get; set; }
+
     public TreeBuilder()
     {
     }
@@ -154,6 +157,14 @@ internal sealed class TreeBuilder : IXdmEventSink
         {
             if (_attName[i] == nameCode)
             {
+                if (ReplaceDuplicateAttributes)
+                {
+                    _attPrefix[i] = InternPrefix(prefix);
+                    _attValue[i] = value;
+                    _attType[i] = typeCode;
+                    return;
+                }
+
                 throw ErrorCodes.CreateException(
                     ErrorCodes.XQDY0025,
                     "Duplicate attribute " + NamePool.Shared.GetClarkName(nameCode) + ".");

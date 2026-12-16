@@ -1,0 +1,595 @@
+using System;
+using System.Collections.Generic;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
+using XmlZoat.Expressions.Types;
+using XmlZoat.Xslt.Runtime;
+
+namespace XmlZoat.Xslt.Compilation;
+
+/// <summary>A local variable or parameter in scope at some point of a template body, and the frame slot that holds it.</summary>
+internal sealed class ScopeVariable
+{
+    public ScopeVariable(XdmQName name, SequenceType? type, int slot)
+    {
+        Name = name;
+        Type = type;
+        Slot = slot;
+    }
+
+    public XdmQName Name { get; }
+
+    public SequenceType? Type { get; }
+
+    public int Slot { get; }
+}
+
+/// <summary>
+/// The variables in scope while a template body is compiled, innermost last, and the frame size the body needs. A
+/// variable's slot is its depth in this stack, so a static context lists the visible variables as its first frame slots.
+/// </summary>
+internal sealed class TemplateScope
+{
+    private readonly List<ScopeVariable> _visible = new();
+
+    public int SlotCount { get; private set; }
+
+    public IReadOnlyList<ScopeVariable> Visible => _visible;
+
+    public int Push(XdmQName name, SequenceType? type)
+    {
+        int slot = _visible.Count;
+        _visible.Add(new ScopeVariable(name, type, slot));
+        Note(slot + 1);
+        return slot;
+    }
+
+    public void Pop() => _visible.RemoveAt(_visible.Count - 1);
+
+    public void Note(int slots)
+    {
+        if (slots > SlotCount)
+        {
+            SlotCount = slots;
+        }
+    }
+}
+
+internal sealed partial class XsltCompiler
+{
+    private readonly List<KeyValuePair<XdmQName, GlobalVariable>> _hostGlobals = new();
+    private readonly List<CallSite> _callSites = new();
+
+    private sealed class CallSite
+    {
+        public CallSite(XslElement at, string key, List<string> supplied)
+        {
+            At = at;
+            Key = key;
+            Supplied = supplied;
+        }
+
+        public XslElement At { get; }
+
+        public string Key { get; }
+
+        public List<string> Supplied { get; }
+    }
+
+    // ---- Global variables and parameters (XSLT 2.0 §9.5) ----
+
+    /// <summary>Declares every global variable and parameter before any expression is compiled, so each can refer to the others whatever the order (§9.5).</summary>
+    private void DeclareGlobals()
+    {
+        var winners = new Dictionary<string, XslElement>(StringComparer.Ordinal);
+        foreach (XslElement declaration in _declarations)
+        {
+            if (!declaration.IsXsl || declaration.LocalName is not ("variable" or "param"))
+            {
+                continue;
+            }
+
+            string key = ResolveQName(declaration, RequiredAttribute(declaration, "name"), "variable name");
+            if (winners.TryGetValue(key, out XslElement? existing))
+            {
+                if (existing.Precedence == declaration.Precedence)
+                {
+                    throw XsltErrors.Error("XTSE0630", "The global variable or parameter " + key + " is declared twice with the same import precedence.");
+                }
+
+                if (existing.Precedence > declaration.Precedence)
+                {
+                    continue;
+                }
+            }
+
+            winners[key] = declaration;
+        }
+
+        foreach (XslElement declaration in _declarations)
+        {
+            if (!declaration.IsXsl || declaration.LocalName is not ("variable" or "param"))
+            {
+                continue;
+            }
+
+            XdmQName name = BindingName(declaration);
+            string key = name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
+            if (!ReferenceEquals(winners[key], declaration))
+            {
+                continue;
+            }
+
+            SequenceType? type = declaration.Attr("as") is { } text ? ParseSequenceType(declaration, text) : null;
+            var variable = new GlobalVariable(name, type ?? SequenceType.AnyItems)
+            {
+                CircularityError = new XdmQName("err", NamespaceUris.Err, "XTDE0640"),
+            };
+            _globalOf[declaration] = variable;
+            if (declaration.LocalName == "param")
+            {
+                _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type);
+            }
+
+            _hostGlobals.Add(new KeyValuePair<XdmQName, GlobalVariable>(name, variable));
+        }
+
+        _program.Globals = _hostGlobals.ConvertAll(pair => pair.Value).ToArray();
+    }
+
+    private readonly Dictionary<XslElement, GlobalVariable> _globalOf = new();
+
+    private void CompileGlobal(XslElement declaration)
+    {
+        if (!_globalOf.TryGetValue(declaration, out GlobalVariable? variable))
+        {
+            return;
+        }
+
+        if (declaration.Attr("tunnel")?.Trim() is "yes" or "true" or "1")
+        {
+            throw XsltErrors.Error("XTSE0020", "A global parameter cannot be tunnel.");
+        }
+
+        var scope = new TemplateScope();
+        if (declaration.LocalName == "param" && IsRequired(declaration))
+        {
+            variable.Init = new MissingParameterExpression(variable.Name.LocalName);
+        }
+        else
+        {
+            variable.Init = CompileBinding(declaration, scope, declaration.LocalName == "param" ? "XTTE0590" : "XTTE0570", "the variable $" + variable.Name.LocalName, out _);
+        }
+
+        variable.SlotCount = scope.SlotCount;
+    }
+
+    // ---- Bindings: xsl:variable, xsl:param, xsl:with-param (XSLT 2.0 §9) ----
+
+    private static string RequiredAttribute(XslElement element, string name) =>
+        element.Attr(name) ?? throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " has no " + name + " attribute.");
+
+    private static XdmQName BindingName(XslElement element) => ResolveName(element, RequiredAttribute(element, "name"), "name");
+
+    private static bool IsRequired(XslElement element) => YesNo(element, "required", false);
+
+    private static bool YesNo(XslElement element, string attribute, bool defaultValue)
+    {
+        string? text = element.Attr(attribute)?.Trim();
+        return text switch
+        {
+            null => defaultValue,
+            "yes" or "true" or "1" => true,
+            "no" or "false" or "0" => false,
+            _ => throw XsltErrors.Error("XTSE0020", "The value '" + text + "' of the " + attribute + " attribute is not yes or no."),
+        };
+    }
+
+    private SequenceType ParseSequenceType(XslElement at, string text) => XPathCompiler.CompileSequenceType(text, CreateStaticContext(at));
+
+    /// <summary>
+    /// The value of a binding: the <c>select</c> expression, or the content as a temporary tree when there is no <c>as</c>
+    /// (or as a sequence when there is), converted to the declared type (XSLT 2.0 §9.3).
+    /// </summary>
+    private Expression CompileBinding(XslElement element, TemplateScope scope, string errorCode, string what, out SequenceType? type)
+    {
+        string? select = element.Attr("select");
+        bool hasContent = false;
+        foreach (XslNode child in element.Children)
+        {
+            if (child is not XslElement { IsXsl: true, LocalName: "fallback" })
+            {
+                hasContent = true;
+            }
+        }
+
+        if (select is not null && hasContent)
+        {
+            throw XsltErrors.Error("XTSE0620", "xsl:" + element.LocalName + " has both a select attribute and content.");
+        }
+
+        type = element.Attr("as") is { } asText ? ParseSequenceType(element, asText) : null;
+        Expression value;
+        if (select is not null)
+        {
+            value = Xpath(element, select, scope);
+        }
+        else if (!hasContent)
+        {
+            value = type is null ? new ConstantExpression(StringValue.Of(string.Empty)) : ConstantExpression.Empty;
+        }
+        else
+        {
+            Expression content = CompileSequence(element.Children, scope);
+            value = type is null ? new DocumentConstructorExpression(content, _settings) : content;
+        }
+
+        return type is null ? value : new TypedExpression(value, type, errorCode, what);
+    }
+
+    private TemplateParam CompileParam(XslElement element, TemplateScope scope, List<TemplateParam> earlier)
+    {
+        XdmQName name = BindingName(element);
+        string key = name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
+        foreach (TemplateParam other in earlier)
+        {
+            if (other.Key == key)
+            {
+                throw XsltErrors.Error("XTSE0580", "The parameter " + key + " is declared twice in one template.");
+            }
+        }
+
+        if (YesNo(element, "tunnel", false))
+        {
+            throw new XsltNotImplementedException("tunnel parameters");
+        }
+
+        bool required = IsRequired(element);
+        if (required && (element.Attr("select") is not null || element.Children.Count > 0))
+        {
+            throw XsltErrors.Error("XTSE0010", "A required parameter has a select attribute or content.");
+        }
+
+        Expression? defaultValue = null;
+        SequenceType? type;
+        if (required)
+        {
+            type = element.Attr("as") is { } asText ? ParseSequenceType(element, asText) : null;
+        }
+        else
+        {
+            defaultValue = CompileBinding(element, scope, "XTTE0590", "the parameter $" + name.LocalName, out type);
+        }
+
+        int slot = scope.Push(name, type);
+        return new TemplateParam(key, slot, defaultValue, type, required, tunnel: false);
+    }
+
+    private WithParam[] CompileWithParams(XslElement element, int start, TemplateScope scope)
+    {
+        var result = new List<WithParam>();
+        for (int i = start; i < element.Children.Count; i++)
+        {
+            if (element.Children[i] is not XslElement { IsXsl: true } child || child.LocalName is not ("with-param" or "fallback"))
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " contains something other than xsl:with-param.");
+            }
+
+            if (child.LocalName == "fallback")
+            {
+                continue;
+            }
+
+            XdmQName name = BindingName(child);
+            string key = name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
+            foreach (WithParam other in result)
+            {
+                if (other.Key == key)
+                {
+                    throw XsltErrors.Error("XTSE0670", "The parameter " + key + " is supplied twice.");
+                }
+            }
+
+            if (YesNo(child, "tunnel", false))
+            {
+                throw new XsltNotImplementedException("tunnel parameters");
+            }
+
+            result.Add(new WithParam(key, CompileBinding(child, scope, "XTTE0590", "the parameter $" + name.LocalName, out _), tunnel: false));
+        }
+
+        return result.ToArray();
+    }
+
+    // ---- Sorting (XSLT 2.0 §13) ----
+
+    private SortKey[] CompileSorts(XslElement element, TemplateScope scope, out int next)
+    {
+        var keys = new List<SortKey>();
+        next = 0;
+        while (next < element.Children.Count && element.Children[next] is XslElement { IsXsl: true, LocalName: "sort" } sort)
+        {
+            string? select = sort.Attr("select");
+            if (select is not null && sort.Children.Count > 0)
+            {
+                throw XsltErrors.Error("XTSE1015", "xsl:sort has both a select attribute and content.");
+            }
+
+            Expression key = select is not null
+                ? Xpath(sort, select, scope)
+                : sort.Children.Count > 0 ? CompileSequence(sort.Children, scope) : new ContextItemExpression();
+            keys.Add(new SortKey(key, SortAvt(sort, "order", scope), SortAvt(sort, "data-type", scope), SortAvt(sort, "collation", scope)));
+            next++;
+        }
+
+        return keys.ToArray();
+    }
+
+    private AvtExpression? SortAvt(XslElement sort, string attribute, TemplateScope scope) =>
+        sort.Attr(attribute) is { } value ? new AvtExpression(CompileAvt(sort, value, scope)) : null;
+
+    // ---- Instructions (XSLT 2.0 §6 to §11) ----
+
+    private Expression? CompileInstruction(XslElement element, TemplateScope scope)
+    {
+        switch (element.LocalName)
+        {
+            case "if":
+                return new IfExpression(Xpath(element, RequiredAttribute(element, "test"), scope), CompileSequence(element.Children, scope), ConstantExpression.Empty);
+            case "choose":
+                return CompileChoose(element, scope);
+            case "for-each":
+                return CompileForEach(element, scope);
+            case "call-template":
+                return CompileCallTemplate(element, scope);
+            case "sequence":
+                return CompileSequenceInstruction(element, scope);
+            case "copy-of":
+                return CompileCopyOf(element, scope);
+            case "copy":
+                return CompileCopy(element, scope);
+            case "element":
+                return CompileElement(element, scope);
+            case "attribute":
+                return CompileAttribute(element, scope);
+            case "comment":
+                return new XslCommentExpression(ContentOrSelect(element, scope, out string commentSeparator), commentSeparator, _settings);
+            case "processing-instruction":
+                return new XslProcessingInstructionExpression(new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)), ContentOrSelect(element, scope, out string piSeparator), piSeparator, _settings);
+            case "namespace":
+                return new XslNamespaceExpression(new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)), ContentOrSelect(element, scope, out string nsSeparator), nsSeparator, _settings);
+            case "message":
+                return CompileMessage(element, scope);
+            case "document":
+                RejectValidation(element);
+                return new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
+            case "fallback":
+                return null;
+            case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable":
+                throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not allowed here.");
+            default:
+                throw new XsltNotImplementedException("xsl:" + element.LocalName);
+        }
+    }
+
+    /// <summary>Instructions that build a string from <c>select</c> or content; the separator defaults to a space for <c>select</c> and to nothing for content.</summary>
+    private Expression ContentOrSelect(XslElement element, TemplateScope scope, out string defaultSeparator)
+    {
+        string? select = element.Attr("select");
+        if (select is not null && element.Children.Count > 0)
+        {
+            throw XsltErrors.Error("XTSE0870", "xsl:" + element.LocalName + " has both a select attribute and content.");
+        }
+
+        defaultSeparator = select is not null ? " " : string.Empty;
+        return select is not null ? Xpath(element, select, scope) : CompileSequence(element.Children, scope);
+    }
+
+    private static void RejectValidation(XslElement element)
+    {
+        if (element.Attr("type") is not null || element.Attr("validation")?.Trim() is "strict" or "lax")
+        {
+            throw new XsltNotImplementedException("schema validation of constructed nodes");
+        }
+    }
+
+    private Expression CompileChoose(XslElement element, TemplateScope scope)
+    {
+        var tests = new List<KeyValuePair<Expression, Expression>>();
+        Expression otherwise = ConstantExpression.Empty;
+        for (int i = 0; i < element.Children.Count; i++)
+        {
+            if (element.Children[i] is not XslElement { IsXsl: true } child)
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:choose contains text.");
+            }
+
+            if (child.LocalName == "when")
+            {
+                tests.Add(new KeyValuePair<Expression, Expression>(Xpath(child, RequiredAttribute(child, "test"), scope), CompileSequence(child.Children, scope)));
+            }
+            else if (child.LocalName == "otherwise" && i == element.Children.Count - 1 && tests.Count > 0)
+            {
+                otherwise = CompileSequence(child.Children, scope);
+            }
+            else if (child.LocalName == "fallback")
+            {
+                continue;
+            }
+            else
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:choose contains xsl:" + child.LocalName + " where xsl:when or a final xsl:otherwise is expected.");
+            }
+        }
+
+        if (tests.Count == 0)
+        {
+            throw XsltErrors.Error("XTSE0010", "xsl:choose has no xsl:when.");
+        }
+
+        Expression result = otherwise;
+        for (int i = tests.Count - 1; i >= 0; i--)
+        {
+            result = new IfExpression(tests[i].Key, tests[i].Value, result);
+        }
+
+        return result;
+    }
+
+    private ForEachExpression CompileForEach(XslElement element, TemplateScope scope)
+    {
+        Expression select = Xpath(element, RequiredAttribute(element, "select"), scope);
+        SortKey[] sorts = CompileSorts(element, scope, out int first);
+        Expression body = CompileSequence(first == 0 ? element.Children : new List<XslNode>(element.Children).GetRange(first, element.Children.Count - first), scope);
+        return new ForEachExpression(select, sorts, body);
+    }
+
+    private CallTemplateExpression CompileCallTemplate(XslElement element, TemplateScope scope)
+    {
+        string key = ResolveQName(element, RequiredAttribute(element, "name"), "template name");
+        WithParam[] parameters = CompileWithParams(element, 0, scope);
+        var supplied = new List<string>();
+        foreach (WithParam parameter in parameters)
+        {
+            supplied.Add(parameter.Key);
+        }
+
+        _callSites.Add(new CallSite(element, key, supplied));
+        return new CallTemplateExpression(key, _program.NamedTemplates, parameters);
+    }
+
+    /// <summary>The static checks of <c>xsl:call-template</c> that need every template: it exists (XTSE0650), supplies only declared parameters (XTSE0680) and every required one (XTSE0690).</summary>
+    private void CheckCallSites()
+    {
+        foreach (CallSite site in _callSites)
+        {
+            if (!_program.NamedTemplates.TryGetValue(site.Key, out NamedTemplate? template))
+            {
+                throw XsltErrors.Error("XTSE0650", "There is no template named " + site.Key + ".");
+            }
+
+            foreach (string name in site.Supplied)
+            {
+                if (!Array.Exists(template.Body.Params, p => p.Key == name))
+                {
+                    throw XsltErrors.Error("XTSE0680", "The template " + site.Key + " has no parameter " + name + ".");
+                }
+            }
+
+            foreach (TemplateParam parameter in template.Body.Params)
+            {
+                if (parameter.Required && !site.Supplied.Contains(parameter.Key))
+                {
+                    throw XsltErrors.Error("XTSE0690", "The required parameter " + parameter.Key + " of the template " + site.Key + " is not supplied.");
+                }
+            }
+        }
+    }
+
+    private Expression CompileSequenceInstruction(XslElement element, TemplateScope scope)
+    {
+        string? select = element.Attr("select");
+        foreach (XslNode child in element.Children)
+        {
+            if (child is not XslElement { IsXsl: true, LocalName: "fallback" })
+            {
+                if (select is not null)
+                {
+                    throw XsltErrors.Error("XTSE0010", "xsl:sequence has both a select attribute and content.");
+                }
+
+                return CompileSequence(element.Children, scope);
+            }
+        }
+
+        return select is null ? ConstantExpression.Empty : Xpath(element, select, scope);
+    }
+
+    private CopyOfExpression CompileCopyOf(XslElement element, TemplateScope scope)
+    {
+        RejectValidation(element);
+        Expression select = Xpath(element, RequiredAttribute(element, "select"), scope);
+        bool copyNamespaces = YesNo(element, "copy-namespaces", true);
+        return new CopyOfExpression(select, new ConstructionSettings { Strip = element.Attr("validation")?.Trim() != "preserve", PreserveNamespaces = copyNamespaces, InheritNamespaces = true, XsltAttributes = true });
+    }
+
+    private CopyExpression CompileCopy(XslElement element, TemplateScope scope)
+    {
+        RejectValidation(element);
+        if (element.Attr("use-attribute-sets") is not null)
+        {
+            throw new XsltNotImplementedException("use-attribute-sets");
+        }
+
+        if (!YesNo(element, "inherit-namespaces", true))
+        {
+            throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
+        }
+
+        return new CopyExpression(CompileSequence(element.Children, scope), _settings, YesNo(element, "copy-namespaces", true));
+    }
+
+    private XslElementExpression CompileElement(XslElement element, TemplateScope scope)
+    {
+        RejectValidation(element);
+        if (element.Attr("use-attribute-sets") is not null)
+        {
+            throw new XsltNotImplementedException("use-attribute-sets");
+        }
+
+        if (!YesNo(element, "inherit-namespaces", true))
+        {
+            throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
+        }
+
+        var name = new XslName(
+            new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)),
+            element.Attr("namespace") is { } ns ? new AvtExpression(CompileAvt(element, ns, scope)) : null,
+            element.Namespaces,
+            isAttribute: false);
+        return new XslElementExpression(name, CompileSequence(element.Children, scope), _settings);
+    }
+
+    private XslAttributeExpression CompileAttribute(XslElement element, TemplateScope scope)
+    {
+        RejectValidation(element);
+        var name = new XslName(
+            new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)),
+            element.Attr("namespace") is { } ns ? new AvtExpression(CompileAvt(element, ns, scope)) : null,
+            element.Namespaces,
+            isAttribute: true);
+        Expression content = ContentOrSelect(element, scope, out string defaultSeparator);
+        Expression? separator = element.Attr("separator") is { } sep ? new AvtExpression(CompileAvt(element, sep, scope)) : null;
+        return new XslAttributeExpression(name, content, separator, defaultSeparator, _settings);
+    }
+
+    private MessageExpression CompileMessage(XslElement element, TemplateScope scope)
+    {
+        string? select = element.Attr("select");
+        Expression content;
+        if (select is not null && element.Children.Count == 0)
+        {
+            content = Xpath(element, select, scope);
+        }
+        else if (select is not null)
+        {
+            // Both: the items of the select expression, then the content (XSLT 2.0 §17.1).
+            content = new SequenceExpression(new[] { Xpath(element, select, scope), CompileSequence(element.Children, scope) });
+        }
+        else
+        {
+            content = new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
+        }
+
+        if (element.Attr("terminate") is { } constant && constant.IndexOf('{') < 0 && constant.Trim() is not ("yes" or "no" or "true" or "false" or "1" or "0"))
+        {
+            throw XsltErrors.Error("XTSE0020", "The terminate value '" + constant + "' is not yes or no.");
+        }
+
+        Expression? terminate = element.Attr("terminate") is { } t ? new AvtExpression(CompileAvt(element, t, scope)) : null;
+        return new MessageExpression(content, terminate);
+    }
+}

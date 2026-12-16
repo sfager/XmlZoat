@@ -16,3 +16,5 @@ XmlZoat.Xslt.XsltTransformer.Transform(XmlZoat.XdmNode? source, System.Threading
 XmlZoat.Xslt.XsltTransformer.TransformToString(XmlZoat.XdmNode? source, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> string!
 XmlZoat.Xslt.XsltTransformer.WithInitialMode(XmlZoat.XdmQName? mode) -> XmlZoat.Xslt.XsltTransformer!
 XmlZoat.Xslt.XsltTransformer.WithInitialTemplate(XmlZoat.XdmQName? name) -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltTransformer.WithParameter(XmlZoat.XdmQName! name, XmlZoat.XdmValue! value) -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltTransformer.WithMessageHandler(System.Action<XmlZoat.XdmValue!>? handler) -> XmlZoat.Xslt.XsltTransformer!

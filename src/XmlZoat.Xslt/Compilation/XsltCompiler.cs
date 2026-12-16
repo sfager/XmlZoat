@@ -9,6 +9,7 @@ using XmlZoat.Expressions.Functions;
 using XmlZoat.Expressions.Parsing;
 using XmlZoat.Expressions.Runtime;
 using XmlZoat.Expressions.Runtime.Nodes;
+using XmlZoat.Expressions.Types;
 using XmlZoat.Xslt.Runtime;
 
 namespace XmlZoat.Xslt.Compilation;
@@ -18,7 +19,7 @@ namespace XmlZoat.Xslt.Compilation;
 /// Slice 1 covers the module structure (include, import, simplified stylesheets), template rules, patterns,
 /// literal result elements, attribute value templates, <c>xsl:apply-templates</c>, <c>xsl:value-of</c> and <c>xsl:text</c>.
 /// </summary>
-internal sealed class XsltCompiler
+internal sealed partial class XsltCompiler
 {
     private readonly IResourceResolver _resolver;
     private readonly StylesheetLoader _loader;
@@ -35,7 +36,7 @@ internal sealed class XsltCompiler
     {
         _resolver = resolver;
         _loader = new StylesheetLoader(resolver, EvaluateUseWhen);
-        _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true };
+        _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, XsltAttributes = true };
     }
 
     public XsltProgram CompileText(string stylesheet, string? baseUri)
@@ -70,6 +71,7 @@ internal sealed class XsltCompiler
     /// <summary>Gathers the declarations of a module, with those of the modules it includes in place. Imported modules are assembled first, so they get lower precedence.</summary>
     private void CollectModule(StylesheetModule module, List<XslElement> own, bool allowImports)
     {
+        AttributeRules.CheckTree(module.Root);
         bool importsAllowed = true;
         foreach (XslNode node in module.Root.Children)
         {
@@ -86,7 +88,7 @@ internal sealed class XsltCompiler
                     throw XsltErrors.Error("XTSE0200", "xsl:import must come before the other children of xsl:" + module.Root.LocalName + ".");
                 }
 
-                StylesheetModule imported = LoadReferenced(element, module);
+                StylesheetModule imported = LoadReferenced(element, module, "XTSE0210");
                 Assemble(imported, isMain: false);
                 _loading.RemoveAt(_loading.Count - 1);
                 continue;
@@ -95,7 +97,7 @@ internal sealed class XsltCompiler
             importsAllowed = false;
             if (element.IsXslNamed("include"))
             {
-                StylesheetModule included = LoadReferenced(element, module);
+                StylesheetModule included = LoadReferenced(element, module, "XTSE0180");
                 CollectModule(included, own, allowImports: false);
                 _loading.RemoveAt(_loading.Count - 1);
                 continue;
@@ -105,7 +107,7 @@ internal sealed class XsltCompiler
         }
     }
 
-    private StylesheetModule LoadReferenced(XslElement element, StylesheetModule from)
+    private StylesheetModule LoadReferenced(XslElement element, StylesheetModule from, string cycleError)
     {
         string? href = element.Attr("href");
         if (href is null)
@@ -123,7 +125,7 @@ internal sealed class XsltCompiler
 
         if (_loading.Contains(absolute))
         {
-            throw XsltErrors.Error("XTSE0180", "The stylesheet module '" + absolute + "' includes or imports itself.");
+            throw XsltErrors.Error(cycleError, "The stylesheet module '" + absolute + "' includes or imports itself.");
         }
 
         _loading.Add(absolute);
@@ -134,6 +136,7 @@ internal sealed class XsltCompiler
 
     private XsltProgram Compile()
     {
+        DeclareGlobals();
         int order = 0;
         var allModeRules = new List<KeyValuePair<PatternAlternative, TemplateRule>>();
         foreach (XslElement declaration in _declarations)
@@ -157,6 +160,10 @@ internal sealed class XsltCompiler
                 case "output":
                     // Parsed with the serialization slice; it changes how the result is written, not the result tree.
                     break;
+                case "variable":
+                case "param":
+                    CompileGlobal(declaration);
+                    break;
                 default:
                     throw new XsltNotImplementedException("xsl:" + declaration.LocalName);
             }
@@ -177,6 +184,7 @@ internal sealed class XsltCompiler
             set.Freeze();
         }
 
+        CheckCallSites();
         return _program;
     }
 
@@ -208,16 +216,21 @@ internal sealed class XsltCompiler
         }
 
         var scope = new TemplateScope();
-        foreach (XslNode child in template.Children)
+        var parameters = new List<TemplateParam>();
+        int first = 0;
+        while (first < template.Children.Count && template.Children[first] is XslElement { IsXsl: true, LocalName: "param" } parameter)
         {
-            if (child is XslElement { IsXsl: true, LocalName: "param" })
-            {
-                throw new XsltNotImplementedException("xsl:param");
-            }
+            parameters.Add(CompileParam(parameter, scope, parameters));
+            first++;
         }
 
-        Expression body = CompileSequence(template.Children, scope);
-        var templateBody = new TemplateBody(body, scope.SlotCount);
+        Expression body = CompileSequence(first == 0 ? template.Children : new List<XslNode>(template.Children).GetRange(first, template.Children.Count - first), scope);
+        if (template.Attr("as") is { } resultType)
+        {
+            body = new TypedExpression(body, ParseSequenceType(template, resultType), "XTTE0505", "the result of the template");
+        }
+
+        var templateBody = new TemplateBody(body, scope.SlotCount, parameters.ToArray());
 
         if (name is not null)
         {
@@ -271,35 +284,65 @@ internal sealed class XsltCompiler
                 "#default" => string.Empty,
                 "#all" => "#all",
                 "#current" => throw XsltErrors.Error("XTSE0550", "#current is not allowed in the mode attribute of xsl:template."),
-                _ => ResolveQName(at, tokens[i], "mode name"),
+                _ => ResolveModeName(at, tokens[i]),
             };
         }
 
         return tokens;
     }
 
+    private static string ResolveModeName(XslElement at, string token)
+    {
+        try
+        {
+            return ResolveQName(at, token, "mode name");
+        }
+        catch (XmlZoatException ex) when (ex.ErrorCode.LocalName == "XTSE0020")
+        {
+            throw XsltErrors.Error("XTSE0550", "The mode name '" + token + "' is not a valid QName.");
+        }
+    }
+
     /// <summary>Resolves a lexical QName with no default namespace and returns its Clark name (XSLT 2.0 §5.1).</summary>
     private static string ResolveQName(XslElement at, string lexical, string what)
     {
+        XdmQName name = ResolveName(at, lexical, what);
+        return name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
+    }
+
+    /// <summary>Resolves a lexical QName with no default namespace (XSLT 2.0 §5.1).</summary>
+    private static XdmQName ResolveName(XslElement at, string lexical, string what)
+    {
         string text = lexical.Trim();
         int colon = text.IndexOf(':');
-        if (colon < 0)
+        string prefix = colon < 0 ? string.Empty : text.Substring(0, colon);
+        string local = colon < 0 ? text : text.Substring(colon + 1);
+        if (!XmlZoat.Expressions.Runtime.Nodes.ConstructorSupport.IsNCName(local) || (colon >= 0 && !XmlZoat.Expressions.Runtime.Nodes.ConstructorSupport.IsNCName(prefix)))
         {
-            return text;
+            throw XsltErrors.Error("XTSE0020", "The " + what + " '" + lexical + "' is not a valid QName.");
         }
 
-        string prefix = text.Substring(0, colon);
+        if (colon < 0)
+        {
+            return new XdmQName(string.Empty, local);
+        }
+
         if (!at.Namespaces.TryGetValue(prefix, out string? uri) && !(prefix == "xml" && (uri = XslNamespaces.Xml) is not null))
         {
             throw XsltErrors.Error("XTSE0280", "The prefix of the " + what + " '" + lexical + "' is not declared.");
         }
 
-        return "{" + uri + "}" + text.Substring(colon + 1);
+        if (!(uri == XslNamespaces.Xsl && local == "initial-template") && uri is XslNamespaces.Xsl or "http://www.w3.org/2001/XMLSchema" or "http://www.w3.org/2001/XMLSchema-instance" or "http://www.w3.org/2005/xpath-functions")
+        {
+            throw XsltErrors.Error("XTSE0080", "The " + what + " '" + lexical + "' is in a namespace reserved for the processor.");
+        }
+
+        return new XdmQName(prefix, uri, local);
     }
 
     // ---- Patterns (XSLT 2.0 §5.5, §6.4) ----
 
-    private static PatternAlternative[] CompilePattern(XslElement at, string text, TemplateScope scope)
+    private PatternAlternative[] CompilePattern(XslElement at, string text, TemplateScope scope)
     {
         AstNode ast = XPathParser.Parse(text, new ParserOptions { Level = LanguageLevel.Xslt20 });
         var alternatives = new List<AstNode>();
@@ -397,7 +440,7 @@ internal sealed class XsltCompiler
 
     // ---- Static contexts and use-when ----
 
-    private static StaticContext CreateStaticContext(XslElement at)
+    private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null)
     {
         var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri };
 
@@ -416,6 +459,33 @@ internal sealed class XsltCompiler
         }
 
         context.DefaultElementNamespace = at.Inherited("xpath-default-namespace")?.Trim() ?? string.Empty;
+        foreach (KeyValuePair<XdmQName, GlobalVariable> global in _hostGlobals)
+        {
+            context.DeclareHostGlobal(global.Key, global.Value);
+        }
+
+        // The local variables in scope take the first frame slots, in the order they were bound. A variable that a later one
+        // shadows keeps its slot under a name no expression can write.
+        if (scope is not null)
+        {
+            IReadOnlyList<ScopeVariable> visible = scope.Visible;
+            for (int i = 0; i < visible.Count; i++)
+            {
+                bool shadowed = false;
+                for (int j = i + 1; j < visible.Count; j++)
+                {
+                    if (visible[j].Name.Equals(visible[i].Name))
+                    {
+                        shadowed = true;
+                        break;
+                    }
+                }
+
+                XdmQName name = shadowed ? new XdmQName(string.Empty, "urn:xmlzoat:shadowed", "v" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)) : visible[i].Name;
+                context.DeclareVariable(name, visible[i].Type);
+            }
+        }
+
         return context;
     }
 
@@ -426,21 +496,43 @@ internal sealed class XsltCompiler
         return compiled.Root.EffectiveBooleanValue(context);
     }
 
-    private static Expression Xpath(XslElement at, string text, TemplateScope scope)
+    private Expression Xpath(XslElement at, string text, TemplateScope scope)
     {
-        CompiledExpression compiled = XPathCompiler.Compile(text, CreateStaticContext(at));
+        CompiledExpression compiled = XPathCompiler.Compile(text, CreateStaticContext(at, scope));
         scope.Note(compiled.SlotCount);
         return compiled.Root;
     }
 
     // ---- Sequence constructors (XSLT 2.0 §5.7) ----
 
-    private Expression CompileSequence(IReadOnlyList<XslNode> children, TemplateScope scope)
+    private Expression CompileSequence(IReadOnlyList<XslNode> children, TemplateScope scope) => CompileSequenceFrom(children, 0, scope);
+
+    /// <summary>Compiles children[start..]; an <c>xsl:variable</c> binds its value for the instructions after it (XSLT 2.0 §9.3).</summary>
+    private Expression CompileSequenceFrom(IReadOnlyList<XslNode> children, int start, TemplateScope scope)
     {
-        var parts = new List<Expression>(children.Count);
-        foreach (XslNode child in children)
+        var parts = new List<Expression>(children.Count - start);
+        for (int i = start; i < children.Count; i++)
         {
-            Expression? compiled = CompileNode(child, scope);
+            if (children[i] is XslElement { IsXsl: true, LocalName: "variable" } variable)
+            {
+                XdmQName name = BindingName(variable);
+                Expression value = CompileBinding(variable, scope, "XTTE0570", "the variable $" + name.LocalName, out SequenceType? type);
+                int slot = scope.Push(name, type);
+                Expression rest;
+                try
+                {
+                    rest = CompileSequenceFrom(children, i + 1, scope);
+                }
+                finally
+                {
+                    scope.Pop();
+                }
+
+                parts.Add(new LetExpression(slot, value, rest));
+                break;
+            }
+
+            Expression? compiled = CompileNode(children[i], scope);
             if (compiled is not null)
             {
                 parts.Add(compiled);
@@ -472,7 +564,7 @@ internal sealed class XsltCompiler
             case "apply-templates":
                 return CompileApplyTemplates(element, scope);
             default:
-                throw new XsltNotImplementedException("xsl:" + element.LocalName);
+                return CompileInstruction(element, scope);
         }
     }
 
@@ -518,23 +610,25 @@ internal sealed class XsltCompiler
 
     private ApplyTemplatesExpression CompileApplyTemplates(XslElement element, TemplateScope scope)
     {
-        foreach (XslNode child in element.Children)
-        {
-            throw new XsltNotImplementedException("xsl:" + ((XslElement)child).LocalName + " inside xsl:apply-templates");
-        }
-
+        SortKey[] sorts = CompileSorts(element, scope, out int afterSorts);
+        WithParam[] parameters = CompileWithParams(element, afterSorts, scope);
         string? select = element.Attr("select");
         Expression selectExpression = Xpath(element, select ?? "child::node()", scope);
+        if (select is null)
+        {
+            selectExpression = new ImplicitSelectExpression(selectExpression);
+        }
+
         string? mode = element.Attr("mode")?.Trim();
         string modeKey = mode switch
         {
             null or "#default" => string.Empty,
             "#current" => throw new XsltNotImplementedException("mode=\"#current\""),
-            _ => ResolveQName(element, mode, "mode name"),
+            _ => ResolveModeName(element, mode),
         };
 
         _program.Modes.Get(modeKey);
-        return new ApplyTemplatesExpression(selectExpression, modeKey, _program.Modes);
+        return new ApplyTemplatesExpression(selectExpression, modeKey, _program.Modes, sorts, parameters);
     }
 
     // ---- Literal result elements (XSLT 2.0 §11.1) ----
@@ -630,7 +724,7 @@ internal sealed class XsltCompiler
 
     // ---- Attribute value templates (XSLT 2.0 §5.6.2) ----
 
-    private static Expression[] CompileAvt(XslElement at, string value, TemplateScope scope)
+    private Expression[] CompileAvt(XslElement at, string value, TemplateScope scope)
     {
         var parts = new List<Expression>();
         var literal = new StringBuilder();
@@ -706,6 +800,29 @@ internal sealed class XsltCompiler
             {
                 quote = c;
             }
+            else if (c == '(' && i + 1 < value.Length && value[i + 1] == ':')
+            {
+                // An XPath comment, which may hold quotes and braces.
+                int depth = 1;
+                i += 2;
+                while (i < value.Length && depth > 0)
+                {
+                    if (value[i] == '(' && i + 1 < value.Length && value[i + 1] == ':')
+                    {
+                        depth++;
+                        i++;
+                    }
+                    else if (value[i] == ':' && i + 1 < value.Length && value[i + 1] == ')')
+                    {
+                        depth--;
+                        i++;
+                    }
+
+                    i++;
+                }
+
+                i--;
+            }
             else if (c == '}')
             {
                 return i;
@@ -715,17 +832,4 @@ internal sealed class XsltCompiler
         return -1;
     }
 
-    /// <summary>The frame size one template body needs.</summary>
-    private sealed class TemplateScope
-    {
-        public int SlotCount { get; private set; }
-
-        public void Note(int slots)
-        {
-            if (slots > SlotCount)
-            {
-                SlotCount = slots;
-            }
-        }
-    }
 }
