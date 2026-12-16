@@ -60,6 +60,12 @@ internal sealed partial class XsltCompiler
 
     private void Assemble(StylesheetModule module, bool isMain)
     {
+        if (isMain)
+        {
+            // With version 1.0 an implicit result tree in the XHTML namespace is serialized as XML, not XHTML (§20.1).
+            _program.Outputs.PrincipalVersion = module.Root.Attr("version")?.Trim();
+        }
+
         int floor = _precedence;
         var own = new List<XslElement>();
         CollectModule(module, own, allowImports: true);
@@ -140,6 +146,7 @@ internal sealed partial class XsltCompiler
 
     private XsltProgram Compile()
     {
+        DeclareNamespaceAliases();
         DeclareGlobals();
         DeclareFunctions();
         DeclareDecimalFormats();
@@ -170,7 +177,10 @@ internal sealed partial class XsltCompiler
                     CompileWhitespaceDeclaration(declaration, order);
                     break;
                 case "output":
-                    // Parsed with the serialization slice; it changes how the result is written, not the result tree.
+                    CompileOutput(declaration, order);
+                    break;
+                case "character-map":
+                    CompileCharacterMap(declaration);
                     break;
                 case "variable":
                 case "param":
@@ -182,6 +192,7 @@ internal sealed partial class XsltCompiler
                 case "key":
                     CompileKey(declaration);
                     break;
+                case "namespace-alias":
                 case "decimal-format":
                     break;
                 default:
@@ -205,6 +216,7 @@ internal sealed partial class XsltCompiler
         }
 
         _program.Whitespace.Freeze();
+        BuildOutputs();
         _program.AttributeSets.Freeze();
         CheckAttributeSets();
 
@@ -681,7 +693,7 @@ internal sealed partial class XsltCompiler
             throw XsltErrors.Error("XTSE0870", "xsl:value-of has both a select attribute and content.");
         }
 
-        Expression content = select is not null ? Xpath(element, select, scope) : CompileSequence(element.Children, scope);
+        Expression content = select is not null ? Xpath(element, select, scope) : Temporary(element.Children, scope);
         string? separator = element.Attr("separator");
         Expression? separatorExpression = separator is null ? null : new AvtExpression(CompileAvt(element, separator, scope));
         return new ValueOfExpression(content, separatorExpression, select is not null ? " " : string.Empty);
@@ -731,8 +743,15 @@ internal sealed partial class XsltCompiler
                 continue;
             }
 
-            int code = NamePool.Shared.Allocate(attribute.NamespaceUri, attribute.LocalName);
-            parts.Add(new AttributeConstructorExpression(NameSpec.Fixed(code, attribute.Prefix), CompileAvt(element, attribute.Value, scope), _settings));
+            string attributeUri = attribute.NamespaceUri;
+            string attributePrefix = attribute.Prefix;
+            if (attributeUri.Length > 0)
+            {
+                Alias(ref attributeUri, ref attributePrefix);
+            }
+
+            int code = NamePool.Shared.Allocate(attributeUri, attribute.LocalName);
+            parts.Add(new AttributeConstructorExpression(NameSpec.Fixed(code, attributePrefix), CompileAvt(element, attribute.Value, scope), _settings));
         }
 
         if (element.Children.Count > 0)
@@ -740,14 +759,37 @@ internal sealed partial class XsltCompiler
             parts.Add(CompileSequence(element.Children, scope));
         }
 
-        int nameCode = NamePool.Shared.Allocate(element.NamespaceUri, element.LocalName);
-        return new ElementConstructorExpression(NameSpec.Fixed(nameCode, element.Prefix), NamespacesToCopy(element), parts.ToArray(), _settings);
+        string elementUri = element.NamespaceUri;
+        string elementPrefix = element.Prefix;
+        Alias(ref elementUri, ref elementPrefix);
+        int nameCode = NamePool.Shared.Allocate(elementUri, element.LocalName);
+        return new ElementConstructorExpression(NameSpec.Fixed(nameCode, elementPrefix), AliasNamespaces(NamespacesToCopy(element)), parts.ToArray(), _settings);
     }
 
     /// <summary>
     /// The namespace nodes a literal result element gets: its in-scope namespaces except the XSLT namespace and the
     /// excluded prefixes (§11.1.3). A literal element inside another one repeats only what it declares itself.
     /// </summary>
+    /// <summary>Replaces the namespace nodes of aliased namespaces by those of their result namespaces (§11.1.4).</summary>
+    private KeyValuePair<string, string>[] AliasNamespaces(KeyValuePair<string, string>[] namespaces)
+    {
+        if (_aliases.Count == 0)
+        {
+            return namespaces;
+        }
+
+        var result = new List<KeyValuePair<string, string>>();
+        foreach (KeyValuePair<string, string> ns in namespaces)
+        {
+            string uri = ns.Value;
+            string prefix = ns.Key;
+            Alias(ref uri, ref prefix);
+            result.Add(new KeyValuePair<string, string>(prefix, uri));
+        }
+
+        return result.ToArray();
+    }
+
     private static KeyValuePair<string, string>[] NamespacesToCopy(XslElement element)
     {
         HashSet<string> excluded = ExcludedPrefixes(element);

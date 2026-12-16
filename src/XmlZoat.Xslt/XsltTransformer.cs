@@ -20,8 +20,13 @@ public sealed class XsltTransformer
     private XdmQName? _initialTemplate;
     private readonly Dictionary<string, XdmValue> _parameters = new(StringComparer.Ordinal);
     private Action<XdmValue>? _messageHandler;
+    private readonly List<XsltResultDocument> _resultDocuments = new();
+    private SerializationOptions? _principalOptions;
 
     internal XsltTransformer(XsltExecutable executable) => _executable = executable;
+
+    /// <summary>The secondary result trees of the last transformation, made by <c>xsl:result-document</c> (XSLT 2.0 §19).</summary>
+    public IReadOnlyList<XsltResultDocument> ResultDocuments => _resultDocuments;
 
     /// <summary>Starts with the template rules of this mode instead of the default mode.</summary>
     public XsltTransformer WithInitialMode(XdmQName? mode)
@@ -65,30 +70,25 @@ public sealed class XsltTransformer
     public XdmNode Transform(XdmNode? source, CancellationToken cancellationToken = default) =>
         new(Run(source, cancellationToken));
 
-    /// <summary>Transforms <paramref name="source"/> and serializes the principal result with the default XML output parameters.</summary>
+    /// <summary>Transforms <paramref name="source"/> and serializes the principal result by the unnamed <c>xsl:output</c> definition, with <paramref name="parameters"/> overriding its serialization parameters.</summary>
     public string TransformToString(XdmNode? source, IReadOnlyDictionary<string, string>? parameters = null, CancellationToken cancellationToken = default)
     {
         NodeItem result = Run(source, cancellationToken);
-        var list = new List<KeyValuePair<string, string>>();
-        if (parameters is not null)
-        {
-            list.AddRange(parameters);
-        }
-
-        return Serializer.ToString(new Item[] { result }, SerializationOptions.FromParameters(list));
+        return Serializer.ToString(new Item[] { result }, _principalOptions ?? _executable.Program.Outputs.Options(string.Empty, parameters, null, result));
     }
 
     private NodeItem Run(XdmNode? source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         XsltProgram program = _executable.Program;
+        var state = new RunState();
         var root = new DynamicContext(0)
         {
             CancellationToken = cancellationToken,
             StaticBaseUri = program.BaseUri,
             ResourceResolver = _executable.Options.Resolver ?? DenyAllResourceResolver.Instance,
             CollectionResolver = _executable.Options.CollectionResolver,
-            Shared = new RunState(),
+            Shared = state,
         };
 
         if (_messageHandler is { } handler)
@@ -160,6 +160,25 @@ public sealed class XsltTransformer
 
         var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true };
         var document = new DocumentConstructorExpression(start, settings);
-        return (NodeItem)document.EvaluateItem(root)!;
+        _resultDocuments.Clear();
+        NodeItem principal = (NodeItem)document.EvaluateItem(root)!;
+        _principalOptions = null;
+        foreach (ResultTree tree in state.Results)
+        {
+            _resultDocuments.Add(new XsltResultDocument(tree));
+            if (tree.Uri.Length == 0)
+            {
+                // A result-document with no href writes the principal result, which the stylesheet must not also produce implicitly (XTDE1490).
+                if (principal.Tree.FirstChild(0) >= 0)
+                {
+                    throw XsltErrors.Error("XTDE1490", "The principal result tree is written both implicitly and by xsl:result-document.");
+                }
+
+                principal = tree.Root;
+                _principalOptions = tree.Options;
+            }
+        }
+
+        return principal;
     }
 }

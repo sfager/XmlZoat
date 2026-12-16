@@ -183,7 +183,7 @@ public class SerializerParameterTests
     [TestCase("omit-xml-declaration", "true")]
     [TestCase("standalone", "perhaps")]
     [TestCase("method", "json")]
-    [TestCase("normalization-form", "NFX")]
+    [TestCase("normalization-form", "N F X")]
     public void Parameters_Invalid(string name, string value) =>
         Assert.That(ErrorOf(() => Options(name, value)), Is.EqualTo("SEPM0016"));
 
@@ -192,6 +192,9 @@ public class SerializerParameterTests
 
     [Test]
     public void Parameters_FullyNormalizedIsNotSupported() => Assert.That(ErrorOf(() => Options("normalization-form", "fully-normalized")), Is.EqualTo("SESU0011"));
+
+    [Test]
+    public void Parameters_UnknownNormalizationFormNameIsNotSupported() => Assert.That(ErrorOf(() => Options("normalization-form", "NFX")), Is.EqualTo("SESU0011"));
 
     [Test]
     public void Parameters_UndeclarePrefixesNeedsXml11() => Assert.That(ErrorOf(() => Options("undeclare-prefixes", "yes")), Is.EqualTo("SEPM0010"));

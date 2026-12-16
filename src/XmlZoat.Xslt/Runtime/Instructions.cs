@@ -550,3 +550,23 @@ internal sealed class CallTemplateExpression : Expression
         return SequenceIterator.Of(results.ToArray());
     }
 }
+
+/// <summary><c>xsl:perform-sort</c> (XSLT 2.0 §13.2): returns the items of its select or content, sorted by the keys; the keys see each item as the context item.</summary>
+internal sealed class PerformSortExpression : Expression
+{
+    private readonly Expression _input;
+    private readonly SortKey[] _sorts;
+
+    public PerformSortExpression(Expression input, SortKey[] sorts)
+    {
+        _input = input;
+        _sorts = sorts;
+    }
+
+    public override Expression[] Children => new[] { _input };
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context) =>
+        SequenceIterator.Of(Sorter.Sort(context, _input.Iterate(context).ToArray(), _sorts));
+}
