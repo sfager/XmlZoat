@@ -24,7 +24,7 @@ internal sealed class StylesheetLoader
     }
 
     /// <summary>Loads the module at an absolute URI, or raises XTSE0165 if it cannot be read.</summary>
-    public StylesheetModule LoadUri(string absoluteUri)
+    public StylesheetModule LoadUri(string absoluteUri, string? fragment = null)
     {
         using Stream? stream = _resolver.Open(new ResourceRequest(absoluteUri, "application/xml, text/xml, application/xslt+xml"));
         if (stream is null)
@@ -32,21 +32,30 @@ internal sealed class StylesheetLoader
             throw XsltErrors.Error("XTSE0165", "The stylesheet module '" + absoluteUri + "' could not be retrieved.");
         }
 
-        return Load(XmlReaderParser.Load(stream, absoluteUri), absoluteUri);
+        return Load(XmlReaderParser.Load(stream, absoluteUri), absoluteUri, fragment);
     }
 
     /// <summary>Loads a module from its text.</summary>
     public StylesheetModule LoadText(string xml, string? baseUri) => Load(XmlReaderParser.Load(xml, baseUri), baseUri);
 
-    private StylesheetModule Load(TinyTree tree, string? baseUri)
+    private StylesheetModule Load(TinyTree tree, string? baseUri, string? fragment = null)
     {
         NodeItem documentNode = NodeItem.Root(tree);
         NodeItem? rootElement = null;
-        foreach (NodeItem child in NodeAxes.Select(documentNode, Axis.Child))
+        if (fragment is not null)
         {
-            if (child.NodeKind == NodeKind.Element)
+            // An embedded stylesheet module is the element the fragment identifier names (XSLT 2.0 §3.11.1).
+            rootElement = FindById(documentNode, fragment)
+                ?? throw XsltErrors.Error("XTSE0165", "The document '" + baseUri + "' has no element with the ID '" + fragment + "'.");
+        }
+        else
+        {
+            foreach (NodeItem child in NodeAxes.Select(documentNode, Axis.Child))
             {
-                rootElement = child;
+                if (child.NodeKind == NodeKind.Element)
+                {
+                    rootElement = child;
+                }
             }
         }
 
@@ -77,6 +86,30 @@ internal sealed class StylesheetLoader
         }
 
         return new StylesheetModule(root, baseUri);
+    }
+
+    /// <summary>The first element whose <c>xml:id</c>, or whose <c>id</c> attribute (which a DTD declares of type ID in the documents that embed stylesheets), is <paramref name="id"/>.</summary>
+    private static NodeItem? FindById(NodeItem document, string id)
+    {
+        foreach (NodeItem element in NodeAxes.Select(document, Axis.DescendantOrSelf))
+        {
+            if (element.NodeKind != NodeKind.Element)
+            {
+                continue;
+            }
+
+            foreach (NodeItem attribute in NodeAxes.Select(element, Axis.Attribute))
+            {
+                bool isId = (attribute.NamespaceUri.Length == 0 && attribute.LocalName == "id")
+                    || (attribute.NamespaceUri == XslNamespaces.Xml && attribute.LocalName == "id");
+                if (isId && attribute.GetStringValue().Trim() == id)
+                {
+                    return element;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>A literal result element as the document element is a simplified stylesheet: <c>xsl:version</c> is required, and the element becomes the body of a template matching <c>/</c> (§3.7).</summary>

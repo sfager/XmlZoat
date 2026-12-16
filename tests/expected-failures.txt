@@ -35,7 +35,852 @@ qt3/xp20/fn-string-length/fn-string-length-22 | Needs a schema-validated source 
 qt3/xp20/fn-string-length/fn-string-length-23 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
 qt3/xp20/fn-string-length/fn-string-length-24 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
 qt3/xp20/fn-string/fn-string-22 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
-xslt/xslt20/* | Phase 5 (XSLT 2.0) not implemented yet
+xslt/xslt20/accessor/accessor-006 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/accessor/accessor-008 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/accessor/accessor-020 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/accessor/accessor-024 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/apply-templates/conflict-resolution-1402 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/apply-templates/conflict-resolution-1602 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/apply-templates/conflict-resolution-1603 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-0142 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-0147 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-0148 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-0149 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-0150 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-0151 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1303 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-1304 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-1701 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-1711 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-1712 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-1801 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1802 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1803 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1804 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1805 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1806 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1807 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1808 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1809 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1810 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1811 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1812 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1813 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-1814 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2801 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-2803 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2804 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-2901 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-2902 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/as/as-2903 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2904 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2905 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-2906 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3003 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102d | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102e | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102f | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102g | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102h | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102i | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102j | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102k | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3102l | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3202 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3502 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3503 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3504 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3505 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3601 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3602 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3603 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3604 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/as/as-3605 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute-set/attribute-set-1508 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/attribute-set/attribute-set-1509 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/attribute/attribute-0601 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/attribute/attribute-1501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1502 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1503 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1504 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1505 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1506 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/attribute/attribute-1507 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/avt/avt-0303 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/avt/avt-1001 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/avt/avt-1205 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/backwards/backwards-046 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-002 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-003 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-006 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-013 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-014 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-016 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-024 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-025 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-028 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-029 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-030 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-031 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-032 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-033 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-034 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-035 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-036 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-037 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-038 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-039 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-040 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-041 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-042 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-046 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-047 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/base-uri/base-uri-048 | xml:base on a stylesheet instruction does not set the base URI of the nodes it constructs; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/bug/bug-1202 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/bug/bug-1203 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/bug/bug-3201 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/bug/bug-3801 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/call-template/call-template-1002 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/catalog/catalog-004 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/catalog/catalog-012 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-007 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-009 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-017 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-025 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-026 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/character-map/character-map-028 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/choose/choose-0106 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/choose/choose-0107 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/choose/choose-0202 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0104 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0106 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0107 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0108 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0109 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0111 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0112 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0113 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0114 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0115 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0116 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0117 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0118 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0119 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0120 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0121 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0122 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0123 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0124 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0126 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0127 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0128 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0301 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collations/collations-0601 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-001 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-002 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-003 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-004 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-005 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/collection/collection-006 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/construct-node/construct-node-018 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/construct-node/construct-node-019 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/construct-node/construct-node-020 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-0104 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-1201 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-1202 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-1301 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-1401 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-3501 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/copy/copy-5001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5003 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5011 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5012 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5013 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5014 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5021 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5022 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5023 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5024 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5031 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5032 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5033 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/copy/copy-5034 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/date/date-053 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/date/date-064 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/disable-output-escaping/doe-0176 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/disable-output-escaping/doe-0176f | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/disable-output-escaping/doe-0401 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/disable-output-escaping/doe-0408 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/disable-output-escaping/doe-0409 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/docbook/docbook-001 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/docbook/docbook-002 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/element/element-0102 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/element/element-0302 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/element/element-0306 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0010bb | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0010e | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0020g | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0047a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0110a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0125a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0170b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0190b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0220a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-0260a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0260b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0260c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0260d | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0265a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0340c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0430a | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0440a | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0440b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0530a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0550c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0550d | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0570a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-0570b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-0600a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0610a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0610c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0710d | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0809a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0840a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0855a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0880a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0905c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0910a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0925a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0925b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0940a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-0950a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-0950b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1030a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1035a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1110a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1160a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1370a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1370b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1380a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1380b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1430a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1480b | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1505a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1505b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1510a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1510b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1510c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1512a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1515a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1520a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1520b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1520c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1530a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1540a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/error/error-1545a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1550a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1550b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1555a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1555b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1555c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/error/error-1570a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/extension-functions/extension-functions-0201 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/for-each-group/for-each-group-068 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/for-each-group/for-each-group-084 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/for-each-group/for-each-group-085 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/for-each-group/for-each-group-086 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/for-each-group/for-each-group-091 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/format-number/format-number-050 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/format-number/format-number-051 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/format-number/format-number-070 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/function/function-0302 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/function/function-1009 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/function/function-1902 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/id/id-003 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/id/id-035 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/id/id-036 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/id/id-041 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/id/id-043 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/import-schema/import-schema-001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-003 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-005 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-006 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-008 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-009 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-011 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-013 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-014 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-016 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-017 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-018 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-019 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-020 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-021 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-022 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-023 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-024 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-025 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-026 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-027 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-028 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-029 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-030 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-031 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-032 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-033 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-034 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-035 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-036 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-037 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-038 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-039 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-040 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-041 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-042 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-043 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-044 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-045 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-046 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-047 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-048 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-049 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-050 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-051 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-052 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-053 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-054 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-055 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-056 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-057 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-058 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-059 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-060 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-061 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-062 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-065 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-066 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-067 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-068 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-069 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-070 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-071 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-072 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-073 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-074 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-075 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-076 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-077 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-078 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-079 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-080 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-081 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-082 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-083 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-084 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-085 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-086 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-087 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-088 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-089 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-090 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-091 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-092 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-093 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-094 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-095 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-096 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-097 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-098 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-099 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-100 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-102 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-103 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-104 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-105 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-106 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-107 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-108 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-109 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-110 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-111 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-112 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-113 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-114 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-115 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-116 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-117 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-118 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-119 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-120 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-121 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-122 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-123 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-124 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-125 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-126 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-127 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-128 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-129 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-130 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-131 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-132 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-133 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-134 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-135 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-136 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-137 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-138 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-139 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-140 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-141 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-142 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-143 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-144 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-145 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-146 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-147 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-148 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-149 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-150 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-151 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-152 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-153 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-154 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-155 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-156 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-157 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-158 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-159 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-160 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-161 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-162 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-163 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-164 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-165 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-166 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-167 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-168 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-169 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-170 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-171 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-172 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-173 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-174 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-175 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-176 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-177 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-178 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-179 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-180 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-181 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-182 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-183 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-184 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-185a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-185b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-185c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-186 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-187 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-188 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-189 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import-schema/import-schema-190 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/import/import-1201 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/include/include-0101 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/initial-mode/initial-mode-002 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/initial-mode/initial-mode-003 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/lre/lre-028 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-039 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-056 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-079 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-080 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-082 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-083 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-084 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-085 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-086 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-087 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-088 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-089 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-091 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-098 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-100 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-106 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-119 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-120 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-121 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-122 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-123 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-124 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-125 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-126 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-136 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-137 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-138 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-139 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-140 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-141 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-142 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-143 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-144 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-145 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-146 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-147 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-148 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-149 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-150 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-151 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-152 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-153 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-154 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-155 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-156 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-157 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-158 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-159 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-160 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-161 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-162 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-163 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-164 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-165 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-166 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-167 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-168 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-169 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-170 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-171 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-172 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-173 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-174 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-175 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-176 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-177 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-178 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-179 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-180 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-181 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-182 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-183 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-184 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-185 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-186 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-187 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-188 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-189 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-190 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-191 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-192 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-193 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-194 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-195 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-196 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-197 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-198 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-199 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-200 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-202 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-203 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-204 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-205 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-206 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-207 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-208 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-209 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-210 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-211 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-212 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-223 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-225 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-248 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-249 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-250 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-251 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-252 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-254 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/match/match-285 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-286 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/match/match-287 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/math/math-3303 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/math/math-3303a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/message/message-0304 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/message/message-0313 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-0601 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-0602 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-0603 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-0911 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-0912 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-1101 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-1104 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2001 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2602 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2603 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2604 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2605 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2606 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2607 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2610 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2615 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2617 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2618 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2621 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2622 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-2623 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-3005 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/namespace/namespace-3301 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/nodetest/nodetest-004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-005 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-006 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-007 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-008 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-009 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-010 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-011 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-012 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-013 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-014 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-015 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-016 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-017 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-018 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-019 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-020 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-021 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-022 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-023 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-024 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-025 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-026 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-027 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-028 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-029 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-030 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-031 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-032 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-033 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-034 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-035 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-036 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-037 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/nodetest/nodetest-038 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/normalize-unicode/normalize-unicode-008 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/notation/notation-0101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0102 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0103 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0202 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0302 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0303 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0304 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0305 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0402 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0403 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0404 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0502 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0701 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/notation/notation-0702 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/number/number-0403 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/number/number-1004 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/number/number-2506 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/number/number-4501 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0101 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0102c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0103c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0115c | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0143 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0144 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0157 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0158 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0160 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0164 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0186 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0187 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0194 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0196 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0284 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0310 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0724 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0725 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/output/output-0726 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/param/param-0301 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/regex-syntax-xslt20/regex-syntax-xslt20-0984 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/regex-syntax-xslt20/regex-syntax-xslt20-0987 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/resolve-uri/resolve-uri-014 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/resolve-uri/resolve-uri-018 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/resolve-uri/resolve-uri-021 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/result-document/result-document-0263 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/result-document/result-document-0286 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/result-document/result-document-0287 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/result-document/result-document-1006 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/root/root-0101 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/select/select-1501 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/select/select-2303 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/select/select-6101 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/select/select-7502a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sequence/sequence-0124 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sequence/sequence-0125 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sequence/sequence-0137 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sequence/sequence-2402a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sequence/sequence-2403a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-018 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-027 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-028 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-029 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-043 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/sort/sort-067 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-003 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-005 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-007 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-008 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-009 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-025 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-type-annotations/strip-type-annotations-001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-003 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-005 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-006 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-007 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-008 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-009 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-010 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-011 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-012 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-014 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-015 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-016 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-017 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-020 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-021 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/strip-type-annotations/strip-type-annotations-026 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/system-property/system-property-022 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/treat-as/treat-as-0101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/treat-as/treat-as-0201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/treat-as/treat-as-0301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/treat-as/treat-as-0302 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-available/type-available-0149 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-expr/type-expr-0101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-expr/type-expr-0201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-expr/type-expr-0301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-expr/type-expr-0401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0101 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0203 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0302 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0303 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0304 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0502 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type-functions/type-functions-0503 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/type/type-0168a | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/type/type-0302 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-01 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-02 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-05 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-06 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-11 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-entity-uri/unparsed-entity-50 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-text/unparsed-text-17 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-text/unparsed-text-18 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-text/unparsed-text-19 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-text/unparsed-text-2001 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/unparsed-text/unparsed-text-2003 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/use-when/use-when-0116 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/use-when/use-when-0222 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/use-when/use-when-0227 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/validation/validation-0004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0005 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0108 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0109 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0110 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0202 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0203 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0204 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0205 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0206 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0207 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0208 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0209 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0210 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0211 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0212 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0213 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0214 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0215 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0601 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0701 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0801 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-0901 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1201 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1202 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1301 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1401 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1501 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1601 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1602 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1603 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1604 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-1605 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-2001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/validation/validation-2002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/variable/variable-4802 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/whitespace/whitespace-011 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/whitespace/whitespace-025 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-002 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-007 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-008 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-017 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-023 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-024 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-025 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-026 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-027 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-028 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-029 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-030 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-035 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-036 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-041 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xml-version/xml-version-042 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0107 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0503 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0701 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0702 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0703 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet
 
 

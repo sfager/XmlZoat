@@ -107,6 +107,27 @@ internal sealed class XslElement : XslNode
         return null;
     }
 
+    /// <summary>
+    /// The version this element is processed as (XSLT 2.0 §3.5): the nearest <c>version</c> attribute, or <c>xsl:version</c> on a
+    /// literal result element, going outwards. The <c>version</c> of <c>xsl:output</c> and <c>xsl:result-document</c> is the
+    /// output version, not this one. Null where there is none or it is not a number.
+    /// </summary>
+    public double? EffectiveVersion()
+    {
+        for (XslElement? e = this; e is not null; e = e.Parent)
+        {
+            string? v = e.IsXsl
+                ? (e.LocalName is "output" or "result-document" ? null : e.Attr("version"))
+                : e.AttrInXsl("version");
+            if (v is not null)
+            {
+                return double.TryParse(v.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) ? number : null;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The value of an attribute that this element's own instruction does not use but an ancestor may set (for example <c>xpath-default-namespace</c>): the nearest one in scope.</summary>
     public string? Inherited(string local, string? xslPrefixedFallback = null)
     {

@@ -326,7 +326,7 @@ internal sealed partial class XsltCompiler
             }
 
             Expression key = select is not null
-                ? Xpath(sort, select, scope)
+                ? FirstIfBackwardsCompatible(sort, Xpath(sort, select, scope))
                 : sort.Children.Count > 0 ? Temporary(sort.Children, scope) : new ContextItemExpression();
             keys.Add(new SortKey(key, SortAvt(sort, "order", scope), SortAvt(sort, "data-type", scope), SortAvt(sort, "collation", scope)));
             next++;
@@ -390,7 +390,10 @@ internal sealed partial class XsltCompiler
             case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias" or "matching-substring" or "non-matching-substring":
                 throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not allowed here.");
             default:
-                throw new XsltNotImplementedException("xsl:" + element.LocalName);
+                // An XSLT element that is not an instruction of this version is an error, except in forwards-compatible mode (§3.9).
+                return IsForwardsCompatible(element)
+                    ? CompileUnsupportedInstruction(element, scope)
+                    : throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not an XSLT instruction.");
         }
     }
 
@@ -521,7 +524,8 @@ internal sealed partial class XsltCompiler
 
             foreach (string name in site.Supplied)
             {
-                if (!Array.Exists(template.Body.Params, p => p.Key == name && !p.Tunnel))
+                // With a version below 2.0 a parameter the template does not declare is ignored (XSLT 2.0 §10.1.1).
+                if (!(site.At.EffectiveVersion() < 2.0) && !Array.Exists(template.Body.Params, p => p.Key == name && !p.Tunnel))
                 {
                     throw XsltErrors.Error("XTSE0680", "The template " + site.Key + " has no parameter " + name + ".");
                 }
@@ -623,21 +627,14 @@ internal sealed partial class XsltCompiler
 
     private MessageExpression CompileMessage(XslElement element, TemplateScope scope)
     {
+        // The message is a document node built from the items of the select expression, if any, then the content (XSLT 2.0 §17.1).
         string? select = element.Attr("select");
-        Expression content;
-        if (select is not null && element.Children.Count == 0)
-        {
-            content = Xpath(element, select, scope);
-        }
-        else if (select is not null)
-        {
-            // Both: the items of the select expression, then the content (XSLT 2.0 §17.1).
-            content = new SequenceExpression(new[] { Xpath(element, select, scope), Temporary(element.Children, scope) });
-        }
-        else
-        {
-            content = new DocumentConstructorExpression(Temporary(element.Children, scope), _settings);
-        }
+        Expression body = select is null
+            ? Temporary(element.Children, scope)
+            : element.Children.Count == 0
+                ? Xpath(element, select, scope)
+                : new SequenceExpression(new[] { Xpath(element, select, scope), Temporary(element.Children, scope) });
+        Expression content = new DocumentConstructorExpression(body, _settings);
 
         if (element.Attr("terminate") is { } constant && constant.IndexOf('{') < 0 && constant.Trim() is not ("yes" or "no" or "true" or "false" or "1" or "0"))
         {
