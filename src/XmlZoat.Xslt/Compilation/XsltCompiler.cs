@@ -449,7 +449,7 @@ internal sealed partial class XsltCompiler
         for (int i = 0; i < result.Length; i++)
         {
             AstNode alternative = alternatives[i];
-            CheckPattern(alternative, text);
+            CheckPattern(alternative, text, at.EffectiveVersion() is not > 2.0);
             StaticContext context = CreateStaticContext(at);
             int currentSlot = text.IndexOf("current", StringComparison.Ordinal) >= 0 ? context.DeclareVariable(CurrentName) : -1;
             _inPattern = true;
@@ -483,8 +483,11 @@ internal sealed partial class XsltCompiler
         }
     }
 
-    /// <summary>A pattern is a union of path patterns: steps on the child, attribute or descendant-or-self axes, rooted at <c>/</c>, <c>id()</c>, <c>key()</c> or <c>doc()</c> (XSLT 2.0 §5.5.2).</summary>
-    private static void CheckPattern(AstNode node, string text)
+    /// <summary>
+    /// A pattern is a union of path patterns: steps on the child, attribute or descendant-or-self axes, rooted at <c>/</c>, <c>id()</c> or <c>key()</c> (XSLT 2.0 §5.5.2).
+    /// With an effective version above 2.0 the wider patterns of later versions are accepted too.
+    /// </summary>
+    private static void CheckPattern(AstNode node, string text, bool strict, bool atStart = true)
     {
         switch (node)
         {
@@ -498,20 +501,31 @@ internal sealed partial class XsltCompiler
 
                 return;
             case PathNode path:
-                CheckPattern(path.Left, text);
-                CheckPattern(path.Right, text);
+                CheckPattern(path.Left, text, strict, atStart);
+                CheckPattern(path.Right, text, strict, atStart: false);
                 return;
             case FilterNode filter:
-                CheckPattern(filter.Primary, text);
+                CheckPattern(filter.Primary, text, strict, atStart);
+                return;
+            case FunctionCallNode call when strict:
+                bool idOrKey = atStart && ((call.Name.Local == "id" && call.Arguments.Count == 1 && IsPatternValue(call.Arguments[0]))
+                    || (call.Name.Local == "key" && call.Arguments.Count == 2 && call.Arguments[0] is LiteralNode && IsPatternValue(call.Arguments[1])));
+                if (!idOrKey)
+                {
+                    throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid XSLT 2.0 pattern: only id() and key() with literal or variable arguments can start a path pattern.");
+                }
+
                 return;
             case FunctionCallNode { Name.Local: "id" or "key" or "doc" or "document" or "root" }:
                 return;
-            case VarRefNode:
+            case VarRefNode when !strict:
                 return;
             default:
                 throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid pattern.");
         }
     }
+
+    private static bool IsPatternValue(AstNode node) => node is LiteralNode or VarRefNode;
 
     /// <summary>The default priority of a pattern alternative (XSLT 2.0 §6.4).</summary>
     private static double DefaultPriority(AstNode alternative)

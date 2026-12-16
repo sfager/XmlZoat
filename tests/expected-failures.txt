@@ -493,13 +493,7 @@ xslt/xslt20/initial-mode/initial-mode-003 | Known gap, see the Phase 5 close-out
 xslt/xslt20/lre/lre-028 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-039 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-056 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt20/match/match-079 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-080 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-082 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-083 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-084 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-085 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-086 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-087 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-088 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-089 | Known gap, see the Phase 5 close-out in docs/conformance.md
