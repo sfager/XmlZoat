@@ -52,11 +52,24 @@ internal sealed partial class XsltCompiler
         Register(_functions, "doc", 1, 1, (a, c) => new StylesheetDocExpression(a[0], c.BaseUri, _program.Whitespace));
         Register(_functions, "static-base-uri", 0, 0, (_, c) => c.BaseUri is { } baseUri ? new ConstantExpression(new StringValue(baseUri, BuiltInTypes.AnyURI)) : new ConstantExpression(Array.Empty<Item>()));
         Register(_functions, "format-number", 2, 3, (a, c) => new FormatNumberExpression(a[0], a[1], a.Length > 2 ? a[2] : null, _program.DecimalFormats, c.Snapshot()));
+        RegisterDateFormat("format-dateTime", DateKind.DateTime);
+        RegisterDateFormat("format-date", DateKind.Date);
+        RegisterDateFormat("format-time", DateKind.Time);
+
+        Register(_functions, "regex-group", 1, 1, (a, _) => new RegexGroupExpression(a[0]));
+        Register(_functions, "current-group", 0, 0, (_, _) => _inPattern ? throw XsltErrors.Error("XTSE1060", "current-group() cannot be used in a pattern.") : new CurrentGroupExpression());
+        Register(_functions, "current-grouping-key", 0, 0, (_, _) => _inPattern ? throw XsltErrors.Error("XTSE1070", "current-grouping-key() cannot be used in a pattern.") : new CurrentGroupingKeyExpression());
         Register(_functions, "generate-id", 0, 1, (a, _) => new GenerateIdExpression(a.Length > 0 ? a[0] : null));
 
         // The parser does not keep the unparsed entities of a DTD (docs/conformance.md), so no name is declared as one: the result is the zero-length string (XSLT 2.0 §16.6.3).
         Register(_functions, "unparsed-entity-uri", 1, 1, (_, _) => new ConstantExpression(StringValue.Of(string.Empty)));
         Register(_functions, "unparsed-entity-public-id", 1, 1, (_, _) => new ConstantExpression(StringValue.Of(string.Empty)));
+    }
+
+    private void RegisterDateFormat(string name, DateKind kind)
+    {
+        Register(_functions, name, 2, 2, (a, _) => new FormatDateExpression(kind, a));
+        Register(_functions, name, 5, 5, (a, _) => new FormatDateExpression(kind, a));
     }
 
     private static void Register(FunctionLibrary library, string name, int minArity, int maxArity, FunctionFactory factory) =>

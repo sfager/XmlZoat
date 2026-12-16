@@ -23,6 +23,12 @@ internal sealed class RunState
     /// <summary>The documents loaded by <c>document()</c> with <c>xsl:strip-space</c> applied, by the document they came from.</summary>
     public Dictionary<NodeItem, NodeItem?> Stripped { get; } = new();
 
+    /// <summary>The current group and grouping key (XSLT 2.0 §14.1); null outside xsl:for-each-group and inside a stylesheet function.</summary>
+    public CurrentGroup? Group { get; set; }
+
+    /// <summary>The substrings the groups of the regular expression captured in the current match (XSLT 2.0 §15.2); null outside xsl:matching-substring.</summary>
+    public string[]? Captures { get; set; }
+
     public static RunState Of(DynamicContext context) =>
         context.Shared as RunState ?? throw XsltErrors.Error("XTDE0000", "The transformation has no run state.");
 }

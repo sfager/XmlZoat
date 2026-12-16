@@ -85,6 +85,25 @@ internal sealed class XsltFunctionCall : Expression
 
     private static Item[] Run(DynamicContext context, XsltFunction function, Item[][] arguments)
     {
+        // The current group is empty inside a stylesheet function (XSLT 2.0 §5.4.2).
+        RunState runState = RunState.Of(context);
+        CurrentGroup? savedGroup = runState.Group;
+        runState.Group = null;
+        string[]? savedCaptures = runState.Captures;
+        runState.Captures = null;
+        try
+        {
+            return RunCore(context, function, arguments);
+        }
+        finally
+        {
+            runState.Group = savedGroup;
+            runState.Captures = savedCaptures;
+        }
+    }
+
+    private static Item[] RunCore(DynamicContext context, XsltFunction function, Item[][] arguments)
+    {
         context.CancellationToken.ThrowIfCancellationRequested();
         using (context.EnterDepth())
         {

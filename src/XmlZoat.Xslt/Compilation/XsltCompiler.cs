@@ -378,7 +378,17 @@ internal sealed partial class XsltCompiler
             CheckPattern(alternative, text);
             StaticContext context = CreateStaticContext(at);
             int currentSlot = text.IndexOf("current", StringComparison.Ordinal) >= 0 ? context.DeclareVariable(CurrentName) : -1;
-            CompiledExpression compiled = XPathCompiler.Compile(alternative, context);
+            _inPattern = true;
+            CompiledExpression compiled;
+            try
+            {
+                compiled = XPathCompiler.Compile(alternative, context);
+            }
+            finally
+            {
+                _inPattern = false;
+            }
+
             scope.Note(compiled.SlotCount);
             result[i] = new PatternAlternative(compiled.Root, compiled.SlotCount, DefaultPriority(alternative), currentSlot);
         }
