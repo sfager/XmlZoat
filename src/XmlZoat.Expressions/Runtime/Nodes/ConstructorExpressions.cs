@@ -69,8 +69,11 @@ internal sealed class ConstructionSink : IXdmEventSink
     /// <summary>Whether no node is open, so a namespace node written now stands alone (XSLT 2.0 §11.6, §11.9.1).</summary>
     public bool Standalone => _nodeDepth == 0;
 
-    /// <summary>The prefix and URI of a namespace node written outside any element, or null.</summary>
-    public (string Prefix, string Uri)? StandaloneNamespace { get; private set; }
+    /// <summary>The prefix of a namespace node written outside any element, or null.</summary>
+    public string? StandalonePrefix { get; private set; }
+
+    /// <summary>The URI of the namespace node written outside any element, or null.</summary>
+    public string? StandaloneUri { get; private set; }
 
     /// <summary>The tree item for what was written: a standalone namespace node, an attribute, or the root of the built tree; null when nothing was written.</summary>
     /// <param name="builder">The builder this sink writes to.</param>
@@ -81,11 +84,11 @@ internal sealed class ConstructionSink : IXdmEventSink
             return null;
         }
 
-        if (StandaloneNamespace is { } ns)
+        if (StandalonePrefix is not null)
         {
             var holder = new TreeBuilder(fragment: true, null);
             holder.StartElement(NamePool.Shared.Allocate(string.Empty, "namespace"), string.Empty, TypeCodes.Untyped);
-            holder.Namespace(ns.Prefix, ns.Uri);
+            holder.Namespace(StandalonePrefix, StandaloneUri ?? string.Empty);
             holder.EndElement();
             return NodeItem.ForNamespace(holder.Build(), 0, 0);
         }
@@ -161,7 +164,8 @@ internal sealed class ConstructionSink : IXdmEventSink
         if (_nodeDepth == 0)
         {
             Produced = true;
-            StandaloneNamespace = (prefix, uri);
+            StandalonePrefix = prefix;
+            StandaloneUri = uri;
             return;
         }
 

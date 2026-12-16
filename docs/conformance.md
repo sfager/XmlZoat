@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 5452 | 846 | 846 | 2026-12-16 |
+| XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -450,19 +450,37 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 
 **Not done in compatibility mode.** The argument conversions apply to the built-in `fn:` functions. A call to a stylesheet function or a function of the XSLT library (`key`, `document`, ...) uses the XPath 2.0 rules, apart from `key` and `format-number`. `xsl:apply-templates` in compatibility mode still requires nodes. Compatibility comparisons use code point order for strings, not the default collation.
 
+### Slice 8: namespace nodes, static checks and the pattern grammar
+
+| Area | Behaviour |
+| --- | --- |
+| Namespace nodes as items | `xsl:namespace`, `xsl:copy` and `xsl:copy-of` of a namespace node outside an element constructor give a namespace node item (it has a holder element as its parent, which XDM 1.0 does not allow, so `parent::node()` of it is not empty). A namespace node in the content of an element adds the binding; after other content it is XTDE0410. This fixed the five crashes of slice 7. |
+| Empty elements (§3.5) | `xsl:include`, `import`, `copy-of`, `strip-space`, `preserve-space`, `decimal-format`, `namespace-alias`, `output` and `output-character` with any content, including whitespace kept by `xml:space="preserve"`, are XTSE0260. |
+| Attribute values | `version` that is not an `xs:decimal` is XTSE0110 (`2.0e3` too); `priority` likewise XTSE0530; a repeated mode token, or `#all` with another token, is XTSE0550; `#default` in `exclude-result-prefixes` with no default namespace is XTSE0809; an undeclared prefix in `extension-element-prefixes` is XTSE1430; both `type` and `validation` is XTSE1505; a `default-collation` naming no known collation is XTSE0125; `input-type-annotations` of `strip` and `preserve` in different modules is XTSE0265. |
+| Instruction content | `xsl:fallback` is allowed among the children of `xsl:next-match` only, not of `apply-templates`, `call-template` or `apply-imports`. `xsl:sequence` needs `select` and may hold only `xsl:fallback` (XTSE0010) unless the effective version is above 2.0. `xsl:include` and `xsl:import` below the top level are XTSE0170 and XTSE0190. |
+| Error codes | `select` and content together is XTSE0840 (attribute), XTSE0880 (processing instruction), XTSE0910 (namespace) and XTSE0940 (comment); `mode` of `xsl:apply-templates` that is not a QName is XTSE0020; an invalid `use-attribute-sets` name is XTSE0710; an invalid `method` is XTSE1570; `xsl:attribute name="xmlns"` is XTDE0855; a parameter default of the wrong type is XTTE0600, and an implied empty default of the wrong type is XTDE0610. |
+| Patterns (§5.5.2) | With an effective version of 2.0 or below, a path pattern may start only with `id()` or `key()` whose arguments are literals or variable references, and `doc()`, `root()`, `$x` and parenthesised patterns are XTSE0340. A first step `document-node()` tests the node itself, so `match="document-node()"` matches the document node; `child::document-node()` still never matches. `for-each-group` patterns keep the wider grammar. |
+| Invocation (§2.3) | A required stylesheet parameter that is not supplied is XTDE0050 even if nothing refers to it; an initial mode that no template or `apply-templates` names is XTDE0045; supplying both an initial mode and an initial template is XTDE0047. |
+| `xsl:namespace` errors | A prefix `xml` with another URI, or the XML namespace with another prefix, is XTDE0925; the `xmlns` namespace URI is XTDE0905; a default namespace for an element in no namespace is XTDE0440. |
+| `unparsed-entity-*` | `unparsed-entity-uri` and `unparsed-entity-public-id` raise XTDE1370 and XTDE1380 with no context node or outside a document; otherwise they still return the empty string, because the parser keeps no unparsed entities. |
+
+**Deviation.** `sequence-0132` expects the type error XTTE0570 for `xsl:sequence` with content, while `sequence-0137`, `-2402a` and `-2403a` expect the static error XTSE0010 for the same construct. XSLT 2.0 §11.1 allows only `xsl:fallback`, so this processor follows the three; `sequence-0132` stays in `tests/expected-failures.txt`.
+
 ### Phase 5 close-out
 
-`XSLT 2.0` now passes 5,452 of 6,298 applicable tests, and the 846 failures are listed by exact id in `tests/expected-failures.txt`; the wildcard is gone. XP20 (15,307) and XQ10 (21,505) are unchanged. **The Phase 5 exit criterion, "XSLT 2.0 tests without schema-aware dependencies", is not fully met:** 513 failures need a schema, and 333 do not. The 333 are listed below so that the decision whether to close them before Phase 5b rests on the numbers.
+`XSLT 2.0` passes 5,530 of 6,298 applicable tests; the 768 failures are listed by exact id in `tests/expected-failures.txt`. XP20 (15,307) and XQ10 (21,505) are unchanged. **The Phase 5 exit criterion, "XSLT 2.0 tests without schema-aware dependencies", is still not fully met:** 511 failures need a schema, and 257 do not. The 257 are below, so the decision whether to close them before Phase 5b rests on the numbers.
 
 | Count | Area | Reason |
 | --- | --- | --- |
-| 513 | Schema (`import-schema`, `validation`, `strip-type-annotations`, `notation`, and schema types in `as`, `match`, `nodetest`, `copy` and others) | Blocked on Phases 7 and 8. |
-| 26 | `base-uri` | `xml:base` on a stylesheet instruction does not set the base URI of the nodes it constructs; the base URI of a constructed node is that of the stylesheet. Some tests also depend on an environment source with a given base URI. |
+| 511 | Schema (`import-schema`, `validation`, `strip-type-annotations`, `notation`, and schema types in `as`, `match`, `nodetest`, `copy` and others) | Blocked on Phases 7 and 8. |
+| 26 | `base-uri` | `xml:base` on a stylesheet instruction does not set the base URI of the nodes it constructs. |
+| 25 | `collations` and others | The UCA collations (`http://www.w3.org/2013/collation/UCA`) are not implemented. |
+| 23 | `output` and others | Serializer differences (HTML and XHTML output details, `escape-uri-attributes` and similar, serialization errors that are not raised). |
 | 16 | `xml-version` | The XML parser reads XML 1.0 only. |
-| 12 | `xsl:namespace` | It is built only inside an element constructor. |
+| 14 | DTD and `unparsed-entity-uri` | The parser does not process DTD declarations or external entities and keeps no unparsed entities. |
+| 13 | XPath 3.0 and XSLT 3.0 syntax | The test or its assertion uses `!`, `Q{uri}name`, `xsl:evaluate`, `xsl:mode`, `expand-text` and similar; post-v1. |
 | 7 | `inherit-namespaces="no"` | Not implemented. |
 | 7 | `unparsed-text` | `fn:unparsed-text` and `fn:unparsed-text-available` are not implemented. |
 | 7 | `disable-output-escaping` | Not implemented. |
-| 258 | Other | Spread over many sets: `error` 44 (static and dynamic errors that the compiler does not raise), `match` 29, `collations` 24 (collation URIs and `lang`/`case-order` handling), `output` 19, `namespace` 13, `as` 9, `unparsed-entity-uri` 6, `strip-space` 6, `sort` 6, `copy` 6, `collection` 6, `character-map` 6, and 1 to 5 each in about 40 more. Not analysed one by one. |
-
-Five of the "other" failures are crashes rather than wrong results and should be fixed first: `copy-3501`, `namespace-0601`, `-0602`, `-0603` and `-2001` (an `IndexOutOfRangeException` or an `InvalidOperationException` from the namespace handling of a constructed element). Also in "other": `backwards-046` and 3 more tests use the XSLT 3.0 initial template name `xsl:initial-template`; `include-0101` and `whitespace-011` use internal DTD entities that the parser does not expand.
+| 9 | Test set-up | `fn:collection` without a collection (4), and tests that start with an initial template or mode the driver does not set up (5). |
+| 106 | Other | Not analysed one by one; they are spread over many sets (`match`, `error`, `namespace`, `strip-space`, `as`, `sort`, `copy` and about 40 more). |
