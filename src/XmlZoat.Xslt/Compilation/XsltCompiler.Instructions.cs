@@ -242,11 +242,7 @@ internal sealed partial class XsltCompiler
             }
         }
 
-        if (YesNo(element, "tunnel", false))
-        {
-            throw new XsltNotImplementedException("tunnel parameters");
-        }
-
+        bool tunnel = YesNo(element, "tunnel", false);
         bool required = IsRequired(element);
         if (required && (element.Attr("select") is not null || element.Children.Count > 0))
         {
@@ -265,7 +261,7 @@ internal sealed partial class XsltCompiler
         }
 
         int slot = scope.Push(name, type);
-        return new TemplateParam(key, slot, defaultValue, type, required, tunnel: false);
+        return new TemplateParam(key, slot, defaultValue, type, required, tunnel);
     }
 
     private WithParam[] CompileWithParams(XslElement element, int start, TemplateScope scope)
@@ -287,22 +283,20 @@ internal sealed partial class XsltCompiler
             string key = name.NamespaceUri.Length == 0 ? name.LocalName : "{" + name.NamespaceUri + "}" + name.LocalName;
             foreach (WithParam other in result)
             {
-                if (other.Key == key)
+                if (other.Key == key && other.Tunnel == YesNo(child, "tunnel", false))
                 {
                     throw XsltErrors.Error("XTSE0670", "The parameter " + key + " is supplied twice.");
                 }
             }
 
-            if (YesNo(child, "tunnel", false))
-            {
-                throw new XsltNotImplementedException("tunnel parameters");
-            }
-
-            result.Add(new WithParam(key, CompileBinding(child, scope, "XTTE0590", "the parameter $" + name.LocalName, out _), tunnel: false));
+            result.Add(new WithParam(key, CompileBinding(child, scope, "XTTE0590", "the parameter $" + name.LocalName, out _), YesNo(child, "tunnel", false)));
         }
 
         return result.ToArray();
     }
+
+    private Expression CompileNextRule(XslElement element, TemplateScope scope) =>
+        new NextRuleExpression(element.LocalName == "apply-imports", CompileWithParams(element, 0, scope));
 
     // ---- Sorting (XSLT 2.0 §13) ----
 
@@ -361,6 +355,8 @@ internal sealed partial class XsltCompiler
                 return new XslProcessingInstructionExpression(new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)), ContentOrSelect(element, scope, out string piSeparator), piSeparator, _settings);
             case "namespace":
                 return new XslNamespaceExpression(new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)), ContentOrSelect(element, scope, out string nsSeparator), nsSeparator, _settings);
+            case "next-match" or "apply-imports":
+                return CompileNextRule(element, scope);
             case "message":
                 return CompileMessage(element, scope);
             case "document":
@@ -454,7 +450,10 @@ internal sealed partial class XsltCompiler
         var supplied = new List<string>();
         foreach (WithParam parameter in parameters)
         {
-            supplied.Add(parameter.Key);
+            if (!parameter.Tunnel)
+            {
+                supplied.Add(parameter.Key);
+            }
         }
 
         _callSites.Add(new CallSite(element, key, supplied));
@@ -473,7 +472,7 @@ internal sealed partial class XsltCompiler
 
             foreach (string name in site.Supplied)
             {
-                if (!Array.Exists(template.Body.Params, p => p.Key == name))
+                if (!Array.Exists(template.Body.Params, p => p.Key == name && !p.Tunnel))
                 {
                     throw XsltErrors.Error("XTSE0680", "The template " + site.Key + " has no parameter " + name + ".");
                 }
@@ -481,7 +480,7 @@ internal sealed partial class XsltCompiler
 
             foreach (TemplateParam parameter in template.Body.Params)
             {
-                if (parameter.Required && !site.Supplied.Contains(parameter.Key))
+                if (parameter.Required && !parameter.Tunnel && !site.Supplied.Contains(parameter.Key))
                 {
                     throw XsltErrors.Error("XTSE0690", "The required parameter " + parameter.Key + " of the template " + site.Key + " is not supplied.");
                 }
@@ -519,27 +518,19 @@ internal sealed partial class XsltCompiler
     private CopyExpression CompileCopy(XslElement element, TemplateScope scope)
     {
         RejectValidation(element);
-        if (element.Attr("use-attribute-sets") is not null)
-        {
-            throw new XsltNotImplementedException("use-attribute-sets");
-        }
-
         if (!YesNo(element, "inherit-namespaces", true))
         {
             throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
         }
 
-        return new CopyExpression(CompileSequence(element.Children, scope), _settings, YesNo(element, "copy-namespaces", true));
+        Expression? sets = UseAttributeSets(element, "use-attribute-sets");
+        Expression content = CompileSequence(element.Children, scope);
+        return new CopyExpression(sets is null ? content : new SequenceExpression(new[] { new WhenElementExpression(sets), content }), _settings, YesNo(element, "copy-namespaces", true));
     }
 
     private XslElementExpression CompileElement(XslElement element, TemplateScope scope)
     {
         RejectValidation(element);
-        if (element.Attr("use-attribute-sets") is not null)
-        {
-            throw new XsltNotImplementedException("use-attribute-sets");
-        }
-
         if (!YesNo(element, "inherit-namespaces", true))
         {
             throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
@@ -550,7 +541,9 @@ internal sealed partial class XsltCompiler
             element.Attr("namespace") is { } ns ? new AvtExpression(CompileAvt(element, ns, scope)) : null,
             element.Namespaces,
             isAttribute: false);
-        return new XslElementExpression(name, CompileSequence(element.Children, scope), _settings);
+        Expression? elementSets = UseAttributeSets(element, "use-attribute-sets");
+        Expression elementContent = CompileSequence(element.Children, scope);
+        return new XslElementExpression(name, elementSets is null ? elementContent : new SequenceExpression(new[] { elementSets, elementContent }), _settings);
     }
 
     private XslAttributeExpression CompileAttribute(XslElement element, TemplateScope scope)
@@ -591,5 +584,160 @@ internal sealed partial class XsltCompiler
 
         Expression? terminate = element.Attr("terminate") is { } t ? new AvtExpression(CompileAvt(element, t, scope)) : null;
         return new MessageExpression(content, terminate);
+    }
+}
+
+internal sealed partial class XsltCompiler
+{
+    // ---- Whitespace in source documents (XSLT 2.0 §4.3) ----
+
+    private void CompileWhitespaceDeclaration(XslElement declaration, int order)
+    {
+        bool strip = declaration.LocalName == "strip-space";
+        string elements = RequiredAttribute(declaration, "elements");
+        string[] tokens = elements.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries);
+        foreach (string token in tokens)
+        {
+            string? uri;
+            string? local;
+            int colon = token.IndexOf(':');
+            if (token == "*")
+            {
+                uri = null;
+                local = null;
+            }
+            else if (colon < 0)
+            {
+                uri = declaration.Inherited("xpath-default-namespace")?.Trim() ?? string.Empty;
+                local = token;
+            }
+            else
+            {
+                string prefix = token.Substring(0, colon);
+                string rest = token.Substring(colon + 1);
+                local = rest == "*" ? null : rest;
+                if (prefix == "*")
+                {
+                    if (local is null)
+                    {
+                        throw XsltErrors.Error("XTSE0010", "'" + token + "' is not a name test.");
+                    }
+
+                    uri = null;
+                }
+                else if (!declaration.Namespaces.TryGetValue(prefix, out uri) || uri.Length == 0)
+                {
+                    throw XsltErrors.Error("XTSE0280", "The prefix of '" + token + "' is not bound to a namespace.");
+                }
+            }
+
+            if (local is not null && (local.Length == 0 || local.IndexOf(':') >= 0 || local.IndexOf('*') >= 0))
+            {
+                throw XsltErrors.Error("XTSE0010", "'" + token + "' is not a name test.");
+            }
+
+            _program.Whitespace.Add(new StripRule(uri, local, strip, declaration.Precedence, order));
+        }
+    }
+}
+
+internal sealed partial class XsltCompiler
+{
+    // ---- Attribute sets (XSLT 2.0 §10.2) ----
+
+    private readonly List<KeyValuePair<XslElement, string>> _attributeSetReferences = new();
+
+    /// <summary>The names in a <c>use-attribute-sets</c> attribute, as Clark names; null if the attribute is absent.</summary>
+    private string[]? AttributeSetNames(XslElement element, string attribute, bool inXslNamespace)
+    {
+        string? value = inXslNamespace ? element.AttrInXsl(attribute) : element.Attr(attribute);
+        if (value is null)
+        {
+            return null;
+        }
+
+        string[] tokens = value.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            tokens[i] = ResolveQName(element, tokens[i], "attribute set name");
+            _attributeSetReferences.Add(new KeyValuePair<XslElement, string>(element, tokens[i]));
+        }
+
+        return tokens;
+    }
+
+    /// <summary>Compiles the <c>use-attribute-sets</c> attribute of an instruction (<c>xsl:use-attribute-sets</c> on a literal result element) to the expression that yields the attributes, or null if there is none.</summary>
+    private Expression? UseAttributeSets(XslElement element, string attribute, bool inXslNamespace = false)
+    {
+        string[]? names = AttributeSetNames(element, attribute, inXslNamespace);
+        return names is null || names.Length == 0 ? null : new UseAttributeSetsExpression(names, _program.AttributeSets);
+    }
+
+    private void CompileAttributeSet(XslElement declaration, int order)
+    {
+        string key = ResolveQName(declaration, RequiredAttribute(declaration, "name"), "attribute set name");
+        string[] uses = AttributeSetNames(declaration, "use-attribute-sets", inXslNamespace: false) ?? Array.Empty<string>();
+        foreach (XslNode child in declaration.Children)
+        {
+            if (child is not XslElement { IsXsl: true, LocalName: "attribute" })
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:attribute-set contains something other than xsl:attribute.");
+            }
+        }
+
+        var scope = new TemplateScope();
+        Expression body = CompileSequence(declaration.Children, scope);
+        _program.AttributeSets.Add(key, new AttributeSetDeclaration(body, scope.SlotCount, uses, declaration.Precedence, order));
+    }
+
+    /// <summary>Every attribute set that is used exists (XTSE0710) and no set uses itself, directly or not (XTSE0720).</summary>
+    private void CheckAttributeSets()
+    {
+        foreach (KeyValuePair<XslElement, string> reference in _attributeSetReferences)
+        {
+            if (!_program.AttributeSets.Contains(reference.Value))
+            {
+                throw XsltErrors.Error("XTSE0710", "There is no attribute set named " + reference.Value + ".");
+            }
+        }
+
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, List<AttributeSetDeclaration>> set in _program.AttributeSets.All)
+        {
+            VisitAttributeSet(set.Key, new List<string>(), done);
+        }
+    }
+
+    private void VisitAttributeSet(string name, List<string> path, HashSet<string> done)
+    {
+        if (done.Contains(name))
+        {
+            return;
+        }
+
+        if (path.Contains(name))
+        {
+            throw XsltErrors.Error("XTSE0720", "The attribute set " + name + " uses itself.");
+        }
+
+        path.Add(name);
+        foreach (KeyValuePair<string, List<AttributeSetDeclaration>> set in _program.AttributeSets.All)
+        {
+            if (set.Key != name)
+            {
+                continue;
+            }
+
+            foreach (AttributeSetDeclaration declaration in set.Value)
+            {
+                foreach (string used in declaration.Uses)
+                {
+                    VisitAttributeSet(used, path, done);
+                }
+            }
+        }
+
+        path.RemoveAt(path.Count - 1);
+        done.Add(name);
     }
 }

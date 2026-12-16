@@ -67,8 +67,11 @@ internal sealed class PatternAlternative
 /// <summary>A template rule: one pattern alternative of one <c>xsl:template</c> in one mode.</summary>
 internal sealed class TemplateRule
 {
-    public TemplateRule(PatternAlternative pattern, double priority, int precedence, int order, TemplateBody body)
+    public TemplateRule(PatternAlternative pattern, double priority, int precedence, int importFloor, int order, int sequence, TemplateBody body, bool explicitPriority = false)
     {
+        ExplicitPriority = explicitPriority;
+        ImportFloor = importFloor;
+        Sequence = sequence;
         Pattern = pattern;
         Priority = priority;
         Precedence = precedence;
@@ -82,6 +85,15 @@ internal sealed class TemplateRule
 
     /// <summary>The import precedence of the stylesheet module; higher wins.</summary>
     public int Precedence { get; }
+
+    /// <summary>Rules with a precedence above this and below <see cref="Precedence"/> come from modules imported by the module of this rule (used by <c>xsl:apply-imports</c>).</summary>
+    public int ImportFloor { get; }
+
+    /// <summary>A unique, ascending number that makes the ordering of rules total.</summary>
+    public int Sequence { get; }
+
+    /// <summary>True if the template has a <c>priority</c> attribute: its union pattern is then one rule, which <c>xsl:next-match</c> does not reach again through another alternative.</summary>
+    public bool ExplicitPriority { get; }
 
     /// <summary>The position in the stylesheet, so that among equals the last rule wins (the recovery XSLT 2.0 §6.4 allows for a conflict).</summary>
     public int Order { get; }
@@ -110,6 +122,14 @@ internal sealed class TemplateBody
 /// <summary>The template rules of one mode, best first.</summary>
 internal sealed class RuleSet
 {
+    /// <summary>Used for a mode that has no rules and so was never created.</summary>
+    public static readonly RuleSet Empty = new(string.Empty);
+
+    public RuleSet(string name) => Name = name;
+
+    /// <summary>The mode, as its Clark name; empty for the default mode.</summary>
+    public string Name { get; }
+
     private readonly List<TemplateRule> _rules = new();
     private TemplateRule[] _sorted = Array.Empty<TemplateRule>();
 
@@ -128,8 +148,49 @@ internal sealed class RuleSet
             }
 
             c = b.Priority.CompareTo(a.Priority);
-            return c != 0 ? c : b.Order.CompareTo(a.Order);
+            if (c != 0)
+            {
+                return c;
+            }
+
+            c = b.Order.CompareTo(a.Order);
+            return c != 0 ? c : b.Sequence.CompareTo(a.Sequence);
         });
+    }
+
+    /// <summary>The best rule ranking below <paramref name="current"/> that matches the node: what <c>xsl:next-match</c> selects (XSLT 2.0 §6.7).</summary>
+    public TemplateRule? FindAfter(DynamicContext context, NodeItem node, TemplateRule current)
+    {
+        int i = Array.IndexOf(_sorted, current);
+        for (i++; i > 0 && i < _sorted.Length; i++)
+        {
+            // With an explicit priority the alternatives of a union pattern are one rule, which has already been used.
+            if (current.ExplicitPriority && ReferenceEquals(_sorted[i].Body, current.Body))
+            {
+                continue;
+            }
+
+            if (_sorted[i].Pattern.Matches(context, node))
+            {
+                return _sorted[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The best rule from a module imported by the module of <paramref name="current"/> that matches the node: what <c>xsl:apply-imports</c> selects (XSLT 2.0 §6.6).</summary>
+    public TemplateRule? FindImported(DynamicContext context, NodeItem node, TemplateRule current)
+    {
+        foreach (TemplateRule rule in _sorted)
+        {
+            if (rule.Precedence > current.ImportFloor && rule.Precedence < current.Precedence && rule.Pattern.Matches(context, node))
+            {
+                return rule;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The best rule whose pattern matches the node, or null if only the built-in rule applies.</summary>
@@ -156,11 +217,14 @@ internal sealed class ModeTable
     {
         if (!_modes.TryGetValue(mode, out RuleSet? set))
         {
-            _modes[mode] = set = new RuleSet();
+            _modes[mode] = set = new RuleSet(mode);
         }
 
         return set;
     }
+
+    /// <summary>The rules of a mode at run time; a mode nothing was declared for has none. Never changes the table, so executables stay immutable.</summary>
+    public RuleSet Lookup(string mode) => _modes.TryGetValue(mode, out RuleSet? set) ? set : RuleSet.Empty;
 
     public IEnumerable<RuleSet> All => _modes.Values;
 }

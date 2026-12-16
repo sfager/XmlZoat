@@ -28,6 +28,7 @@ internal sealed partial class XsltCompiler
     private readonly List<string> _loading = new();
     private readonly ConstructionSettings _settings;
     private int _precedence;
+    private int _ruleSequence;
 
     private static readonly char[] Whitespace = { (char)32, (char)9, (char)13, (char)10 };
     private static readonly string[] Predeclared = { "xs", "xsi", "fn", "local", "err" };
@@ -58,12 +59,14 @@ internal sealed partial class XsltCompiler
 
     private void Assemble(StylesheetModule module, bool isMain)
     {
+        int floor = _precedence;
         var own = new List<XslElement>();
         CollectModule(module, own, allowImports: true);
         int precedence = ++_precedence;
         foreach (XslElement declaration in own)
         {
             declaration.Precedence = precedence;
+            declaration.ImportFloor = floor;
             _declarations.Add(declaration);
         }
     }
@@ -157,6 +160,12 @@ internal sealed partial class XsltCompiler
                 case "template":
                     CompileTemplate(declaration, order, allModeRules);
                     break;
+                case "attribute-set":
+                    CompileAttributeSet(declaration, order);
+                    break;
+                case "strip-space" or "preserve-space":
+                    CompileWhitespaceDeclaration(declaration, order);
+                    break;
                 case "output":
                     // Parsed with the serialization slice; it changes how the result is written, not the result tree.
                     break;
@@ -183,6 +192,10 @@ internal sealed partial class XsltCompiler
         {
             set.Freeze();
         }
+
+        _program.Whitespace.Freeze();
+        _program.AttributeSets.Freeze();
+        CheckAttributeSets();
 
         CheckCallSites();
         return _program;
@@ -254,7 +267,7 @@ internal sealed partial class XsltCompiler
         string[] modes = mode is null ? new[] { string.Empty } : ModeTokens(template, mode);
         foreach (PatternAlternative alternative in alternatives)
         {
-            var rule = new TemplateRule(alternative, priority ?? alternative.DefaultPriority, template.Precedence, order, templateBody);
+            var rule = new TemplateRule(alternative, priority ?? alternative.DefaultPriority, template.Precedence, template.ImportFloor, order, _ruleSequence++, templateBody, priority is not null);
             foreach (string modeKey in modes)
             {
                 if (modeKey == "#all")
@@ -406,6 +419,12 @@ internal sealed partial class XsltCompiler
     /// <summary>The default priority of a pattern alternative (XSLT 2.0 §6.4).</summary>
     private static double DefaultPriority(AstNode alternative)
     {
+        if (alternative is RootNode)
+        {
+            // "/" is document-node() (§6.4).
+            return -0.5;
+        }
+
         if (alternative is not AxisStepNode { Predicates.Count: 0 } step || step.Axis is not (AxisKind.Child or AxisKind.Attribute))
         {
             return 0.5;
@@ -421,20 +440,28 @@ internal sealed partial class XsltCompiler
 
                 return name.Prefix is not null && name.Local is not null ? 0 : -0.25;
             case KindTestNode kind:
-                switch (kind.Kind)
-                {
-                    case KindTestKind.Element or KindTestKind.Attribute:
-                        return kind.Name is not null && kind.TypeName is null ? 0 : kind.Name is not null ? 0.25 : kind.TypeName is not null ? 0.25 : -0.5;
-                    case KindTestKind.SchemaElement or KindTestKind.SchemaAttribute:
-                        return 0.25;
-                    case KindTestKind.ProcessingInstruction:
-                        return kind.PITarget is not null ? 0 : -0.5;
-                    default:
-                        return -0.5;
-                }
+                return KindPriority(kind);
 
             default:
                 return 0.5;
+        }
+    }
+
+    private static double KindPriority(KindTestNode kind)
+    {
+        switch (kind.Kind)
+        {
+            case KindTestKind.Element or KindTestKind.Attribute:
+                return kind.Name is not null && kind.TypeName is null ? 0 : kind.Name is not null ? 0.25 : kind.TypeName is not null ? 0.25 : -0.5;
+            case KindTestKind.SchemaElement or KindTestKind.SchemaAttribute:
+                return 0.25;
+            case KindTestKind.ProcessingInstruction:
+                return kind.PITarget is not null ? 0 : -0.5;
+            case KindTestKind.Document when kind.Inner is not null:
+                // document-node(element(N)) has the priority of its element test (§6.4).
+                return KindPriority(kind.Inner);
+            default:
+                return -0.5;
         }
     }
 
@@ -620,14 +647,18 @@ internal sealed partial class XsltCompiler
         }
 
         string? mode = element.Attr("mode")?.Trim();
-        string modeKey = mode switch
+        string? modeKey = mode switch
         {
             null or "#default" => string.Empty,
-            "#current" => throw new XsltNotImplementedException("mode=\"#current\""),
+            "#current" => null,
             _ => ResolveModeName(element, mode),
         };
 
-        _program.Modes.Get(modeKey);
+        if (modeKey is not null)
+        {
+            _program.Modes.Get(modeKey);
+        }
+
         return new ApplyTemplatesExpression(selectExpression, modeKey, _program.Modes, sorts, parameters);
     }
 
@@ -636,6 +667,11 @@ internal sealed partial class XsltCompiler
     private ElementConstructorExpression CompileLiteralElement(XslElement element, TemplateScope scope)
     {
         var parts = new List<Expression>();
+        if (UseAttributeSets(element, "use-attribute-sets", inXslNamespace: true) is { } literalSets)
+        {
+            parts.Add(literalSets);
+        }
+
         foreach (XslAttribute attribute in element.Attributes)
         {
             if (attribute.NamespaceUri == XslNamespaces.Xsl)

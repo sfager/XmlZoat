@@ -12,12 +12,12 @@ namespace XmlZoat.Xslt.Runtime;
 internal sealed class ApplyTemplatesExpression : Expression
 {
     private readonly Expression _select;
-    private readonly string _mode;
+    private readonly string? _mode;
     private readonly ModeTable _modes;
     private readonly SortKey[] _sorts;
     private readonly WithParam[] _params;
 
-    public ApplyTemplatesExpression(Expression select, string mode, ModeTable modes, SortKey[]? sorts = null, WithParam[]? parameters = null)
+    public ApplyTemplatesExpression(Expression select, string? mode, ModeTable modes, SortKey[]? sorts = null, WithParam[]? parameters = null)
     {
         _select = select;
         _mode = mode;
@@ -40,7 +40,9 @@ internal sealed class ApplyTemplatesExpression : Expression
 
         ParamArgument[]? arguments = WithParam.Evaluate(_params, context);
         var results = new List<Item>();
-        RuleSet rules = _modes.Get(_mode);
+        RuleSet rules = _mode is null
+            ? (context.Host as TemplateState)?.Rules ?? _modes.Lookup(string.Empty)
+            : _modes.Lookup(_mode);
         for (int i = 0; i < selected.Length; i++)
         {
             if (selected[i] is not NodeItem node)
@@ -61,17 +63,18 @@ internal sealed class ApplyTemplatesExpression : Expression
         TemplateRule? rule = rules.Find(context, node);
         if (rule is not null)
         {
-            TemplateEntry.Invoke(context, rule.Body, arguments, node, position, size, results);
+            TemplateEntry.Invoke(context, rule.Body, arguments, node, position, size, results, rule, rules);
             return;
         }
 
         using (context.EnterDepth())
         {
-            BuiltIn(context, rules, node, results);
+            BuiltIn(context, rules, node, results, arguments);
         }
     }
 
-    private static void BuiltIn(DynamicContext context, RuleSet rules, NodeItem node, List<Item> results)
+    /// <summary>The built-in template rule for the kind of <paramref name="node"/> (XSLT 2.0 §6.6).</summary>
+    internal static void BuiltIn(DynamicContext context, RuleSet rules, NodeItem node, List<Item> results, ParamArgument[]? arguments)
     {
         if (node.IsAttribute || node.IsNamespace || node.NodeKind == NodeKind.Text)
         {
@@ -84,9 +87,58 @@ internal sealed class ApplyTemplatesExpression : Expression
             var children = new List<NodeItem>(NodeAxes.Select(node, Axis.Child));
             for (int i = 0; i < children.Count; i++)
             {
-                ApplyTo(context, rules, children[i], i + 1, children.Count, results);
+                ApplyTo(context, rules, children[i], i + 1, children.Count, results, arguments);
             }
         }
+    }
+}
+
+/// <summary>
+/// <c>xsl:next-match</c> and <c>xsl:apply-imports</c> (XSLT 2.0 §6.6, §6.7): apply the next best template rule, or the next best one
+/// from an imported module, to the context node, in the current mode and with the focus unchanged.
+/// </summary>
+internal sealed class NextRuleExpression : Expression
+{
+    private readonly bool _imports;
+    private readonly WithParam[] _params;
+
+    public NextRuleExpression(bool imports, WithParam[] parameters)
+    {
+        _imports = imports;
+        _params = parameters;
+    }
+
+    protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        string name = _imports ? "xsl:apply-imports" : "xsl:next-match";
+        if (context.Host is not TemplateState { Rule: { } current, Rules: { } rules })
+        {
+            throw XsltErrors.Error("XTDE0560", name + " was evaluated when there is no current template rule.");
+        }
+
+        if (!context.HasFocus || context.ContextItem is not NodeItem node)
+        {
+            throw XsltErrors.Error("XTTE0510", name + " needs a node as the context item.");
+        }
+
+        ParamArgument[]? arguments = WithParam.Evaluate(_params, context);
+        TemplateRule? next = _imports ? rules.FindImported(context, node, current) : rules.FindAfter(context, node, current);
+        var results = new List<Item>();
+        if (next is not null)
+        {
+            TemplateEntry.Invoke(context, next.Body, arguments, node, context.Position, context.Size, results, next, rules);
+        }
+        else
+        {
+            using (context.EnterDepth())
+            {
+                ApplyTemplatesExpression.BuiltIn(context, rules, node, results, arguments);
+            }
+        }
+
+        return SequenceIterator.Of(results.ToArray());
     }
 }
 
@@ -125,26 +177,30 @@ internal sealed class ValueOfExpression : Expression
             separator = _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
         }
 
-        string text = Join(context, _content, separator);
+        string text = Join(context, _content, separator, _defaultSeparator.Length == 0);
 
         // A zero-length text node is not part of the result (XDM: text nodes are never empty in a tree).
         return text.Length == 0 ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { TextNode.Create(text) });
     }
 
     /// <summary>The atomized items of <paramref name="content"/> joined with <paramref name="separator"/> (XSLT 2.0 §11.4.2).</summary>
-    public static string Join(DynamicContext context, Expression content, string separator)
+    public static string Join(DynamicContext context, Expression content, string separator, bool mergeText = false)
     {
         var sb = new System.Text.StringBuilder();
-        SequenceIterator items = Sequences.Atomize(content.Iterate(context));
+        SequenceIterator items = mergeText ? content.Iterate(context) : Sequences.Atomize(content.Iterate(context));
         bool first = true;
+        bool previousText = false;
         while (items.MoveNext())
         {
-            if (!first)
+            // Content (not select) is constructed as simple content: adjacent text nodes are merged before the items are atomized (XSLT 2.0 §5.7.2).
+            bool text = mergeText && items.Current is NodeItem { NodeKind: NodeKind.Text, IsAttribute: false, IsNamespace: false };
+            if (!first && !(text && previousText))
             {
                 sb.Append(separator);
             }
 
             sb.Append(items.Current.GetStringValue());
+            previousText = text;
             first = false;
         }
 
