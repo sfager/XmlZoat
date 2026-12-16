@@ -81,7 +81,8 @@ internal sealed class SerializationOptions
     /// </summary>
     /// <param name="parameters">The parameters; a repeated name takes the last value.</param>
     /// <param name="resolvePrefix">Resolves the prefix of a lexical QName in <c>cdata-section-elements</c>; null if none are bound.</param>
-    public static SerializationOptions FromParameters(IEnumerable<KeyValuePair<string, string>> parameters, Func<string, string?>? resolvePrefix = null)
+    /// <param name="characterMap">The characters to replace on output (<c>use-character-maps</c>), or null.</param>
+    public static SerializationOptions FromParameters(IEnumerable<KeyValuePair<string, string>> parameters, Func<string, string?>? resolvePrefix = null, IReadOnlyDictionary<int, string>? characterMap = null)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (KeyValuePair<string, string> p in parameters)
@@ -152,6 +153,12 @@ internal sealed class SerializationOptions
             }
             else if (token != "none")
             {
+                // A name token that no form of this serializer matches is an unsupported form, not an invalid value.
+                if (IsNameToken(token))
+                {
+                    throw SerializationErrors.Create("SESU0011", "The normalization form '" + token + "' is not supported.");
+                }
+
                 throw Invalid("normalization-form", nf);
             }
         }
@@ -179,8 +186,8 @@ internal sealed class SerializationOptions
             VersionOrNull = version,
             EncodingName = encoding,
             Standalone = standalone,
-            DoctypePublic = values.TryGetValue("doctype-public", out string? dp) ? dp : null,
-            DoctypeSystem = values.TryGetValue("doctype-system", out string? ds) ? ds : null,
+            DoctypePublic = values.TryGetValue("doctype-public", out string? dp) && dp.Length > 0 ? dp : null,
+            DoctypeSystem = values.TryGetValue("doctype-system", out string? ds) && ds.Length > 0 ? ds : null,
             Indent = Flag(values, "indent", false),
             CdataSectionElements = cdata,
             EscapeUriAttributes = Flag(values, "escape-uri-attributes", true),
@@ -189,7 +196,21 @@ internal sealed class SerializationOptions
             NormalizationForm = form,
             UndeclarePrefixes = undeclare,
             ByteOrderMark = Flag(values, "byte-order-mark", false),
+            CharacterMap = characterMap,
         };
+    }
+
+    private static bool IsNameToken(string token)
+    {
+        foreach (char c in token)
+        {
+            if (!char.IsLetterOrDigit(c) && c is not ('.' or '-' or '_' or ':'))
+            {
+                return false;
+            }
+        }
+
+        return token.Length > 0;
     }
 
     private static XmlZoatSerializationException Invalid(string name, string value) =>

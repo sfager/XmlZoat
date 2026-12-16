@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 5048 | 1250 | 1250 | 2026-12-16 |
+| XSLT test suite | XSLT 2.0 | 5328 | 970 | 970 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -396,3 +396,40 @@ XSLT 2.0 passes 5,048 of 6,298 applicable tests (slice 4: 3,664), with no test t
 | `number-4501` | The test counts with `id()`, which needs ID attributes from a DTD; the parser does not read the internal subset. |
 | `regex-syntax-xslt20-0984`, `-0987` | `[\w]` and `[\c]` over characters whose categories differ between the Unicode version of the test data and that of the .NET runtime. |
 | Time zone names and calendars | `[Z]` and `[z]` give numeric offsets only; a name modifier (`[ZN]`) gives `Z` for UTC and the offset otherwise. The calendars other than the Gregorian one are not supported. |
+
+### Slice 6: output definitions, character maps, result documents, perform-sort and namespace aliases
+
+XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test that passed before failing now. The driver now serializes the principal result by the unnamed output definition (it used to use the defaults), reads `assert-serialization-error` and `assert-result-document`, and compares serializations with line ends normalised (the expected files are checked out with CRLF).
+
+| Area | Behaviour |
+| --- | --- |
+| `xsl:output` | Declarations are merged per name. For each parameter the value of the highest import precedence wins; two declarations of the same precedence that give different values are XTSE1560. `cdata-section-elements` and `use-character-maps` accumulate. A `yes`/`no` parameter with another value is XTSE0020. `cdata-section-elements` names are expanded when the stylesheet is compiled (an unprefixed name has the default namespace) and `use-character-maps` must name a character map (XTSE1590). A `method` that is a QName is passed to the serializer, which rejects it. |
+| Default method | Without `method`, the first element child of the result tree decides: `html` in the XHTML namespace gives `xhtml` (`xml` when the stylesheet version is 1.0 and the tree is the implicit principal result); `html` in no namespace, in any case, gives `html`; anything else gives `xml`. Text before that element must be whitespace. |
+| Principal result | `XsltTransformer.TransformToString` serializes by the unnamed definition, and the caller's parameters override it. `XsltTransformer.ResultDocuments` lists the secondary trees (`XsltResultDocument`: `Uri`, `Document`, `Serialize()`). |
+| `xsl:character-map`, `xsl:output-character` | The map of a name with the highest import precedence is used; two of one precedence are XTSE1580, a map that uses itself is XTSE1600 and an unknown used map is XTSE1590. A map's own entries override the maps it uses, and a character mapped twice in one map takes the last string. The serializer applies the map to text and attribute values, not to names or comments. |
+| `xsl:result-document` | `href` and the serialization attributes are attribute value templates, evaluated when the instruction runs; `format` names an output definition (XTDE1460 if it is not a QName or is not declared). The attributes override the definition; `cdata-section-elements` and `use-character-maps` add to it; `output-version` overrides `version`. The tree is built from the content as a document (its base URI is the `href` resolved against the stylesheet's), and the instruction returns the empty sequence. Two trees for one URI are XTDE1490, and so is an implicit principal result together with an `xsl:result-document` with no `href`, which writes the principal result. A constant `yes`/`no` attribute that is neither is XTSE0020. |
+| Temporary output state | `xsl:result-document` inside the content of a variable, parameter, `xsl:with-param`, `xsl:attribute`, `xsl:comment`, `xsl:processing-instruction`, `xsl:namespace`, `xsl:value-of`, `xsl:message`, `xsl:key` or an `xsl:sort` key is XTDE1480, also when reached through `xsl:call-template`. The content of one `xsl:result-document` may contain another. |
+| `xsl:perform-sort` | Needs at least one `xsl:sort` (XTSE0010); has either `select` or content, not both (XTSE1040). Returns the sorted items; the keys see each as the context item. |
+| `xsl:namespace-alias` | For each stylesheet namespace the declaration of the highest import precedence applies to the name, attributes (not those in no namespace) and namespace nodes of literal result elements. `#default` is the default namespace, `xml` the XML namespace, and an undeclared prefix is XTSE0812. Two declarations of one precedence with different result namespaces are XTSE0810. |
+| Serializer changes | The serializer now writes `standalone` also for the `xhtml` method, treats an empty `doctype-public` or `doctype-system` as absent, reports a name token that is not a supported normalization form as SESU0011 (an invalid value stays SEPM0016), writes `text/html` as the media type of the generated `meta` element of the `xhtml` method, and does not repeat a namespace declaration that is already in scope. A stream is encoded without the encoding's own byte order mark; only `byte-order-mark` asks for one. |
+
+**Deviations and limits.**
+
+| Test or area | Reason |
+| --- | --- |
+| `character-map-007` | A character outside the Basic Multilingual Plane in `xsl:output-character` is not supported (the map is by UTF-16 code unit). |
+| `character-map-009` | The map is applied to a URI attribute value (`href`) that the test expects unchanged. |
+| `character-map-017` | The map is applied to a namespace declaration, which the test expects unchanged. |
+| `character-map-025`, `-028` | Combined with `normalization-form`, the replacement of a mapped character is normalised, which the tests do not expect. |
+| `character-map-026` | Uses XPath 3.1 map syntax. |
+| `character-map-901`, `namespace-alias-0901` | Use `xsl:mode` and a top-level `xsl:stylesheet` as an included module (slice 7). |
+| `output-0101`, `-0164`, `result-document-0263` | `escape-uri-attributes` normalises to NFC before escaping, and this serializer does not. |
+| `output-0102c`, `-0103c`, `-0115c` | The serializer writes `&quot;` where the test expects `&#34;`, and handles characters outside the encoding inside a CDATA section differently from the expected output. |
+| `output-0143`, `-0144`, `-0157`, `-0158` | The generated `meta` element is added even when the `head` has one of its own. |
+| `output-0160` | The assertion's regular expression uses `(?:` and is outside the XML Schema dialect. |
+| `output-0186`, `-0187`, `-0194`, `-0196`, `-0284` | The serialization errors for these parameters (SEPM0009, SESU0013, SERE0015) are not raised. |
+| `output-0310` | Not analysed: the output differs from the expected one in the CDATA sections that a character map and `cdata-section-elements` produce together. |
+| `output-0724` to `-0726` | Use the XSLT 3.0 attribute `html-version`. |
+| `result-document-0286`, `-0287` | Use an EQName (`Q{uri}name`) as the `format`, which is XSLT 3.0. |
+| `result-document-1006` | Uses `current-output-uri()` (XSLT 3.0). |
+| Base output URI | The base output URI is the static base URI of the stylesheet, which the specification leaves implementation-defined; a test that expects another value fails. |

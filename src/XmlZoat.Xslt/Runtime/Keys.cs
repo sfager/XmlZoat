@@ -29,6 +29,12 @@ internal sealed class RunState
     /// <summary>The substrings the groups of the regular expression captured in the current match (XSLT 2.0 §15.2); null outside xsl:matching-substring.</summary>
     public string[]? Captures { get; set; }
 
+    /// <summary>The result trees of <c>xsl:result-document</c> so far, in the order they were completed.</summary>
+    public List<ResultTree> Results { get; } = new();
+
+    /// <summary>Greater than zero while a temporary tree is being built, where <c>xsl:result-document</c> is an error (XTDE1480).</summary>
+    public int TemporaryDepth { get; set; }
+
     public static RunState Of(DynamicContext context) =>
         context.Shared as RunState ?? throw XsltErrors.Error("XTDE0000", "The transformation has no run state.");
 }

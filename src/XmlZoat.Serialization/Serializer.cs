@@ -125,7 +125,10 @@ internal static class Serializer
             stream.Write(preamble, 0, preamble.Length);
         }
 
-        using var writer = new StreamWriter(stream, encoding, 1024, leaveOpen: true);
-        Write(items, writer, options);
+        // The text is encoded without the encoding's own preamble, which only <c>byte-order-mark</c> may ask for.
+        var text = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        Write(items, text, options);
+        byte[] bytes = encoding.GetBytes(text.ToString());
+        stream.Write(bytes, 0, bytes.Length);
     }
 }

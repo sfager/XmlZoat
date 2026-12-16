@@ -223,7 +223,7 @@ internal sealed partial class XsltCompiler
         }
         else
         {
-            Expression content = CompileSequence(element.Children, scope);
+            Expression content = Temporary(element.Children, scope);
             value = type is null ? new DocumentConstructorExpression(content, _settings) : content;
         }
 
@@ -327,7 +327,7 @@ internal sealed partial class XsltCompiler
 
             Expression key = select is not null
                 ? Xpath(sort, select, scope)
-                : sort.Children.Count > 0 ? CompileSequence(sort.Children, scope) : new ContextItemExpression();
+                : sort.Children.Count > 0 ? Temporary(sort.Children, scope) : new ContextItemExpression();
             keys.Add(new SortKey(key, SortAvt(sort, "order", scope), SortAvt(sort, "data-type", scope), SortAvt(sort, "collation", scope)));
             next++;
         }
@@ -352,6 +352,10 @@ internal sealed partial class XsltCompiler
                 return CompileForEach(element, scope);
             case "for-each-group":
                 return CompileForEachGroup(element, scope);
+            case "perform-sort":
+                return CompilePerformSort(element, scope);
+            case "result-document":
+                return CompileResultDocument(element, scope);
             case "analyze-string":
                 return CompileAnalyzeString(element, scope);
             case "number":
@@ -391,6 +395,9 @@ internal sealed partial class XsltCompiler
     }
 
     /// <summary>Instructions that build a string from <c>select</c> or content; the separator defaults to a space for <c>select</c> and to nothing for content.</summary>
+    /// <summary>Compiles a sequence constructor that builds a temporary tree or value, where <c>xsl:result-document</c> is not allowed (§19.1).</summary>
+    private TemporaryStateExpression Temporary(IReadOnlyList<XslNode> children, TemplateScope scope) => new TemporaryStateExpression(CompileSequence(children, scope));
+
     private Expression ContentOrSelect(XslElement element, TemplateScope scope, out string defaultSeparator)
     {
         string? select = element.Attr("select");
@@ -400,7 +407,7 @@ internal sealed partial class XsltCompiler
         }
 
         defaultSeparator = select is not null ? " " : string.Empty;
-        return select is not null ? Xpath(element, select, scope) : CompileSequence(element.Children, scope);
+        return select is not null ? Xpath(element, select, scope) : Temporary(element.Children, scope);
     }
 
     private static void RejectValidation(XslElement element)
@@ -460,6 +467,29 @@ internal sealed partial class XsltCompiler
         SortKey[] sorts = CompileSorts(element, scope, out int first);
         Expression body = CompileSequence(first == 0 ? element.Children : new List<XslNode>(element.Children).GetRange(first, element.Children.Count - first), scope);
         return new ForEachExpression(select, sorts, body);
+    }
+
+    private PerformSortExpression CompilePerformSort(XslElement element, TemplateScope scope)
+    {
+        SortKey[] sorts = CompileSorts(element, scope, out int first);
+        if (sorts.Length == 0)
+        {
+            throw XsltErrors.Error("XTSE0010", "xsl:perform-sort has no xsl:sort.");
+        }
+
+        var rest = new List<XslNode>(element.Children).GetRange(first, element.Children.Count - first);
+        bool content = rest.Exists(n => n is not XslText t || t.Text.Trim().Length > 0);
+        if (element.Attr("select") is { } select)
+        {
+            if (content)
+            {
+                throw XsltErrors.Error("XTSE1040", "xsl:perform-sort has both a select attribute and content.");
+            }
+
+            return new PerformSortExpression(Xpath(element, select, scope), sorts);
+        }
+
+        return new PerformSortExpression(CompileSequence(rest, scope), sorts);
     }
 
     private CallTemplateExpression CompileCallTemplate(XslElement element, TemplateScope scope)
@@ -602,11 +632,11 @@ internal sealed partial class XsltCompiler
         else if (select is not null)
         {
             // Both: the items of the select expression, then the content (XSLT 2.0 §17.1).
-            content = new SequenceExpression(new[] { Xpath(element, select, scope), CompileSequence(element.Children, scope) });
+            content = new SequenceExpression(new[] { Xpath(element, select, scope), Temporary(element.Children, scope) });
         }
         else
         {
-            content = new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
+            content = new DocumentConstructorExpression(Temporary(element.Children, scope), _settings);
         }
 
         if (element.Attr("terminate") is { } constant && constant.IndexOf('{') < 0 && constant.Trim() is not ("yes" or "no" or "true" or "false" or "1" or "0"))

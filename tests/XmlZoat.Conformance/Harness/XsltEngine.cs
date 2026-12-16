@@ -100,10 +100,22 @@ public sealed class XsltEngine : ITestEngine
             string? serialized = null;
             if (NeedsSerialization(testCase.Expected))
             {
-                serialized = XmlZoat.Serialization.Serializer.ToString(new Item[] { result.Item }, XmlZoat.Serialization.SerializationOptions.FromParameters(new List<KeyValuePair<string, string>>()));
+                XmlZoat.Xslt.XsltResultDocument? principal = transformer.ResultDocuments.FirstOrDefault(d => d.Uri.Length == 0);
+                if (principal is not null)
+                {
+                    return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = principal.Serialize(), Messages = messages, ResultDocuments = ResultDocuments(transformer) });
+                }
+
+                XmlZoat.Serialization.SerializationOptions serializationOptions = executable.Program.Outputs.Options(string.Empty, null, null, result.Item as NodeItem);
+                using var bytes = new MemoryStream();
+                XmlZoat.Serialization.Serializer.Write(new Item[] { result.Item }, bytes, serializationOptions);
+
+                // The bytes are read back in the output encoding, so a byte order mark shows as U+FEFF.
+                serialized = System.Text.Encoding.GetEncoding(serializationOptions.EncodingName).GetString(bytes.ToArray());
             }
 
-            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized, Messages = messages });
+            List<KeyValuePair<string, Outcome>> secondary = ResultDocuments(transformer);
+            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized, Messages = messages, ResultDocuments = secondary });
         }
         catch (XsltNotImplementedException ex)
         {
@@ -127,10 +139,12 @@ public sealed class XsltEngine : ITestEngine
                     return CheckValue(value, outcome);
                 case OtherAssertion { Kind: "assert-message" }:
                     return CheckMessages(assertion, outcome, testCase);
+                case OtherAssertion { Kind: "assert-result-document" }:
+                    return CheckResultDocument(assertion, outcome, testCase);
                 case XmlAssertion xml when xml.Element.Name.LocalName == "assert-xml":
                     return CheckXml(xml, outcome);
                 case XmlAssertion serialization when serialization.Element.Name.LocalName == "assert-serialization":
-                    return string.Equals(outcome.Serialized?.Trim(), serialization.ExpectedXml.Trim(), StringComparison.Ordinal)
+                    return string.Equals(Lf(outcome.Serialized)?.Trim(), Lf(serialization.ExpectedXml)!.Trim(), StringComparison.Ordinal)
                         ? null
                         : "Expected the serialization '" + serialization.ExpectedXml.Trim() + "' but got '" + outcome.Serialized + "'.";
                 default:
@@ -141,6 +155,40 @@ public sealed class XsltEngine : ITestEngine
         {
             return "Evaluating the assertion raised " + ex.ErrorCode.LocalName + ": " + ex.Message;
         }
+    }
+
+    private static List<KeyValuePair<string, Outcome>> ResultDocuments(XmlZoat.Xslt.XsltTransformer transformer)
+    {
+        var secondary = new List<KeyValuePair<string, Outcome>>();
+        foreach (XmlZoat.Xslt.XsltResultDocument document in transformer.ResultDocuments)
+        {
+            secondary.Add(new KeyValuePair<string, Outcome>(document.Uri, new Outcome(new Item[] { document.Document.Item }) { Serialized = document.Serialize() }));
+        }
+
+        return secondary;
+    }
+
+    /// <summary>An <c>assert-result-document</c> holds if the result document of that URI satisfies the assertions inside it.</summary>
+    private string? CheckResultDocument(Assertion assertion, Outcome outcome, ConformanceTestCase testCase)
+    {
+        string uri = (string?)assertion.Element.Attribute("uri") ?? string.Empty;
+        foreach (KeyValuePair<string, Outcome> document in outcome.ResultDocuments)
+        {
+            if (document.Key == uri || document.Key.EndsWith("/" + uri, StringComparison.Ordinal))
+            {
+                foreach (XElement child in assertion.Element.Elements())
+                {
+                    if (AssertionEvaluator.Evaluate(Assertion.Parse(child, testCase.BaseDirectory), EngineResult.Success(document.Value), this, testCase) is { } failure)
+                    {
+                        return "Result document " + uri + ": " + failure;
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        return "No result document was written to " + uri + " (" + outcome.ResultDocuments.Count + " result documents).";
     }
 
     /// <summary>An <c>assert-message</c> holds if some message satisfies every assertion inside it.</summary>
@@ -210,12 +258,14 @@ public sealed class XsltEngine : ITestEngine
         return new XdmQName(prefix, ns.NamespaceName, text.Substring(colon + 1));
     }
 
+    private static string? Lf(string? text) => text?.Replace("\r\n", "\n");
+
     private static bool NeedsSerialization(Assertion? assertion) =>
         assertion switch
         {
             null => false,
             CompositeAssertion composite => composite.Children.Any(NeedsSerialization),
-            _ => assertion.Element.Name.LocalName is "serialization-matches" or "assert-serialization",
+            _ => assertion.Element.Name.LocalName is "serialization-matches" or "assert-serialization" or "assert-serialization-error",
         };
 
     private static string? CheckValue(ValueAssertion a, Outcome o)
@@ -311,5 +361,7 @@ public sealed class XsltEngine : ITestEngine
         public string? Serialized { get; init; }
 
         public List<Item[]> Messages { get; init; } = new();
+
+        public List<KeyValuePair<string, Outcome>> ResultDocuments { get; init; } = new();
     }
 }

@@ -18,3 +18,8 @@ XmlZoat.Xslt.XsltTransformer.WithInitialMode(XmlZoat.XdmQName? mode) -> XmlZoat.
 XmlZoat.Xslt.XsltTransformer.WithInitialTemplate(XmlZoat.XdmQName? name) -> XmlZoat.Xslt.XsltTransformer!
 XmlZoat.Xslt.XsltTransformer.WithParameter(XmlZoat.XdmQName! name, XmlZoat.XdmValue! value) -> XmlZoat.Xslt.XsltTransformer!
 XmlZoat.Xslt.XsltTransformer.WithMessageHandler(System.Action<XmlZoat.XdmValue!>? handler) -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltResultDocument
+XmlZoat.Xslt.XsltResultDocument.Document.get -> XmlZoat.XdmNode!
+XmlZoat.Xslt.XsltResultDocument.Serialize() -> string!
+XmlZoat.Xslt.XsltResultDocument.Uri.get -> string!
+XmlZoat.Xslt.XsltTransformer.ResultDocuments.get -> System.Collections.Generic.IReadOnlyList<XmlZoat.Xslt.XsltResultDocument!>!

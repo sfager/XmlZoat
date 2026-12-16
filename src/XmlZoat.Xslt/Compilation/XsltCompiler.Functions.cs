@@ -281,7 +281,7 @@ internal sealed partial class XsltCompiler
 
         var scope = new TemplateScope();
         PatternAlternative[] patterns = CompilePattern(declaration, match, scope);
-        Expression? content = hasContent ? CompileSequence(declaration.Children, scope) : null;
+        Expression? content = hasContent ? Temporary(declaration.Children, scope) : null;
         if ((use is null) == !hasContent || (use is not null && hasContent))
         {
             throw XsltErrors.Error("XTSE1205", "xsl:key has " + (use is null ? "neither a use attribute nor content." : "both a use attribute and content."));

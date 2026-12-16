@@ -34,6 +34,9 @@ internal sealed class XsltProgram
     /// <summary>The <c>xsl:decimal-format</c> declarations, resolved (XSLT 2.0 §16.4.1).</summary>
     public DecimalFormatTable DecimalFormats { get; } = new();
 
+    /// <summary>The output definitions and character maps (XSLT 2.0 §20).</summary>
+    public OutputTable Outputs { get; } = new();
+
     public Dictionary<string, NamedTemplate> NamedTemplates { get; } = new(System.StringComparer.Ordinal);
 
     public string? BaseUri { get; set; }

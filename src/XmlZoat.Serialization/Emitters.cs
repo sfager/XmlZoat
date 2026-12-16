@@ -109,7 +109,7 @@ internal sealed class MarkupEmitter : IXdmEventSink
         if (_kind != MarkupKind.Html && !_options.OmitXmlDeclaration)
         {
             string text = "<?xml version=\"" + _options.Version + "\" encoding=\"" + _options.EncodingName + "\"";
-            if (_options.Standalone is { } standalone && _kind == MarkupKind.Xml)
+            if (_options.Standalone is { } standalone)
             {
                 text += " standalone=\"" + (standalone ? "yes" : "no") + "\"";
             }
@@ -325,6 +325,12 @@ internal sealed class MarkupEmitter : IXdmEventSink
                     continue;
                 }
 
+                // A declaration that repeats the binding already in scope adds nothing.
+                if (Lookup(d.Key) == d.Value)
+                {
+                    continue;
+                }
+
                 _bindings.Add(d);
             }
 
@@ -398,7 +404,7 @@ internal sealed class MarkupEmitter : IXdmEventSink
 
         if (head)
         {
-            string media = _options.MediaType ?? (_kind == MarkupKind.Html ? "text/html" : "application/xhtml+xml");
+            string media = _options.MediaType ?? "text/html";
             _open.Add(new OpenElement { QName = qname });
             BeforeNode();
             _out.WriteRaw("<meta http-equiv=\"Content-Type\" content=\"" + media + "; charset=" + _options.EncodingName + "\"" + (_kind == MarkupKind.Html ? ">" : " />"));

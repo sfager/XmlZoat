@@ -440,6 +440,8 @@ internal sealed class AvailabilityExpression : Expression
         "{" + XslNamespaces.Xsl + "}element",
         "{" + XslNamespaces.Xsl + "}for-each-group",
         "{" + XslNamespaces.Xsl + "}analyze-string",
+        "{" + XslNamespaces.Xsl + "}perform-sort",
+        "{" + XslNamespaces.Xsl + "}result-document",
         "{" + XslNamespaces.Xsl + "}number",
         "{" + XslNamespaces.Xsl + "}fallback",
         "{" + XslNamespaces.Xsl + "}for-each",
