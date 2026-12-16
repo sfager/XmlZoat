@@ -123,8 +123,7 @@ internal sealed class CopyOfExpression : Expression
             sink.CopyNode(node);
         }
 
-        TinyTree tree = builder.Build();
-        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+        return sink.Finish(builder)!;
     }
 }
 
@@ -449,7 +448,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
     private readonly string _defaultSeparator;
 
     public XslNamespaceExpression(Expression name, Expression content, string defaultSeparator, ConstructionSettings settings)
-        : base(NodeKind.Element, settings)
+        : base(NodeKind.Namespace, settings)
     {
         _name = name;
         _content = content;
@@ -457,9 +456,6 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
     }
 
     public override Expression[] Children => new[] { _name, _content };
-
-    public override Item? EvaluateItem(DynamicContext context) =>
-        throw new XsltNotImplementedException("xsl:namespace outside an element constructor");
 
     public override void Construct(DynamicContext context, ConstructionSink sink)
     {
@@ -469,7 +465,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0920", "'" + prefix + "' is not a valid namespace prefix.");
         }
 
-        if (!sink.StartTagOpen)
+        if (!sink.StartTagOpen && !sink.Standalone)
         {
             throw XsltErrors.Error("XTDE0410", "A namespace node cannot follow other content of an element.");
         }

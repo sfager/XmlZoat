@@ -35,9 +35,7 @@ qt3/xp20/fn-string-length/fn-string-length-22 | Needs a schema-validated source 
 qt3/xp20/fn-string-length/fn-string-length-23 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
 qt3/xp20/fn-string-length/fn-string-length-24 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
 qt3/xp20/fn-string/fn-string-22 | Needs a schema-validated source document (PSVI); blocked on Phase 7 and 8 (schema validation and schema-aware integration)
-xslt/xslt20/accessor/accessor-006 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/accessor/accessor-008 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/accessor/accessor-020 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/accessor/accessor-024 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/apply-templates/conflict-resolution-1402 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/apply-templates/conflict-resolution-1602 | Known gap, see the Phase 5 close-out in docs/conformance.md
@@ -122,7 +120,6 @@ xslt/xslt20/attribute/attribute-1504 | Needs schema import, validation or schema
 xslt/xslt20/attribute/attribute-1505 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/attribute/attribute-1506 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/attribute/attribute-1507 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt20/avt/avt-0303 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/avt/avt-1001 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/avt/avt-1205 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/backwards/backwards-046 | Known gap, see the Phase 5 close-out in docs/conformance.md
@@ -206,7 +203,6 @@ xslt/xslt20/copy/copy-1201 | Known gap, see the Phase 5 close-out in docs/confor
 xslt/xslt20/copy/copy-1202 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/copy/copy-1301 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/copy/copy-1401 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/copy/copy-3501 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/copy/copy-5001 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/copy/copy-5002 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/copy/copy-5003 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -626,15 +622,8 @@ xslt/xslt20/math/math-3303 | Known gap, see the Phase 5 close-out in docs/confor
 xslt/xslt20/math/math-3303a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/message/message-0304 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/message/message-0313 | fn:unparsed-text and fn:unparsed-text-available are not implemented; see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-0601 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-0602 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-0603 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-0911 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-0912 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-1101 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-1104 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-2001 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-2602 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-2603 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-2604 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-2605 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
@@ -647,7 +636,6 @@ xslt/xslt20/namespace/namespace-2618 | Known gap, see the Phase 5 close-out in d
 xslt/xslt20/namespace/namespace-2621 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-2622 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-2623 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/namespace/namespace-3005 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/namespace/namespace-3301 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/nodetest/nodetest-004 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/nodetest/nodetest-005 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -862,7 +850,6 @@ xslt/xslt20/xml-version/xml-version-002 | The XML parser reads XML 1.0 only and 
 xslt/xslt20/xml-version/xml-version-007 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-008 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/xml-version/xml-version-017 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-023 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-024 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
@@ -873,7 +860,6 @@ xslt/xslt20/xml-version/xml-version-028 | The XML parser reads XML 1.0 only and 
 xslt/xslt20/xml-version/xml-version-029 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-030 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-035 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/xml-version/xml-version-036 | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-041 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xml-version/xml-version-042 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0107 | Known gap, see the Phase 5 close-out in docs/conformance.md

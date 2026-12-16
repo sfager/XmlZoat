@@ -65,6 +65,34 @@ internal sealed class ConstructionSink : IXdmEventSink
     /// <summary>Whether any node has been written.</summary>
     public bool Produced { get; private set; }
 
+    /// <summary>Whether no node is open, so a namespace node written now stands alone (XSLT 2.0 §11.6, §11.9.1).</summary>
+    public bool Standalone => _nodeDepth == 0;
+
+    /// <summary>The prefix and URI of a namespace node written outside any element, or null.</summary>
+    public (string Prefix, string Uri)? StandaloneNamespace { get; private set; }
+
+    /// <summary>The tree item for what was written: a standalone namespace node, an attribute, or the root of the built tree; null when nothing was written.</summary>
+    /// <param name="builder">The builder this sink writes to.</param>
+    public NodeItem? Finish(TreeBuilder builder)
+    {
+        if (!Produced)
+        {
+            return null;
+        }
+
+        if (StandaloneNamespace is { } ns)
+        {
+            var holder = new TreeBuilder(fragment: true, null);
+            holder.StartElement(NamePool.Shared.Allocate(string.Empty, "namespace"), string.Empty, TypeCodes.Untyped);
+            holder.Namespace(ns.Prefix, ns.Uri);
+            holder.EndElement();
+            return NodeItem.ForNamespace(holder.Build(), 0, 0);
+        }
+
+        TinyTree tree = builder.Build();
+        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+    }
+
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
     {
@@ -126,7 +154,17 @@ internal sealed class ConstructionSink : IXdmEventSink
     }
 
     /// <summary>A namespace declaration written in the query: always kept (XQuery 1.0 §3.7.1.2).</summary>
-    public void DeclareNamespace(string prefix, string uri) => Declare(prefix, uri);
+    public void DeclareNamespace(string prefix, string uri)
+    {
+        if (_nodeDepth == 0)
+        {
+            Produced = true;
+            StandaloneNamespace = (prefix, uri);
+            return;
+        }
+
+        Declare(prefix, uri);
+    }
 
     /// <inheritdoc />
     public void Attribute(int nameCode, string prefix, string value, int typeCode)
@@ -204,6 +242,26 @@ internal sealed class ConstructionSink : IXdmEventSink
 
         if (node.IsNamespace)
         {
+            if (_nodeDepth > 0 && _kinds[_kinds.Count - 1] == ElementKind)
+            {
+                if (!_startTagOpen)
+                {
+                    throw ErrorCodes.CreateException(
+                        _settings.XsltAttributes ? new XdmQName("err", NamespaceUris.Err, "XTDE0410") : ErrorCodes.XQTY0024,
+                        "A namespace node cannot follow other content of an element.");
+                }
+
+                string nsPrefix = node.NameCode < 0 ? string.Empty : NamePool.Shared.GetLocalName(node.NameCode);
+                if (nsPrefix != "xml")
+                {
+                    Declare(nsPrefix, node.GetStringValue());
+                }
+            }
+            else if (_nodeDepth == 0)
+            {
+                DeclareNamespace(node.NameCode < 0 ? string.Empty : NamePool.Shared.GetLocalName(node.NameCode), node.GetStringValue());
+            }
+
             return;
         }
 
@@ -581,13 +639,7 @@ internal abstract class ConstructorExpression : Expression
         var builder = new TreeBuilder(fragment: true, _kind is NodeKind.Element or NodeKind.Document ? Settings.BaseUri : null) { ReplaceDuplicateAttributes = Settings.XsltAttributes };
         var sink = new ConstructionSink(builder, Settings);
         Construct(context, sink);
-        if (!sink.Produced)
-        {
-            return null;
-        }
-
-        TinyTree tree = builder.Build();
-        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+        return sink.Finish(builder);
     }
 
     public override SequenceIterator Iterate(DynamicContext context) =>
