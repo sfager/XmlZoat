@@ -476,6 +476,16 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0930", "A namespace node with a prefix needs a non-empty URI.");
         }
 
+        if (prefix == "xml" != (uri == NamespaceUris.Xml))
+        {
+            throw XsltErrors.Error("XTDE0925", "The prefix xml and the XML namespace must be used only together.");
+        }
+
+        if (uri == NamespaceUris.Xmlns)
+        {
+            throw XsltErrors.Error("XTDE0905", "A namespace node cannot have the string value " + NamespaceUris.Xmlns + ".");
+        }
+
         sink.DeclareNamespace(prefix, uri);
     }
 }

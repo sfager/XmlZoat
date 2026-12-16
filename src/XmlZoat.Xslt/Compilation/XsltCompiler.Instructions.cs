@@ -131,7 +131,7 @@ internal sealed partial class XsltCompiler
             _globalOf[declaration] = variable;
             if (declaration.LocalName == "param")
             {
-                _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type);
+                _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type, IsRequired(declaration));
             }
 
             _hostGlobals.Add(new KeyValuePair<XdmQName, GlobalVariable>(name, variable));

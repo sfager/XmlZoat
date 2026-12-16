@@ -49,6 +49,7 @@ internal sealed class ConstructionSink : IXdmEventSink
     private int _elements;
     private readonly List<byte> _kinds = new();
     private int _nodeDepth;
+    private string _elementUri = string.Empty;
     private int _suppressedDocuments;
     private bool _startTagOpen;
     private int _generated;
@@ -140,6 +141,7 @@ internal sealed class ConstructionSink : IXdmEventSink
         _kinds.Add(ElementKind);
         _nodeDepth++;
         _inner.StartElement(nameCode, prefix, _settings.Strip ? TypeCodes.Untyped : typeCode);
+        _elementUri = NamePool.Shared.GetNamespaceUri(nameCode);
         _startTagOpen = true;
         EnsureElementBinding(prefix, NamePool.Shared.GetNamespaceUri(nameCode));
     }
@@ -161,6 +163,11 @@ internal sealed class ConstructionSink : IXdmEventSink
             Produced = true;
             StandaloneNamespace = (prefix, uri);
             return;
+        }
+
+        if (_settings.XsltAttributes && prefix.Length == 0 && uri.Length > 0 && _startTagOpen && _elementUri.Length == 0)
+        {
+            throw ErrorCodes.CreateException(new XdmQName("err", NamespaceUris.Err, "XTDE0440"), "A default namespace cannot be declared for an element in no namespace.");
         }
 
         Declare(prefix, uri);

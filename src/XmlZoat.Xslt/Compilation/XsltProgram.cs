@@ -51,11 +51,15 @@ internal sealed class XsltProgram
 /// <summary>A global <c>xsl:param</c>: where its value lives and the type a supplied value must have.</summary>
 internal sealed class GlobalParameter
 {
-    public GlobalParameter(int index, XmlZoat.Expressions.Types.SequenceType? type)
+    public GlobalParameter(int index, XmlZoat.Expressions.Types.SequenceType? type, bool required)
     {
         Index = index;
         Type = type;
+        Required = required;
     }
+
+    /// <summary>Whether the invocation must supply a value (XSLT 2.0 §9.5, XTDE0050).</summary>
+    public bool Required { get; }
 
     public int Index { get; }
 
