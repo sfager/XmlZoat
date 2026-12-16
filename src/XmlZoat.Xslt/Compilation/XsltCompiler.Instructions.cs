@@ -312,6 +312,19 @@ internal sealed partial class XsltCompiler
                 throw XsltErrors.Error("XTSE1015", "xsl:sort has both a select attribute and content.");
             }
 
+            if (sort.Attr("stable") is { } stable)
+            {
+                if (keys.Count > 0)
+                {
+                    throw XsltErrors.Error("XTSE1017", "Only the first xsl:sort of a sequence may have a stable attribute.");
+                }
+
+                if (!stable.Contains("{") && stable.Trim() is not ("yes" or "no"))
+                {
+                    throw XsltErrors.Error("XTSE0020", "The stable attribute of xsl:sort must be yes or no.");
+                }
+            }
+
             Expression key = select is not null
                 ? Xpath(sort, select, scope)
                 : sort.Children.Count > 0 ? CompileSequence(sort.Children, scope) : new ContextItemExpression();
@@ -337,6 +350,12 @@ internal sealed partial class XsltCompiler
                 return CompileChoose(element, scope);
             case "for-each":
                 return CompileForEach(element, scope);
+            case "for-each-group":
+                return CompileForEachGroup(element, scope);
+            case "analyze-string":
+                return CompileAnalyzeString(element, scope);
+            case "number":
+                return CompileNumber(element, scope);
             case "call-template":
                 return CompileCallTemplate(element, scope);
             case "sequence":
@@ -364,7 +383,7 @@ internal sealed partial class XsltCompiler
                 return new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
             case "fallback":
                 return null;
-            case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias":
+            case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias" or "matching-substring" or "non-matching-substring":
                 throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not allowed here.");
             default:
                 throw new XsltNotImplementedException("xsl:" + element.LocalName);

@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 3664 | 2634 | 2634 | 2026-12-16 |
+| XSLT test suite | XSLT 2.0 | 5048 | 1250 | 1250 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
@@ -365,3 +365,34 @@ XSLT 2.0 passes 3,664 of 6,298 applicable tests (slice 3: 3,144), with no test t
 | `base-uri-002`, `-003`, `-006`, `-013`, `-014`, `-016`, `-024`, `-025`, `-028` to `-042`, `-046` to `-048` | `base-uri()` of nodes built from the stylesheet (literal result elements and `xsl:copy-of` of them, `xml:base` on declarations and instructions) does not follow the stylesheet's `xml:base`; only `static-base-uri()` and the URIs `document()` and `doc()` resolve do. |
 | `element-available` | Reports every element the processor supports, declarations such as `xsl:key` included, because `function-0302` expects `xsl:key` to be available; XSLT 2.0 §18.1 speaks of instructions only. |
 | `document()` errors | An error from loading a document is signalled as the `fn:doc` error (FODC0002), which §16.1 allows; the other permitted behaviour, ignoring the URI, is not offered. |
+
+### Slice 5: grouping, regular expressions, numbering and date formatting
+
+XSLT 2.0 passes 5,048 of 6,298 applicable tests (slice 4: 3,664), with no test that passed before failing now. XP20 and XQ10 are unchanged, as no code outside the XSLT project and the conformance driver changed. Of the increase, about 980 tests are the `regex-syntax-xslt20` set, which the driver could not run before: its stylesheet is declared by the catalog environment and not by the test case, and the driver now reads it from there.
+
+| Area | Behaviour |
+| --- | --- |
+| `xsl:for-each-group` | The population is the `select` sequence. `group-by` evaluates the expression once per item (an item with several keys joins each group, once) and groups by `eq`, with NaN equal to NaN, untyped values taken as strings, the `collation` for strings, and values that cannot be compared unequal. `group-adjacent` needs exactly one key per item (XTTE1100) and starts a new group when the key changes. `group-starting-with` and `group-ending-with` need nodes (XTTE1120); the first item always starts a group, and the pattern is matched against the item as a node of its tree. Exactly one of the four attributes is required (XTSE1080), and `collation` needs `group-by` or `group-adjacent` (XTSE1090). Groups are in the order of the first item, then sorted by any `xsl:sort`, whose keys see the group as the current group and its first item as the context item; position and `last()` in the body count the groups. |
+| `current-group()`, `current-grouping-key()` | Held in the run state: set for each group, empty outside the instruction, and cleared inside a stylesheet function (§5.4.2). Using either in a pattern is a static error (XTSE1060, XTSE1070). The grouping key is the empty sequence for the pattern methods. |
+| Patterns of `xsl:for-each-group` and `xsl:number` | A pattern with no `$` is compiled as an ordinary pattern, so it matches the root of any tree and `current()` in it is the node being tested. A pattern that mentions a variable is evaluated as an expression in the frame of the instruction, so it sees local variables (§14.3); there `current()` is the outer context item. |
+| `xsl:analyze-string` | `select` must be exactly one string (XPTY0004, as the empty sequence is an error in 2.0), `regex` and `flags` are attribute value templates evaluated in the outer focus. An invalid regular expression is XTDE1140, invalid flags XTDE1145, and a regular expression that matches the zero-length string XTDE1150. The substrings are the matches and the text between them; each runs `xsl:matching-substring` or `xsl:non-matching-substring` with the substring as the context item and its place and the total as `position()` and `last()`. At least one of the two is required (XTSE1130). An empty input has no substrings. |
+| `regex-group(n)` | The text the group captured in the current match, with 0 for the whole match; a group that did not take part, or does not exist, gives the zero-length string. It is empty outside `xsl:matching-substring`, inside a stylesheet function and inside a pattern (§15.2). |
+| `xsl:number` | `value` is a sequence of numbers, each rounded half up (XTDE0980 when it is not a number or is negative). Without `value`, the selected node (`select`, or the context node: XTTE0990, XTTE1000) is numbered at `level="single"`, `"multiple"` or `"any"` with `count` (default: a node of the same kind and name) and `from` (the node that matches it, or the root, starts counting; the selected node itself can match, as the erratum for bug 5849 requires). `value` with `select`, `level`, `count` or `from` is XTSE0975. The result is one text node. |
+| Number formatting (`format`, `grouping-separator`, `grouping-size`, `ordinal`, `lang`, `letter-value`) | The format is split into tokens as §12.3 says, with the prefix, the separators (a dot before the first token) and the suffix. Tokens: any run of decimal digits of one Unicode digit family ending in the digit one (`1`, `01`, `001`, Arabic-Indic and Thai digits, non-BMP digits), `a`/`A` (a, b, ..., z, aa), `i`/`I` (to 4999), `w`/`W`/`Ww` (English words, with "and": one hundred and one; to the trillions), and `α`/`Α` (Greek). Any other token, and a number outside the range of its sequence, is formatted as `1`. `ordinal` gives 1st, 22nd and first, twenty-second. The grouping separator applies to decimal tokens when the size is positive. `lang` must be a language code (XTSE0020 when static, XTDE0030 when dynamic) and `letter-value` alphabetic or traditional (XTDE0030). |
+| `format-date`, `format-time`, `format-dateTime` | The picture is parsed as §16.5.1 says: literal text, `[[` and `]]`, and markers with a component (`Y M D d F W w H h P m s f Z z C E`), a first modifier (any `xsl:number` token, or `n`, `N`, `Nn` for names), a second modifier (`o` ordinal, `t` ignored) and a width `,min-max`. A token with leading zeros fixes the width, and a width modifier overrides it; digits beyond the maximum are cut from the left for the year, and names are shortened to the conventional abbreviation or truncated. ISO week numbers, days of the week (Monday is 1) and weeks of the month (the week of the first Thursday is 1) are used. `Z` is `+05:30` and `z` is `GMT+05:30`; a timezone component of a value with no timezone is empty. A malformed picture is XTDE1340 and a component the value does not have (the hour of a date, the year of a time) is XTDE1350; a value of the wrong type is XPTY0004. Only the Gregorian calendar and English are supported: another calendar or language is written in English and Gregorian with the prefix `[Calendar: AD]` or `[Language: en]`, as §16.5.2 says. |
+
+**Deviations and limits.**
+
+| Test or area | Reason |
+| --- | --- |
+| `for-each-group-068` | The expected result needs the non-transitive equality of erratum E25, which compares each new key with the first key of every group in a specific order; groups here are by exact value. |
+| `for-each-group-084`, `number-0403` | The tests use XPath 3.0 (`!`), or an assertion with a prefix the catalog does not declare. |
+| `for-each-group-085` | The output is the expected one except that the whitespace between the elements of the source document is kept by the built-in rules; the expected result has none (the same class as `attribute-set-1508`). |
+| `for-each-group-086` | Needs the UCA collation `http://www.w3.org/2013/collation/UCA`, which is not supported. |
+| `for-each-group-091` | Uses the XSLT 3.0 name `xsl:initial-template`. |
+| `number-0814`, `number-0815` | Backwards-compatible mode converts a value that is not a number to NaN; slice 7. |
+| `number-1004` | Uses `xsl:iterate` (XSLT 3.0). |
+| `number-2506` | The processor has English numbering only; another language is written in English. Results that depend on the other language fail. |
+| `number-4501` | The test counts with `id()`, which needs ID attributes from a DTD; the parser does not read the internal subset. |
+| `regex-syntax-xslt20-0984`, `-0987` | `[\w]` and `[\c]` over characters whose categories differ between the Unicode version of the test data and that of the .NET runtime. |
+| Time zone names and calendars | `[Z]` and `[z]` give numeric offsets only; a name modifier (`[ZN]`) gives `Z` for UTC and the offset otherwise. The calendars other than the Gregorian one are not supported. |

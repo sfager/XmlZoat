@@ -55,10 +55,23 @@ internal static class Sorter
             return items;
         }
 
+        int[] order = SortOrder(context, items, keys, null);
+        var sorted = new Item[items.Length];
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            sorted[i] = items[order[i]];
+        }
+
+        return sorted;
+    }
+
+    /// <summary>The indexes of <paramref name="items"/> in the order the keys give; <paramref name="enter"/> runs before the keys of item <c>i</c> are evaluated.</summary>
+    public static int[] SortOrder(DynamicContext context, Item[] items, SortKey[] keys, Action<int>? enter)
+    {
         var prepared = new Prepared[keys.Length];
         for (int k = 0; k < keys.Length; k++)
         {
-            prepared[k] = Prepare(context, keys[k], items);
+            prepared[k] = Prepare(context, keys[k], items, enter);
         }
 
         int[] order = new int[items.Length];
@@ -89,16 +102,10 @@ internal static class Sorter
             throw inner;
         }
 
-        var sorted = new Item[items.Length];
-        for (int i = 0; i < sorted.Length; i++)
-        {
-            sorted[i] = items[order[i]];
-        }
-
-        return sorted;
+        return order;
     }
 
-    private static Prepared Prepare(DynamicContext context, SortKey key, Item[] items)
+    private static Prepared Prepare(DynamicContext context, SortKey key, Item[] items, Action<int>? enter)
     {
         var result = new Prepared();
         string? order = key.Order?.EvaluateItem(context)?.GetStringValue().Trim();
@@ -133,6 +140,7 @@ internal static class Sorter
             for (int i = 0; i < items.Length; i++)
             {
                 context.SetFocus(items[i], i + 1, items.Length);
+                enter?.Invoke(i);
                 SequenceIterator atoms = Sequences.Atomize(key.Select.Iterate(context));
                 AtomicValue? value = null;
                 if (atoms.MoveNext())

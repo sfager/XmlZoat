@@ -26,12 +26,20 @@ public sealed class XsltEngine : ITestEngine
     {
         XElement? test = testCase.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "test");
         XElement? stylesheet = test?.Elements().FirstOrDefault(e => e.Name.LocalName == "stylesheet");
+        string stylesheetDirectory = testCase.BaseDirectory;
+        if (stylesheet is null && testCase.Environment?.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "stylesheet") is { } shared)
+        {
+            // An environment can supply the stylesheet, relative to the environment (the test cases of a set share one).
+            stylesheet = shared;
+            stylesheetDirectory = testCase.Environment.BaseDirectory;
+        }
+
         if (test is null || stylesheet is null || (string?)stylesheet.Attribute("file") is not { } file)
         {
             return EngineResult.NotImplemented("The test case has no stylesheet file (packages and other forms are not supported yet).");
         }
 
-        string stylesheetPath = Path.GetFullPath(Path.Combine(testCase.BaseDirectory, file));
+        string stylesheetPath = Path.GetFullPath(Path.Combine(stylesheetDirectory, file));
         try
         {
             var options = new XsltOptions { Resolver = new FileSystemResourceResolver(AllowedRoot(testCase.BaseDirectory)) };
