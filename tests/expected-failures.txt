@@ -471,20 +471,7 @@ xslt/xslt20/match/match-039 | Known gap, see the Phase 5 close-out in docs/confo
 xslt/xslt20/match/match-056 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/match/match-082 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-087 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-088 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-089 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-091 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-098 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-100 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-106 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-119 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-120 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-121 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-122 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-123 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-124 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-125 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-126 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-136 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/match/match-137 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/match/match-138 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -678,8 +665,6 @@ xslt/xslt20/result-document/result-document-0263 | Known gap, see the Phase 5 cl
 xslt/xslt20/result-document/result-document-0286 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/result-document/result-document-0287 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/result-document/result-document-1006 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/root/root-0101 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/select/select-1501 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/select/select-2303 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/select/select-6101 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/select/select-7502a | Known gap, see the Phase 5 close-out in docs/conformance.md

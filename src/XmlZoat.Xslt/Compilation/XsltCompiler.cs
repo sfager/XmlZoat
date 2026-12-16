@@ -450,6 +450,7 @@ internal sealed partial class XsltCompiler
         {
             AstNode alternative = alternatives[i];
             CheckPattern(alternative, text, at.EffectiveVersion() is not > 2.0);
+            alternative = DocumentNodeStep(alternative);
             StaticContext context = CreateStaticContext(at);
             int currentSlot = text.IndexOf("current", StringComparison.Ordinal) >= 0 ? context.DeclareVariable(CurrentName) : -1;
             _inPattern = true;
@@ -524,6 +525,14 @@ internal sealed partial class XsltCompiler
                 throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid pattern.");
         }
     }
+
+    /// <summary>A document node has no parent, so a first step <c>document-node()</c> of a pattern tests the node itself (XSLT 2.0 §5.5.2).</summary>
+    private static AstNode DocumentNodeStep(AstNode node) => node switch
+    {
+        AxisStepNode { Axis: AxisKind.Child, ImplicitAxis: true, Test: KindTestNode { Kind: KindTestKind.Document } } step => new AxisStepNode(AxisKind.Self, step.Test, step.Predicates),
+        PathNode path => new PathNode(DocumentNodeStep(path.Left), path.Right),
+        _ => node,
+    };
 
     private static bool IsPatternValue(AstNode node) => node is LiteralNode or VarRefNode;
 
