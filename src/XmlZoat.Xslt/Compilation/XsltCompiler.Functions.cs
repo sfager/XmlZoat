@@ -63,8 +63,8 @@ internal sealed partial class XsltCompiler
         Register(_functions, "generate-id", 0, 1, (a, _) => new GenerateIdExpression(a.Length > 0 ? a[0] : null));
 
         // The parser does not keep the unparsed entities of a DTD (docs/conformance.md), so no name is declared as one: the result is the zero-length string (XSLT 2.0 §16.6.3).
-        Register(_functions, "unparsed-entity-uri", 1, 1, (_, _) => new ConstantExpression(StringValue.Of(string.Empty)));
-        Register(_functions, "unparsed-entity-public-id", 1, 1, (_, _) => new ConstantExpression(StringValue.Of(string.Empty)));
+        Register(_functions, "unparsed-entity-uri", 1, 1, (a, _) => new UnparsedEntityExpression(a[0], "XTDE1370"));
+        Register(_functions, "unparsed-entity-public-id", 1, 1, (a, _) => new UnparsedEntityExpression(a[0], "XTDE1380"));
     }
 
     private void RegisterDateFormat(string name, DateKind kind)

@@ -517,3 +517,36 @@ internal sealed class StylesheetDocExpression : Expression
         return stripped is null ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { stripped });
     }
 }
+
+/// <summary>
+/// <c>unparsed-entity-uri</c> and <c>unparsed-entity-public-id</c> (XSLT 2.0 §16.6.3, §16.6.4). The parser does not keep the unparsed
+/// entities of a DTD (docs/conformance.md), so no name is declared as one and the result is the zero-length string; the context
+/// is still checked, because it is an error to call them with no context node or outside a document (XTDE1370, XTDE1380).
+/// </summary>
+internal sealed class UnparsedEntityExpression : Expression
+{
+    private readonly Expression _name;
+    private readonly string _errorCode;
+
+    public UnparsedEntityExpression(Expression name, string errorCode)
+    {
+        _name = name;
+        _errorCode = errorCode;
+    }
+
+    public override SequenceType StaticType => Sig.String;
+
+    public override Expression[] Children => new[] { _name };
+
+    protected override Dependencies LocalDependencies => Dependencies.ContextItem;
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        if (!context.HasFocus || context.ContextItem is not NodeItem node || node.Tree.Kind(0) != NodeKind.Document)
+        {
+            throw XsltErrors.Error(_errorCode, "The function was called with no context node, or the root of the context node's tree is not a document node.");
+        }
+
+        return SequenceIterator.Of(new Item[] { StringValue.Of(string.Empty) });
+    }
+}

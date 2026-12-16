@@ -389,7 +389,7 @@ internal sealed partial class XsltCompiler
         return tokens;
     }
 
-    private static string ResolveModeName(XslElement at, string token)
+    private static string ResolveModeName(XslElement at, string token, string errorCode = "XTSE0550")
     {
         try
         {
@@ -397,7 +397,7 @@ internal sealed partial class XsltCompiler
         }
         catch (XmlZoatException ex) when (ex.ErrorCode.LocalName == "XTSE0020")
         {
-            throw XsltErrors.Error("XTSE0550", "The mode name '" + token + "' is not a valid QName.");
+            throw XsltErrors.Error(errorCode, "The mode name '" + token + "' is not a valid QName.");
         }
     }
 
@@ -793,7 +793,7 @@ internal sealed partial class XsltCompiler
         {
             null or "#default" => string.Empty,
             "#current" => null,
-            _ => ResolveModeName(element, mode),
+            _ => ResolveModeName(element, mode, "XTSE0020"),
         };
 
         if (modeKey is not null)
@@ -896,13 +896,13 @@ internal sealed partial class XsltCompiler
         for (XslElement? e = element; e is not null; e = e.Parent)
         {
             AddPrefixes(excluded, e, e.IsXsl ? e.Attr("exclude-result-prefixes") : e.AttrInXsl("exclude-result-prefixes"));
-            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("extension-element-prefixes") : e.AttrInXsl("extension-element-prefixes"));
+            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("extension-element-prefixes") : e.AttrInXsl("extension-element-prefixes"), "XTSE1430");
         }
 
         return excluded;
     }
 
-    private static void AddPrefixes(HashSet<string> into, XslElement at, string? list)
+    private static void AddPrefixes(HashSet<string> into, XslElement at, string? list, string errorCode = "XTSE0808")
     {
         if (list is null)
         {
@@ -919,7 +919,7 @@ internal sealed partial class XsltCompiler
             {
                 if (!at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) || defaultNamespace.Length == 0)
                 {
-                    throw XsltErrors.Error("XTSE0809", "#default is used in an exclude-result-prefixes or extension-element-prefixes attribute, but there is no default namespace.");
+                    throw XsltErrors.Error(errorCode == "XTSE1430" ? "XTSE1430" : "XTSE0809", "#default is used in an exclude-result-prefixes or extension-element-prefixes attribute, but there is no default namespace.");
                 }
 
                 into.Add(string.Empty);
@@ -930,7 +930,7 @@ internal sealed partial class XsltCompiler
             }
             else
             {
-                throw XsltErrors.Error("XTSE0808", "The prefix '" + token + "' in an exclude-result-prefixes or extension-element-prefixes attribute is not declared.");
+                throw XsltErrors.Error(errorCode, "The prefix '" + token + "' in an exclude-result-prefixes or extension-element-prefixes attribute is not declared.");
             }
         }
     }

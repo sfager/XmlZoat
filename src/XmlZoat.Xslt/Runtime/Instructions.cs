@@ -253,6 +253,11 @@ internal sealed class XslName
     public void Resolve(DynamicContext context, out int nameCode, out string prefix)
     {
         string lexical = (_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+        if (_isAttribute && _namespace is null && lexical == "xmlns")
+        {
+            throw XsltErrors.Error("XTDE0855", "An attribute cannot be named xmlns.");
+        }
+
         string badName = _isAttribute ? "XTDE0850" : "XTDE0820";
         string badPrefix = _isAttribute ? "XTDE0860" : "XTDE0830";
         int colon = lexical.IndexOf(':');

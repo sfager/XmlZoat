@@ -231,35 +231,19 @@ xslt/xslt20/element/element-0102 | inherit-namespaces="no" is not implemented; s
 xslt/xslt20/element/element-0302 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/element/element-0306 | inherit-namespaces="no" is not implemented; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0010bb | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0020g | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0170b | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0190b | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0220a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-0340c | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0430a | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0440a | xsl:namespace is built only inside an element constructor; see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0570a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-0570b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt20/error/error-0600a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0610a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0610c | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0710d | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0840a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0855a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0880a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0910a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-0940a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0950a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-0950b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-1030a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1035a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1110a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1160a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-1370a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-1370b | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-1380a | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-1380b | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/error/error-1430a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1480b | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1510a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-1510b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
@@ -277,7 +261,6 @@ xslt/xslt20/error/error-1550b | Needs schema import, validation or schema-typed 
 xslt/xslt20/error/error-1555a | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-1555b | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/error/error-1555c | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt20/error/error-1570a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/extension-functions/extension-functions-0201 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/for-each-group/for-each-group-068 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/for-each-group/for-each-group-084 | Known gap, see the Phase 5 close-out in docs/conformance.md
