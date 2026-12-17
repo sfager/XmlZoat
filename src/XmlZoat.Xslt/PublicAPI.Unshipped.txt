@@ -29,3 +29,5 @@ XmlZoat.Xslt.XsltVersionMode
 XmlZoat.Xslt.XsltVersionMode.Auto = 0 -> XmlZoat.Xslt.XsltVersionMode
 XmlZoat.Xslt.XsltVersionMode.Force10 = 1 -> XmlZoat.Xslt.XsltVersionMode
 XmlZoat.Xslt.XsltVersionMode.Force20 = 2 -> XmlZoat.Xslt.XsltVersionMode
+XmlZoat.Xslt.XsltOptions.RaiseRecoverableErrors.get -> bool
+XmlZoat.Xslt.XsltOptions.RaiseRecoverableErrors.set -> void

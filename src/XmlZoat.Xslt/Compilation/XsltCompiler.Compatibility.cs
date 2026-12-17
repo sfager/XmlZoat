@@ -10,10 +10,10 @@ namespace XmlZoat.Xslt.Compilation;
 internal sealed partial class XsltCompiler
 {
     /// <summary>
-    /// Whether the element is processed in forwards-compatible mode: its effective version is greater than 2.0 (XSLT 2.0 §3.9).
+    /// Whether the element is processed in forwards-compatible mode: its effective version is greater than the version this processor implements for it, 1.0 in XSLT 1.0 mode and 2.0 otherwise (XSLT 1.0 §2.5, XSLT 2.0 §3.9).
     /// An XSLT element that is not a known instruction is then not an error, and an unknown declaration is ignored.
     /// </summary>
-    private static bool IsForwardsCompatible(XslElement element) => element.EffectiveVersion() > 2.0;
+    private bool IsForwardsCompatible(XslElement element) => element.EffectiveVersion() > (IsXslt10(element) ? 1.0 : 2.0);
 
     /// <summary>
     /// Whether the element is an extension instruction: a literal result element in a namespace that an

@@ -26,7 +26,8 @@ internal sealed partial class XsltCompiler
     private readonly XsltProgram _program = new();
     private readonly List<XslElement> _declarations = new();
     private readonly List<string> _loading = new();
-    private readonly ConstructionSettings _settings;
+    private ConstructionSettings _settings;
+    private readonly bool _raiseRecoverable;
     private int _precedence;
     private int _ruleSequence;
 
@@ -35,8 +36,9 @@ internal sealed partial class XsltCompiler
 
     private readonly XsltVersionMode _versionMode;
 
-    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto)
+    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto, bool raiseRecoverableErrors = false)
     {
+        _raiseRecoverable = raiseRecoverableErrors;
         _versionMode = versionMode;
         _resolver = resolver;
         _loader = new StylesheetLoader(resolver, EvaluateUseWhen);
@@ -65,6 +67,9 @@ internal sealed partial class XsltCompiler
     {
         if (isMain)
         {
+            bool recover = IsXslt10(module.Root) && !_raiseRecoverable;
+            _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, XsltAttributes = true, RecoverMisplacedAttributes = recover };
+            _program.RecoverMisplacedAttributes = recover;
             // With version 1.0 an implicit result tree in the XHTML namespace is serialized as XML, not XHTML (§20.1).
             _program.Outputs.PrincipalVersion = module.Root.Attr("version")?.Trim();
         }
@@ -119,7 +124,7 @@ internal sealed partial class XsltCompiler
     /// <summary>Gathers the declarations of a module, with those of the modules it includes in place. Imported modules are assembled first, so they get lower precedence.</summary>
     private void CollectModule(StylesheetModule module, List<XslElement> own, bool allowImports)
     {
-        AttributeRules.CheckTree(module.Root);
+        AttributeRules.CheckTree(module.Root, IsXslt10(module.Root) ? 1.0 : 2.0);
         CheckDefaultCollations(module.Root);
         if (module.Root.Attr("input-type-annotations") is { } annotations && annotations.Trim() is "strip" or "preserve")
         {
@@ -230,6 +235,13 @@ internal sealed partial class XsltCompiler
                     break;
                 case "output":
                     CompileOutput(declaration, order);
+                    break;
+                case "character-map" or "function" or "import-schema" when IsXslt10(declaration):
+                    if (!IsForwardsCompatible(declaration))
+                    {
+                        throw XsltErrors.Error("XTSE0010", "xsl:" + declaration.LocalName + " is not an XSLT 1.0 declaration.");
+                    }
+
                     break;
                 case "character-map":
                     CompileCharacterMap(declaration);
@@ -683,6 +695,11 @@ internal sealed partial class XsltCompiler
 
     private Expression Xpath(XslElement at, string text, TemplateScope scope)
     {
+        if (text.IndexOf('$') >= 0 && IsXslt10(at))
+        {
+            CheckResultTreeFragmentUse(XPathParser.Parse(text, new ParserOptions { Level = LanguageLevel.XPath10 }), scope);
+        }
+
         StaticContext context = CreateStaticContext(at, scope);
 
         // An expression that calls current() records its context item in one more frame slot, after the variables in scope.
@@ -711,7 +728,7 @@ internal sealed partial class XsltCompiler
                     XdmQName name = BindingName(variable);
                     _tail = false;
                     Expression value = CompileBinding(variable, scope, "XTTE0570", "the variable $" + name.LocalName, out SequenceType? type);
-                    int slot = scope.Push(name, type);
+                    int slot = scope.Push(name, type, IsRtfBinding(variable));
                     Expression rest;
                     try
                     {

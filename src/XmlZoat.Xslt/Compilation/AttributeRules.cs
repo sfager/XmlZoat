@@ -156,10 +156,10 @@ internal static class AttributeRules
         }
     }
 
-    /// <summary>Checks the attributes of <paramref name="root"/> and every element below it, except where the stylesheet asks for forwards-compatible processing (§3.9).</summary>
-    public static void CheckTree(XslElement root)
+    /// <summary>Checks the attributes of <paramref name="root"/> and every element below it, except where the effective version is above <paramref name="forwardsCompatibleAbove"/> (forwards-compatible processing, XSLT 2.0 §3.9; XSLT 1.0 §2.5).</summary>
+    public static void CheckTree(XslElement root, double forwardsCompatibleAbove = 2.0)
     {
-        if (!IsForwardsCompatible(root))
+        if (!(root.EffectiveVersion() > forwardsCompatibleAbove))
         {
             Check(root);
             CheckShape(root);
@@ -169,12 +169,10 @@ internal static class AttributeRules
         {
             if (child is XslElement element)
             {
-                CheckTree(element);
+                CheckTree(element, forwardsCompatibleAbove);
             }
         }
     }
-
-    private static bool IsForwardsCompatible(XslElement element) => element.EffectiveVersion() > 2.0;
 
     /// <summary>Raises XTSE0090 for an attribute of an XSLT element that the element does not have, and XTSE0805 for an unknown XSLT attribute on a literal result element.</summary>
     public static void Check(XslElement element)

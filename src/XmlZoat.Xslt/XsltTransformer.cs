@@ -176,7 +176,7 @@ public sealed class XsltTransformer
             start = new ApplyTemplatesExpression(new ContextItemExpression(), mode, program.Modes);
         }
 
-        var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true };
+        var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true, RecoverMisplacedAttributes = program.RecoverMisplacedAttributes };
         var document = new DocumentConstructorExpression(start, settings);
         _resultDocuments.Clear();
         NodeItem principal = (NodeItem)document.EvaluateItem(root)!;
