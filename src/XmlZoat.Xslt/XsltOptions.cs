@@ -14,4 +14,7 @@ public sealed class XsltOptions
 
     /// <summary>The collections <c>fn:collection</c> can reach.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
+
+    /// <summary>Which XSLT language the stylesheet runs as; <see cref="XsltVersionMode.Auto"/> by default.</summary>
+    public XsltVersionMode VersionMode { get; set; }
 }

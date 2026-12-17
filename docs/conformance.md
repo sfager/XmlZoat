@@ -9,7 +9,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
-| XSLT test suite | XSLT 1.0 | 0 | 1928 | 1928 | 2026-12-06 |
+| XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
 | W3C XInclude | All | – | – | – | Not run yet |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
@@ -484,3 +484,19 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 | 7 | `disable-output-escaping` | Not implemented. |
 | 9 | Test set-up | `fn:collection` without a collection (4), and tests that start with an initial template or mode the driver does not set up (5). |
 | 106 | Other | Not analysed one by one; they are spread over many sets (`match`, `error`, `namespace`, `strip-space`, `as`, `sort`, `copy` and about 40 more). |
+
+## XSLT 1.0 mode (Phase 5b)
+
+### Slice 1: version modes and the 1.0 compile path
+
+| Area | Behaviour |
+| --- | --- |
+| Mode selection | `XsltOptions.VersionMode`: `Auto` (default) runs a stylesheet module whose `version` is below 2.0 as XSLT 1.0 and the rest as XSLT 2.0; `Force10` and `Force20` override it. `Force20` keeps the backwards-compatible mode of XSLT 2.0 §3.8 for `version="1.0"`. The conformance driver runs the XSLT 2.0 suite with `Force20` and the XSLT 1.0 suite with `Auto`, so the tests of the `XSLT10+` group that are version 2.0 stylesheets run as 2.0. |
+| Expressions | In 1.0 mode every expression, attribute value template and pattern compiles at `LanguageLevel.XPath10`: node-sets, `double` numbers and the XPath 1.0 conversions. XPath 2.0 syntax (`eq`, `to`, `()`, `if`, `for`) is XPST0003. |
+| Functions | Only the XPath 1.0 core library and the XSLT 1.0 functions: `current`, `document`, `key` (two arguments), `format-number`, `generate-id`, `system-property`, `element-available`, `function-available` and `unparsed-entity-uri`. A call to any other function is the error XPST0017 only when it is evaluated (XSLT 1.0 §15). |
+| `use-when` | Ignored in 1.0 mode. |
+| `format-number` | The first argument is converted with `number()`, so a node-set works. |
+
+**Not done yet in this slice.** The 1.0 instruction set is not enforced (a 2.0-only instruction in a 1.0 stylesheet is still compiled), result tree fragments are document nodes that allow node-set operations, and the 1.0 recoverable errors use the 2.0 handling. These are the next slices.
+
+**Results.** 1,894 of 1,928 applicable XSLT 1.0 tests pass; the 34 failures are listed by exact id in `tests/expected-failures.txt`: DTD entities and ID attributes (7), XML 1.1 (5), XPath 3.0 syntax in the assertion (3), `disable-output-escaping` (2), the 3.0 initial template name (2), `xsl:import-schema` (1), and 14 others (`format-number` with a node-set that is not a number, `number-4501`, `strip-space`, `sort-043`, `attribute-set`, `select-6101` and `namespace-2615`).

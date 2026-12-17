@@ -33,8 +33,11 @@ internal sealed partial class XsltCompiler
     private static readonly char[] Whitespace = { (char)32, (char)9, (char)13, (char)10 };
     private static readonly string[] Predeclared = { "xs", "xsi", "fn", "local", "err" };
 
-    public XsltCompiler(IResourceResolver resolver)
+    private readonly XsltVersionMode _versionMode;
+
+    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto)
     {
+        _versionMode = versionMode;
         _resolver = resolver;
         _loader = new StylesheetLoader(resolver, EvaluateUseWhen);
         _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, XsltAttributes = true };
@@ -442,7 +445,7 @@ internal sealed partial class XsltCompiler
 
     private PatternAlternative[] CompilePattern(XslElement at, string text, TemplateScope scope)
     {
-        AstNode ast = XPathParser.Parse(text, new ParserOptions { Level = LanguageLevel.Xslt20 });
+        AstNode ast = XPathParser.Parse(text, new ParserOptions { Level = IsXslt10(at) ? LanguageLevel.XPath10 : LanguageLevel.Xslt20 });
         var alternatives = new List<AstNode>();
         Flatten(ast, alternatives);
         var result = new PatternAlternative[alternatives.Count];
@@ -587,9 +590,37 @@ internal sealed partial class XsltCompiler
 
     // ---- Static contexts and use-when ----
 
+    /// <summary>Whether <paramref name="at"/> is compiled as XSLT 1.0: the XPath 1.0 dialect and the 1.0 instruction set (design.md Section 10, "XSLT 1.0 mode").</summary>
+    private bool IsXslt10(XslElement at)
+    {
+        switch (_versionMode)
+        {
+            case XsltVersionMode.Force10:
+                return true;
+            case XsltVersionMode.Force20:
+                return false;
+            default:
+                XslElement root = at;
+                while (root.Parent is { } parent)
+                {
+                    root = parent;
+                }
+
+                return root.EffectiveVersion() < 2.0;
+        }
+    }
+
     private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null, bool useWhen = false)
     {
-        var context = new StaticContext { Level = LanguageLevel.Xslt20, BaseUri = at.BaseUri, Functions = useWhen ? _useWhenFunctions : _functions, XPath10Compatibility = at.EffectiveVersion() < 2.0, DeferUnknownFunctions = at.EffectiveVersion() is not 2.0 and not null };
+        bool xslt10 = IsXslt10(at);
+        var context = new StaticContext
+        {
+            Level = xslt10 ? LanguageLevel.XPath10 : LanguageLevel.Xslt20,
+            BaseUri = at.BaseUri,
+            Functions = useWhen ? _useWhenFunctions : _functions,
+            XPath10Compatibility = !xslt10 && at.EffectiveVersion() < 2.0,
+            DeferUnknownFunctions = xslt10 || at.EffectiveVersion() is not 2.0 and not null,
+        };
         _defaultNamespace = at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) ? defaultNamespace : string.Empty;
 
         // An XSLT expression sees only the namespaces in scope on the stylesheet element (XSLT 2.0 §5.2), not the XQuery predeclared ones.
@@ -639,6 +670,12 @@ internal sealed partial class XsltCompiler
 
     private bool EvaluateUseWhen(XslElement at, string expression)
     {
+        if (IsXslt10(at))
+        {
+            // use-when is an XSLT 2.0 attribute; XSLT 1.0 mode ignores it (§3.12).
+            return true;
+        }
+
         CompiledExpression compiled = XPathCompiler.Compile(expression, CreateStaticContext(at, null, useWhen: true));
         DynamicContext context = compiled.CreateDynamicContext();
         return compiled.Root.EffectiveBooleanValue(context);

@@ -31,7 +31,7 @@ public sealed class XsltExecutable
         }
 
         options ??= new XsltOptions();
-        var compiler = new XsltCompiler(options.Resolver ?? DenyAllResourceResolver.Instance);
+        var compiler = new XsltCompiler(options.Resolver ?? DenyAllResourceResolver.Instance, options.VersionMode);
         return new XsltExecutable(compiler.CompileText(stylesheet, options.BaseUri), options);
     }
 
@@ -45,7 +45,7 @@ public sealed class XsltExecutable
         }
 
         options ??= new XsltOptions();
-        var compiler = new XsltCompiler(options.Resolver ?? DenyAllResourceResolver.Instance);
+        var compiler = new XsltCompiler(options.Resolver ?? DenyAllResourceResolver.Instance, options.VersionMode);
         return new XsltExecutable(compiler.CompileUri(absoluteUri), options);
     }
 

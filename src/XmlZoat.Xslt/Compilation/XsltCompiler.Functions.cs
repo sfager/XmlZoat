@@ -52,7 +52,7 @@ internal sealed partial class XsltCompiler
         Register(_functions, "document", 1, 2, (a, c) => new DocumentExpression(a[0], a.Length > 1 ? a[1] : null, c.BaseUri, _program.Whitespace));
         Register(_functions, "doc", 1, 1, (a, c) => new StylesheetDocExpression(a[0], c.BaseUri, _program.Whitespace));
         Register(_functions, "static-base-uri", 0, 0, (_, c) => c.BaseUri is { } baseUri ? new ConstantExpression(new StringValue(baseUri, BuiltInTypes.AnyURI)) : new ConstantExpression(Array.Empty<Item>()));
-        Register(_functions, "format-number", 2, 3, (a, c) => new FormatNumberExpression(c.XPath10Compatibility ? new CompatibilityArgumentExpression(a[0], CompatibilityArgumentExpression.Target.Double, allowsZero: false) : a[0], a[1], a.Length > 2 ? a[2] : null, _program.DecimalFormats, c.Snapshot()));
+        Register(_functions, "format-number", 2, 3, (a, c) => new FormatNumberExpression(c.XPath10Compatibility || c.Level == LanguageLevel.XPath10 ? new CompatibilityArgumentExpression(a[0], CompatibilityArgumentExpression.Target.Double, allowsZero: false) : a[0], a[1], a.Length > 2 ? a[2] : null, _program.DecimalFormats, c.Snapshot()));
         RegisterDateFormat("format-dateTime", DateKind.DateTime);
         RegisterDateFormat("format-date", DateKind.Date);
         RegisterDateFormat("format-time", DateKind.Time);
@@ -73,8 +73,29 @@ internal sealed partial class XsltCompiler
         Register(_functions, name, 5, 5, (a, _) => new FormatDateExpression(kind, a));
     }
 
-    private static void Register(FunctionLibrary library, string name, int minArity, int maxArity, FunctionFactory factory) =>
+    /// <summary>The XSLT functions XSLT 1.0 has (XSLT 1.0 §12, §15), with the arities it allows.</summary>
+    private static readonly Dictionary<string, int[]> Xslt10Functions = new(StringComparer.Ordinal)
+    {
+        ["system-property"] = new[] { 1, 1 },
+        ["function-available"] = new[] { 1, 1 },
+        ["element-available"] = new[] { 1, 1 },
+        ["key"] = new[] { 2, 2 },
+        ["current"] = new[] { 0, 0 },
+        ["document"] = new[] { 1, 2 },
+        ["format-number"] = new[] { 2, 3 },
+        ["generate-id"] = new[] { 0, 1 },
+        ["unparsed-entity-uri"] = new[] { 1, 1 },
+    };
+
+    private static void Register(FunctionLibrary library, string name, int minArity, int maxArity, FunctionFactory factory)
+    {
         library.Register(new FunctionDefinition(new XdmQName(string.Empty, NamespaceUris.Fn, name), minArity, maxArity, LanguageLevel.Xslt20, factory, LanguageLevel.Xslt20));
+        if (Xslt10Functions.TryGetValue(name, out int[]? arity10) && arity10[0] <= maxArity && minArity <= arity10[1])
+        {
+            // XSLT 1.0 mode compiles expressions at the XPath 1.0 level, where these are the only XSLT functions.
+            library.Register(new FunctionDefinition(new XdmQName(string.Empty, NamespaceUris.Fn, name), Math.Max(minArity, arity10[0]), Math.Min(maxArity, arity10[1]), LanguageLevel.XPath10, factory, LanguageLevel.XPath10));
+        }
+    }
 
     private static int CurrentSlot(StaticContext context)
     {
