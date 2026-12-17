@@ -35,6 +35,10 @@ internal sealed class OutputTable
 
     public bool Contains(string name) => _definitions.ContainsKey(name);
 
+    /// <summary>The serialization parameters of the definition <paramref name="name"/>, empty if there is none.</summary>
+    public IReadOnlyDictionary<string, string> ValuesOf(string name) =>
+        _definitions.TryGetValue(name, out OutputDefinition? definition) ? definition.Values : new Dictionary<string, string>();
+
     /// <summary>
     /// The serialization options for the result tree <paramref name="result"/> under the definition <paramref name="name"/>, with the
     /// parameters of an <c>xsl:result-document</c> in <paramref name="overrides"/> and its character maps in <paramref name="extraMaps"/> (§20.1);

@@ -50,3 +50,21 @@ The XPath 1.0 dialect (`LanguageLevel.XPath10`) follows XPath 1.0. `System.Xml.X
 | Feature | Reason |
 | --- | --- |
 | `msxsl:script` | Runs arbitrary code; `EnableScript = true` throws `NotSupportedException` |
+
+## XslCompiledTransform facade: API differences (Phase 5b slice 4)
+
+Differences in the facade's API and in what it reads. The differential suite of slice 5 adds the output differences.
+
+| Area | `System.Xml.Xsl.XslCompiledTransform` | `XmlZoat.Compatibility.XslCompiledTransform` | Why |
+| --- | --- | --- | --- |
+| Types | `XsltArgumentList` and `XsltSettings` are in `System.Xml.Xsl` | They are new types in `XmlZoat.Compatibility`; `XsltException`, `XsltCompileException` and `XsltMessageEncounteredEventArgs` stay the System.Xml ones | the migration is `using System.Xml.Xsl;` to `using XmlZoat.Compatibility;`, and existing `catch` blocks keep working. A file that has both `using` lines gets ambiguous names. |
+| `Load(Type)` and `Load(MethodInfo, ...)` | precompiled `xsltc.exe` stylesheets | `Load(Type)` throws `NotSupportedException`; the `MethodInfo` overload is not provided | there is no compiled-to-IL form |
+| `msxsl:script` | runs with `EnableScript = true`; `XsltException` without it | the same `XsltException` without it; `NotSupportedException` with it, at `Load` | scripts would need a compiler in the process (design.md Section 10) |
+| Extension objects | methods may take and return `XPathNavigator`, `XPathNodeIterator` and `IXPathNavigable` | methods take and return `string`, numbers, `bool`, `XmlZoat.XdmNode`, `XdmValue`, `XdmNode[]` and `object` | the XDM nodes are not `XPathNavigator`s; a `System.Xml.XPath` bridge is not yet written |
+| `function-available()` | true for extension functions of an added object | false | the objects are not known when the stylesheet is compiled |
+| `document()` | disabled unless `EnableDocumentFunction`; reads through the resolver passed to `Transform` | disabled unless `EnableDocumentFunction`; reads through the resolver passed to `Load` (an `XmlUrlResolver` if none); the resolver argument of `Transform` is ignored | the compiled program has one resolver |
+| `XmlWriter` output | the writer receives the serializer's events | the writer receives the result tree: an element's unused namespace declarations are not written, and a `text` output method is written with `WriteRaw` | `XdmNode` has no namespace axis |
+| `OutputSettings` | `XmlWriterSettings` with the output method | the same, except `OutputMethod`, which the type does not let a caller set, stays `Xml` | `XmlWriterSettings.OutputMethod` is read-only |
+| `XsltException` position | line, position and source URI | the same, from the XmlZoat error's location, where it has one | |
+| Recoverable errors | an attribute after content raises an error | `Spec` ignores it (XSLT 1.0 §7.1.3); `MatchBcl` raises it | the first difference the `MatchBcl` profile removes |
+| `Load` with a null resolver | `XmlUrlResolver` | `XmlUrlResolver`, which reads files and the network | what the BCL does; use `XmlZoat.Xslt` directly for the default of no access |
