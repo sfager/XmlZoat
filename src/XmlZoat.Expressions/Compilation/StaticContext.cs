@@ -239,6 +239,9 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Whether a call to a function that does not exist is an error only if it is evaluated (XSLT 2.0 §3.8 and §3.9: backwards and forwards-compatible processing).</summary>
     public bool DeferUnknownFunctions { get; set; }
 
+    /// <summary>Resolves a call to a function that the library does not have, from the namespace, local name and arguments; null if the host does not serve it (extension functions, XSLT 2.0 §18.1).</summary>
+    internal Func<string, string, Expression[], Expression?>? ExtensionFunctions { get; set; }
+
     /// <summary>Variables a host (such as an XSLT stylesheet) declares for every expression. They are read through the dynamic context rather than a frame slot, so functions and templates see them, and they are evaluated on first use.</summary>
     internal List<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable> HostGlobals { get; } = new();
 

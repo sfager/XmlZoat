@@ -28,6 +28,7 @@ internal sealed partial class XsltCompiler
     private readonly List<string> _loading = new();
     private ConstructionSettings _settings;
     private readonly bool _raiseRecoverable;
+    private readonly HashSet<string> _extensionNamespaces = new(StringComparer.Ordinal);
     private int _precedence;
     private int _ruleSequence;
 
@@ -36,8 +37,13 @@ internal sealed partial class XsltCompiler
 
     private readonly XsltVersionMode _versionMode;
 
-    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto, bool raiseRecoverableErrors = false)
+    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto, bool raiseRecoverableErrors = false, IEnumerable<string>? extensionNamespaces = null)
     {
+        if (extensionNamespaces is not null)
+        {
+            _extensionNamespaces.UnionWith(extensionNamespaces);
+        }
+
         _raiseRecoverable = raiseRecoverableErrors;
         _versionMode = versionMode;
         _resolver = resolver;
@@ -622,6 +628,12 @@ internal sealed partial class XsltCompiler
         }
     }
 
+    /// <summary>Whether a call in <paramref name="uri"/> is a call of an extension function: any namespace of the host's own in XSLT 1.0 mode, where an unknown function is not a static error, and the namespaces of the extension objects given at compile time otherwise.</summary>
+    private bool IsExtensionNamespace(string uri, bool xslt10) =>
+        uri.Length > 0
+        && uri is not (NamespaceUris.Fn or XslNamespaces.Xsl or "http://www.w3.org/2001/XMLSchema" or "http://www.w3.org/2001/XMLSchema-instance" or NamespaceUris.Err)
+        && (xslt10 || _extensionNamespaces.Contains(uri));
+
     private StaticContext CreateStaticContext(XslElement at, TemplateScope? scope = null, bool useWhen = false)
     {
         bool xslt10 = IsXslt10(at);
@@ -632,6 +644,7 @@ internal sealed partial class XsltCompiler
             Functions = useWhen ? _useWhenFunctions : _functions,
             XPath10Compatibility = !xslt10 && at.EffectiveVersion() < 2.0,
             DeferUnknownFunctions = xslt10 || at.EffectiveVersion() is not 2.0 and not null,
+            ExtensionFunctions = (uri, name, args) => IsExtensionNamespace(uri, xslt10) ? new ExtensionCallExpression(uri, name, args) : null,
         };
         _defaultNamespace = at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) ? defaultNamespace : string.Empty;
 

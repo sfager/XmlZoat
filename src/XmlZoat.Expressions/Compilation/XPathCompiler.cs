@@ -361,6 +361,11 @@ internal sealed partial class XPathCompiler
             return created;
         }
 
+        if (_context.ExtensionFunctions?.Invoke(uri, f.Name.Local, args) is { } extension)
+        {
+            return extension;
+        }
+
         if (_context.DeferUnknownFunctions)
         {
             return new DeferredErrorExpression(ErrorCodes.XPST0017, "There is no function named " + f.Name + " with " + args.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " arguments in the static context.");

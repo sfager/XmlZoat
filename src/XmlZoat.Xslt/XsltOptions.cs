@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 namespace XmlZoat.Xslt;
 
 /// <summary>Settings for compiling and running a stylesheet.</summary>
@@ -22,4 +23,11 @@ public sealed class XsltOptions
     /// In XSLT 1.0 mode, raise the errors that XSLT 1.0 lets a processor recover from (for example an attribute added after element content) instead of applying the recovery action. XSLT 2.0 mode ignores it. Off by default.
     /// </summary>
     public bool RaiseRecoverableErrors { get; set; }
+
+    /// <summary>
+    /// Extension objects by namespace URI (XSLT 1.0 §14, XSLT 2.0 §18.1). A function call <c>p:name(args)</c> in a namespace served here calls the public method <c>name</c> of the object whose parameter count and types fit the arguments:
+    /// string, number and boolean parameters convert as XPath 1.0 does, <see cref="XdmNode"/> and <see cref="XdmValue"/> take nodes and values, and the result maps back the same way. The objects must be safe to call from every thread that runs a transformer of the executable.
+    /// In XSLT 1.0 mode a call in any other namespace is also looked up here at run time, and <see cref="XsltTransformer.WithExtensionObject"/> adds objects for one run. <c>msxsl:script</c> is not supported.
+    /// </summary>
+    public IDictionary<string, object>? ExtensionObjects { get; set; }
 }
