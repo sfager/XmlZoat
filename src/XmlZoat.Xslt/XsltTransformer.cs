@@ -22,6 +22,7 @@ public sealed class XsltTransformer
     private Action<XdmValue>? _messageHandler;
     private readonly List<XsltResultDocument> _resultDocuments = new();
     private SerializationOptions? _principalOptions;
+    private readonly Dictionary<string, object> _extensionObjects = new(StringComparer.Ordinal);
 
     internal XsltTransformer(XsltExecutable executable) => _executable = executable;
 
@@ -47,6 +48,14 @@ public sealed class XsltTransformer
     public XsltTransformer WithMessageHandler(Action<XdmValue>? handler)
     {
         _messageHandler = handler;
+        return this;
+    }
+
+    /// <summary>Adds an extension object for this run, serving the functions of <paramref name="namespaceUri"/> (see <see cref="XsltOptions.ExtensionObjects"/>); it replaces one of the options for that namespace.</summary>
+    /// <returns>This transformer.</returns>
+    public XsltTransformer WithExtensionObject(string namespaceUri, object instance)
+    {
+        _extensionObjects[namespaceUri ?? throw new ArgumentNullException(nameof(namespaceUri))] = instance ?? throw new ArgumentNullException(nameof(instance));
         return this;
     }
 
@@ -82,6 +91,25 @@ public sealed class XsltTransformer
         cancellationToken.ThrowIfCancellationRequested();
         XsltProgram program = _executable.Program;
         var state = new RunState();
+        if (_executable.Options.ExtensionObjects is { Count: > 0 } || _extensionObjects.Count > 0)
+        {
+            var objects = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (_executable.Options.ExtensionObjects is { } fromOptions)
+            {
+                foreach (KeyValuePair<string, object> pair in fromOptions)
+                {
+                    objects[pair.Key] = pair.Value;
+                }
+            }
+
+            foreach (KeyValuePair<string, object> pair in _extensionObjects)
+            {
+                objects[pair.Key] = pair.Value;
+            }
+
+            state.ExtensionObjects = objects;
+        }
+
         var root = new DynamicContext(0)
         {
             CancellationToken = cancellationToken,

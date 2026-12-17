@@ -31,3 +31,6 @@ XmlZoat.Xslt.XsltVersionMode.Force10 = 1 -> XmlZoat.Xslt.XsltVersionMode
 XmlZoat.Xslt.XsltVersionMode.Force20 = 2 -> XmlZoat.Xslt.XsltVersionMode
 XmlZoat.Xslt.XsltOptions.RaiseRecoverableErrors.get -> bool
 XmlZoat.Xslt.XsltOptions.RaiseRecoverableErrors.set -> void
+XmlZoat.Xslt.XsltOptions.ExtensionObjects.get -> System.Collections.Generic.IDictionary<string!, object!>?
+XmlZoat.Xslt.XsltOptions.ExtensionObjects.set -> void
+XmlZoat.Xslt.XsltTransformer.WithExtensionObject(string! namespaceUri, object! instance) -> XmlZoat.Xslt.XsltTransformer!

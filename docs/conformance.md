@@ -511,3 +511,14 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 | Recovery | An attribute or namespace node added after other content, or to a document node, is ignored (XSLT 1.0 §7.1.2, §7.1.3). `XsltOptions.RaiseRecoverableErrors` raises XTDE0410 and XTDE0420 instead. Template rule conflicts already recover by taking the last rule. XSLT 2.0 mode is unchanged. |
 
 **Deviations.** XSLT 1.0 attributes are not checked against the 1.0 attribute lists, so a 2.0-only attribute such as `separator` on `xsl:value-of` is accepted in 1.0 mode. `msxsl:node-set` and `exsl:node-set` arrive with slice 3, so until then there is no way to use a fragment as a node-set in 1.0 mode.
+
+### Slice 3: msxsl and EXSLT functions, extension objects
+
+| Area | Behaviour |
+| --- | --- |
+| `msxsl` (`urn:schemas-microsoft-com:xslt`) | `node-set`, `string-compare`, `utc`, `number`, `local-name`, `namespace-uri`, `format-date`, `format-time`, in 1.0 and 2.0 mode. `format-date` and `format-time` take a .NET format string, as `XslCompiledTransform` does. `msxsl:script` is not supported. |
+| EXSLT common (`http://exslt.org/common`) | `node-set` and `object-type`. A result tree fragment is a document node, so `node-set` returns it unchanged and any string, number or boolean becomes a tree with one text node. `object-type` reports every document node as `RTF`, including a source document, because the two are not distinguished. |
+| Extension objects | `XsltOptions.ExtensionObjects` (by namespace URI) and `XsltTransformer.WithExtensionObject`. The public method with the called name and parameter count whose parameter types the arguments convert to is invoked. Parameters: `string`, the numeric types, `bool`, `XdmNode`, `XdmItem`, `XdmValue`, `XdmNode[]` and `object`; results map back the same way and `void` and null are the empty sequence. Lookup is at run time, so executables stay immutable. |
+| Unknown functions | In 1.0 mode any call in a non-reserved namespace is looked up at run time and is XTDE1425 if no object serves it, only when evaluated. In 2.0 mode only the namespaces of the compile-time `ExtensionObjects` are served, and any other unknown function is still the static error XPST0017. |
+
+**Not done.** `function-available()` returns false for an extension function, because the objects are not known at compile time. Methods with a `params` array, generic methods and overloads that differ only in the type of a parameter are matched in declaration order, not by best fit.

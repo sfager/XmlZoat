@@ -26,6 +26,9 @@ internal sealed class RunState
     /// <summary>The current group and grouping key (XSLT 2.0 §14.1); null outside xsl:for-each-group and inside a stylesheet function.</summary>
     public CurrentGroup? Group { get; set; }
 
+    /// <summary>The extension objects of this run, by namespace URI.</summary>
+    public IReadOnlyDictionary<string, object>? ExtensionObjects { get; set; }
+
     /// <summary>The substrings the groups of the regular expression captured in the current match (XSLT 2.0 §15.2); null outside xsl:matching-substring.</summary>
     public string[]? Captures { get; set; }
 

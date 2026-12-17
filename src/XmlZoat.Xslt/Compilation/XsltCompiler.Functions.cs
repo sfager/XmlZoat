@@ -47,6 +47,7 @@ internal sealed partial class XsltCompiler
             Register(functions, "type-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Type, a[0], null, c.Snapshot(), string.Empty, functions, c.Level));
         }
 
+        MsxslFunctions.RegisterAll(_functions);
         Register(_functions, "key", 2, 3, (a, c) => new KeyExpression(a[0], c.XPath10Compatibility ? new CompatibilityKeyValuesExpression(a[1]) : a[1], a.Length > 2 ? a[2] : null, _program.Keys, c.Snapshot()));
         Register(_functions, "current", 0, 0, (_, c) => new CurrentItemExpression(CurrentSlot(c)));
         Register(_functions, "document", 1, 2, (a, c) => new DocumentExpression(a[0], a.Length > 1 ? a[1] : null, c.BaseUri, _program.Whitespace));
