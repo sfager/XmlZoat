@@ -1012,10 +1012,12 @@ internal sealed partial class XsltCompiler
     }
 
     /// <summary>With an effective version below 2.0 only the first item of the value counts (XSLT 2.0 §3.8: value-of, AVTs, sort keys).</summary>
-    private static Expression FirstIfBackwardsCompatible(XslElement at, Expression expression) =>
-        at.EffectiveVersion() < 2.0
-            ? new CompatibilityArgumentExpression(expression, CompatibilityArgumentExpression.Target.Item, allowsZero: true)
-            : expression;
+    private Expression FirstIfBackwardsCompatible(XslElement at, Expression expression) =>
+        IsXslt10(at)
+            ? new CompatibilityArgumentExpression(expression, CompatibilityArgumentExpression.Target.XPath10String, allowsZero: true)
+            : at.EffectiveVersion() < 2.0
+                ? new CompatibilityArgumentExpression(expression, CompatibilityArgumentExpression.Target.Item, allowsZero: true)
+                : expression;
 
     // ---- Attribute value templates (XSLT 2.0 §5.6.2) ----
 

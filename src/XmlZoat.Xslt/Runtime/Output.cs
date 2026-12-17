@@ -63,9 +63,15 @@ internal sealed class OutputTable
             }
         }
 
-        if (!values.ContainsKey("method"))
+        if (!values.TryGetValue("method", out string? chosenMethod))
         {
-            values["method"] = DefaultMethod(result, explicitResult);
+            values["method"] = chosenMethod = DefaultMethod(result, explicitResult);
+        }
+
+        // XSLT 1.0 §16.2: with the html method indent defaults to yes (XSLT 2.0 Serialization 1.0 defaults it to no).
+        if (chosenMethod == "html" && !values.ContainsKey("indent") && double.TryParse(PrincipalVersion, NumberStyles.Float, CultureInfo.InvariantCulture, out double principal) && principal < 2.0)
+        {
+            values["indent"] = "yes";
         }
 
         Dictionary<int, string>? map = null;

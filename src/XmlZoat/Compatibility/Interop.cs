@@ -95,6 +95,44 @@ internal static class Interop
         }
     }
 
+    /// <summary>Writes a result document the way the BCL class does: the XML declaration and document type first, then the nodes.</summary>
+    public static void WriteDocument(XdmNode result, XmlWriter writer, System.Collections.Generic.IReadOnlyDictionary<string, string> properties)
+    {
+        bool xml = !properties.TryGetValue("method", out string? method) || method == "xml";
+        bool omit = properties.TryGetValue("omit-xml-declaration", out string? omitValue) && omitValue.Trim() is "yes" or "true" or "1";
+        if (xml && !omit)
+        {
+            properties.TryGetValue("standalone", out string? standalone);
+            if (standalone is null)
+            {
+                writer.WriteStartDocument();
+            }
+            else
+            {
+                writer.WriteStartDocument(standalone.Trim() is "yes" or "true" or "1");
+            }
+        }
+
+        if (xml)
+        {
+            if (properties.ContainsKey("doctype-system") || properties.ContainsKey("doctype-public"))
+            {
+                foreach (XdmNode child in result.Children)
+                {
+                    if (child.Kind == XdmNodeKind.Element)
+                    {
+                        properties.TryGetValue("doctype-public", out string? publicId);
+                        properties.TryGetValue("doctype-system", out string? systemId);
+                        writer.WriteDocType(child.Name!.LocalName, publicId, systemId, null);
+                        break;
+                    }
+                }
+            }
+        }
+
+        Write(result, writer);
+    }
+
     /// <summary>Writes the nodes of <paramref name="node"/> to <paramref name="writer"/>.</summary>
     public static void Write(XdmNode node, XmlWriter writer)
     {
@@ -110,6 +148,7 @@ internal static class Interop
             case XdmNodeKind.Element:
                 XdmQName name = node.Name!;
                 writer.WriteStartElement(name.Prefix, name.LocalName, name.NamespaceUri);
+                WriteNamespaces(node, writer);
                 foreach (XdmNode attribute in node.Attributes)
                 {
                     XdmQName attributeName = attribute.Name!;
@@ -134,6 +173,38 @@ internal static class Interop
             case XdmNodeKind.ProcessingInstruction:
                 writer.WriteProcessingInstruction(node.Name!.LocalName, node.StringValue);
                 break;
+        }
+    }
+
+    /// <summary>Declares the namespaces the element has and its parent does not, so that unused declarations of the stylesheet are kept as the BCL class keeps them.</summary>
+    private static void WriteNamespaces(XdmNode element, XmlWriter writer)
+    {
+        System.Collections.Generic.HashSet<string>? inherited = null;
+        if (element.Parent is { Kind: XdmNodeKind.Element } parent)
+        {
+            inherited = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (XdmNode ns in parent.NamespaceNodes)
+            {
+                inherited.Add(ns.Name!.LocalName + "=" + ns.StringValue);
+            }
+        }
+
+        foreach (XdmNode ns in element.NamespaceNodes)
+        {
+            string prefix = ns.Name!.LocalName;
+            if (prefix == "xml" || (inherited?.Contains(prefix + "=" + ns.StringValue) ?? false))
+            {
+                continue;
+            }
+
+            if (prefix.Length == 0)
+            {
+                writer.WriteAttributeString("xmlns", ns.StringValue);
+            }
+            else
+            {
+                writer.WriteAttributeString("xmlns", prefix, null, ns.StringValue);
+            }
         }
     }
 

@@ -104,3 +104,4 @@ XmlZoat.XdmValue.XdmValue(System.Collections.Generic.IEnumerable<XmlZoat.XdmItem
 XmlZoat.XdmValue.XdmValue(XmlZoat.XdmItem! item) -> void
 override XmlZoat.XdmValue.ToString() -> string!
 static readonly XmlZoat.XdmValue.Empty -> XmlZoat.XdmValue!
+XmlZoat.XdmNode.NamespaceNodes.get -> System.Collections.Generic.IEnumerable<XmlZoat.XdmNode!>!

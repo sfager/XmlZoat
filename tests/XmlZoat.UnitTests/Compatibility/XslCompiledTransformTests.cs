@@ -61,7 +61,7 @@ public class XslCompiledTransformTests
     public void Transform_ToXmlWriter_WritesElementsAttributesAndNamespaces() =>
         Assert.That(
             ToXml(Load(Sheet("<xsl:template match='/'><p:out xmlns:p='urn:p' a='1'><xsl:comment>c</xsl:comment><xsl:processing-instruction name='pi'>x</xsl:processing-instruction>t</p:out></xsl:template>")), "<a/>"),
-            Is.EqualTo("<p:out a=\"1\" xmlns:p=\"urn:p\"><!--c--><?pi x?>t</p:out>"));
+            Is.EqualTo("<p:out xmlns:p=\"urn:p\" a=\"1\"><!--c--><?pi x?>t</p:out>"));
 
     [Test]
     public void Transform_ToStream_UsesTheOutputEncoding()

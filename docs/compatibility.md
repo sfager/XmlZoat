@@ -7,10 +7,17 @@ Every known difference between `XmlZoat.Compatibility.XslCompiledTransform` and 
 
 ## Known differences
 
-None recorded yet. Use this format:
+The differential suite (`tests/XmlZoat.UnitTests/Differential/XsltDifferentialTests.cs`) runs 75 stylesheets through both classes on `net8.0` and `net48`. `MatchBcl_ProducesTheSameOutputAsTheBclClass` requires identical output or a failure on both sides, apart from the rows of `KnownDifferences`. `Spec_DiffersFromTheBclClassOnlyWhereListed` requires the same of `Spec` apart from the rows of `SpecDifferences`, and fails if a listed difference disappears.
 
 | Area | BCL behaviour | XmlZoat `Spec` behaviour | `MatchBcl` | Test |
 | --- | --- | --- | --- | --- |
+| Empty elements to a `TextWriter` or `Stream` | `<e />` | `<e/>` | Reproduced: the result is written through the BCL `XmlWriter` with the `XmlWriterSettings` the BCL class derives from `xsl:output` | `avt`, `copy-identity`, `rtf-copy`, `attribute-sets`, `namespace-literal`, `doctype` and others |
+| XML declaration to a `TextWriter` | `encoding="utf-16"` | the encoding of `xsl:output` | Reproduced | `xml-declaration` |
+| Indentation | the platform newline | a line feed | Reproduced | `indent`, `html-output` |
+| `html` method | a Content-Type `META` element with the writer's encoding | `meta` with the output encoding | Reproduced | `html-method` |
+| Attribute added after element content | error | ignored (XSLT 1.0 §7.1.3) | Reproduced (raises `XsltException`) | `copy-of`, `error-attribute-after-child` |
+| `xsl:sort case-order="upper-first"` | `IndexOutOfRangeException` on some input (net8.0) | sorts as specified | Not reproduced: a crash is not behaviour to keep | `sort-case-order` |
+| `disable-output-escaping` | writes the text unescaped | `NotSupportedException` at load (not implemented, `docs/conformance.md`) | the same | `text-escaping` |
 
 ## System.Xml.XPath differences (XPath 1.0)
 
@@ -68,3 +75,7 @@ Differences in the facade's API and in what it reads. The differential suite of 
 | `XsltException` position | line, position and source URI | the same, from the XmlZoat error's location, where it has one | |
 | Recoverable errors | an attribute after content raises an error | `Spec` ignores it (XSLT 1.0 §7.1.3); `MatchBcl` raises it | the first difference the `MatchBcl` profile removes |
 | `Load` with a null resolver | `XmlUrlResolver` | `XmlUrlResolver`, which reads files and the network | what the BCL does; use `XmlZoat.Xslt` directly for the default of no access |
+
+## XSLT 1.0 behaviour that follows the specification and agrees with the BCL
+
+The differential suite also covers, with identical output in both profiles: the template rule priorities and modes, named templates and recursion, `xsl:sort` (several keys, `data-type`), `xsl:number` (single, any, formats, grouping), `xsl:key`, `format-number` and `xsl:decimal-format`, `xsl:strip-space` and `xsl:preserve-space`, `xsl:copy`, `xsl:copy-of` and result tree fragments, `msxsl:node-set`, `exsl:node-set` and the `msxsl` string and date functions, forwards-compatible processing with `xsl:fallback`, the XPath 1.0 string, number and boolean conversions (including number output without an exponent), and the errors both classes raise: an undeclared variable, a syntax error, `xsl:message terminate="yes"`, an unknown XSLT instruction and a result tree fragment used as a node-set.

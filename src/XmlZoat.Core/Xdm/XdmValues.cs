@@ -184,6 +184,23 @@ public sealed class XdmNode : XdmItem
         }
     }
 
+    /// <summary>The namespace nodes of an element, in scope on it including those inherited and the <c>xml</c> prefix (XDM 1.0 §6.1.3); empty for other kinds. The local name of the <see cref="Name"/> is the prefix, and the string value is the URI.</summary>
+    public IEnumerable<XdmNode> NamespaceNodes
+    {
+        get
+        {
+            if (Node.NodeKind != NodeKind.Element)
+            {
+                yield break;
+            }
+
+            foreach (NodeItem n in NodeAxes.Select(Node, Axis.Namespace))
+            {
+                yield return new XdmNode(n);
+            }
+        }
+    }
+
     /// <summary>Whether this and <paramref name="other"/> are the same node (the <c>is</c> operator).</summary>
     public bool IsSameNode(XdmNode other) => other is not null && Node.Equals(other.Node);
 
