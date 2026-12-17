@@ -49,6 +49,9 @@ public sealed class XsltExecutable
         return new XsltExecutable(compiler.CompileUri(absoluteUri), options);
     }
 
+    /// <summary>The serialization parameters the unnamed <c>xsl:output</c> declarations give (XSLT 2.0 §20), by parameter name, for example <c>method</c> or <c>indent</c>, as written in the stylesheet. Parameters the stylesheet does not set are absent.</summary>
+    public System.Collections.Generic.IReadOnlyDictionary<string, string> OutputProperties => Program.Outputs.ValuesOf(string.Empty);
+
     /// <summary>Creates a transformer for one run. Transformers are cheap and are not thread-safe.</summary>
     public XsltTransformer CreateTransformer() => new(this);
 }

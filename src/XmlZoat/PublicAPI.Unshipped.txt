@@ -1,1 +1,50 @@
 #nullable enable
+XmlZoat.Compatibility.CompatibilityProfile
+XmlZoat.Compatibility.CompatibilityProfile.MatchBcl = 1 -> XmlZoat.Compatibility.CompatibilityProfile
+XmlZoat.Compatibility.CompatibilityProfile.Spec = 0 -> XmlZoat.Compatibility.CompatibilityProfile
+XmlZoat.Compatibility.XsltSettings
+XmlZoat.Compatibility.XsltSettings.EnableDocumentFunction.get -> bool
+XmlZoat.Compatibility.XsltSettings.EnableDocumentFunction.set -> void
+XmlZoat.Compatibility.XsltSettings.EnableScript.get -> bool
+XmlZoat.Compatibility.XsltSettings.EnableScript.set -> void
+XmlZoat.Compatibility.XsltSettings.XsltSettings() -> void
+XmlZoat.Compatibility.XsltSettings.XsltSettings(bool enableDocumentFunction, bool enableScript) -> void
+static XmlZoat.Compatibility.XsltSettings.Default.get -> XmlZoat.Compatibility.XsltSettings!
+static XmlZoat.Compatibility.XsltSettings.TrustedXslt.get -> XmlZoat.Compatibility.XsltSettings!
+XmlZoat.Compatibility.XsltArgumentList
+XmlZoat.Compatibility.XsltArgumentList.AddExtensionObject(string! namespaceUri, object! extension) -> void
+XmlZoat.Compatibility.XsltArgumentList.AddParam(string! name, string! namespaceUri, object! parameter) -> void
+XmlZoat.Compatibility.XsltArgumentList.Clear() -> void
+XmlZoat.Compatibility.XsltArgumentList.GetExtensionObject(string! namespaceUri) -> object?
+XmlZoat.Compatibility.XsltArgumentList.GetParam(string! name, string! namespaceUri) -> object?
+XmlZoat.Compatibility.XsltArgumentList.RemoveExtensionObject(string! namespaceUri) -> object?
+XmlZoat.Compatibility.XsltArgumentList.RemoveParam(string! name, string! namespaceUri) -> object?
+XmlZoat.Compatibility.XsltArgumentList.XsltArgumentList() -> void
+XmlZoat.Compatibility.XsltArgumentList.XsltMessageEncountered -> System.Xml.Xsl.XsltMessageEncounteredEventHandler?
+XmlZoat.Compatibility.XslCompiledTransform
+XmlZoat.Compatibility.XslCompiledTransform.Load(System.Type! compiledStylesheet) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(string! stylesheetUri) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(string! stylesheetUri, XmlZoat.Compatibility.XsltSettings? settings, System.Xml.XmlResolver? stylesheetResolver) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(System.Xml.XmlReader! stylesheet) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(System.Xml.XmlReader! stylesheet, XmlZoat.Compatibility.XsltSettings? settings, System.Xml.XmlResolver? stylesheetResolver) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(System.Xml.XPath.IXPathNavigable! stylesheet) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Load(System.Xml.XPath.IXPathNavigable! stylesheet, XmlZoat.Compatibility.XsltSettings? settings, System.Xml.XmlResolver? stylesheetResolver) -> void
+XmlZoat.Compatibility.XslCompiledTransform.OutputSettings.get -> System.Xml.XmlWriterSettings?
+XmlZoat.Compatibility.XslCompiledTransform.Transform(string! inputUri, string! resultsFile) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(string! inputUri, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(string! inputUri, XmlZoat.Compatibility.XsltArgumentList? arguments, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(string! inputUri, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.TextWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(string! inputUri, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.Stream! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XmlReader! input, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XmlReader! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XmlReader! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.TextWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XmlReader! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.Stream! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XmlReader! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.Xml.XmlWriter! results, System.Xml.XmlResolver? documentResolver) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavigable! input, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavigable! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.Xml.XmlWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavigable! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.TextWriter! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavigable! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.IO.Stream! results) -> void
+XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavigable! input, XmlZoat.Compatibility.XsltArgumentList? arguments, System.Xml.XmlWriter! results, System.Xml.XmlResolver? documentResolver) -> void
+XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform() -> void
+XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(bool enableDebug) -> void
+XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(XmlZoat.Compatibility.CompatibilityProfile profile) -> void

@@ -86,6 +86,30 @@ public sealed class XsltTransformer
         return Serializer.ToString(new Item[] { result }, _principalOptions ?? _executable.Program.Outputs.Options(string.Empty, parameters, null, result));
     }
 
+    /// <summary>Transforms <paramref name="source"/> and serializes the principal result to <paramref name="output"/> by the unnamed <c>xsl:output</c> definition.</summary>
+    public void TransformToWriter(XdmNode? source, TextWriter output)
+    {
+        if (output is null)
+        {
+            throw new ArgumentNullException(nameof(output));
+        }
+
+        NodeItem result = Run(source, default);
+        Serializer.Write(result, output, _principalOptions ?? _executable.Program.Outputs.Options(string.Empty, null, null, result));
+    }
+
+    /// <summary>Transforms <paramref name="source"/> and serializes the principal result to <paramref name="output"/> in the encoding of the unnamed <c>xsl:output</c> definition.</summary>
+    public void TransformToStream(XdmNode? source, Stream output)
+    {
+        if (output is null)
+        {
+            throw new ArgumentNullException(nameof(output));
+        }
+
+        NodeItem result = Run(source, default);
+        Serializer.Write(new Item[] { result }, output, _principalOptions ?? _executable.Program.Outputs.Options(string.Empty, null, null, result));
+    }
+
     private NodeItem Run(XdmNode? source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

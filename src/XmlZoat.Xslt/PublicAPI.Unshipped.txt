@@ -34,3 +34,6 @@ XmlZoat.Xslt.XsltOptions.RaiseRecoverableErrors.set -> void
 XmlZoat.Xslt.XsltOptions.ExtensionObjects.get -> System.Collections.Generic.IDictionary<string!, object!>?
 XmlZoat.Xslt.XsltOptions.ExtensionObjects.set -> void
 XmlZoat.Xslt.XsltTransformer.WithExtensionObject(string! namespaceUri, object! instance) -> XmlZoat.Xslt.XsltTransformer!
+XmlZoat.Xslt.XsltExecutable.OutputProperties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+XmlZoat.Xslt.XsltTransformer.TransformToWriter(XmlZoat.XdmNode? source, System.IO.TextWriter! output) -> void
+XmlZoat.Xslt.XsltTransformer.TransformToStream(XmlZoat.XdmNode? source, System.IO.Stream! output) -> void
