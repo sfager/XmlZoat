@@ -78,10 +78,57 @@ internal sealed partial class XsltCompiler
         }
     }
 
+    /// <summary>XSLT 2.0 §3.5: a default-collation attribute must name at least one collation URI the processor recognises (XTSE0125).</summary>
+    private string? _inputTypeAnnotations;
+
+    private void CheckDefaultCollations(XslElement element)
+    {
+        string? list = element.IsXsl ? element.Attr("default-collation") : element.AttrInXsl("default-collation");
+        if (list is not null)
+        {
+            ICollationRegistry collations = CreateStaticContext(element).Collations;
+            bool recognised = false;
+            foreach (string token in list.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (collations.Find(token) is not null
+                    || (element.BaseUri is { Length: > 0 } baseUri && XmlZoat.Expressions.Functions.UriResolver.IsAbsolute(baseUri) && collations.Find(XmlZoat.Expressions.Functions.UriResolver.Resolve(token, baseUri)) is not null))
+                {
+                    recognised = true;
+                    break;
+                }
+            }
+
+            if (!recognised)
+            {
+                throw XsltErrors.Error("XTSE0125", "The default-collation '" + list + "' names no collation this processor recognises.");
+            }
+        }
+
+        foreach (XslNode child in element.Children)
+        {
+            if (child is XslElement childElement)
+            {
+                CheckDefaultCollations(childElement);
+            }
+        }
+    }
+
     /// <summary>Gathers the declarations of a module, with those of the modules it includes in place. Imported modules are assembled first, so they get lower precedence.</summary>
     private void CollectModule(StylesheetModule module, List<XslElement> own, bool allowImports)
     {
         AttributeRules.CheckTree(module.Root);
+        CheckDefaultCollations(module.Root);
+        if (module.Root.Attr("input-type-annotations") is { } annotations && annotations.Trim() is "strip" or "preserve")
+        {
+            string value = annotations.Trim();
+            if (_inputTypeAnnotations is not null && _inputTypeAnnotations != value)
+            {
+                throw XsltErrors.Error("XTSE0265", "One stylesheet module has input-type-annotations=\"" + _inputTypeAnnotations + "\" and another has \"" + value + "\".");
+            }
+
+            _inputTypeAnnotations = value;
+        }
+
         bool importsAllowed = true;
         foreach (XslNode node in module.Root.Children)
         {
@@ -253,7 +300,7 @@ internal sealed partial class XsltCompiler
         double? priority = null;
         if (priorityText is not null)
         {
-            if (!double.TryParse(priorityText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p))
+            if (!AttributeRules.IsDecimal(priorityText) || !double.TryParse(priorityText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p))
             {
                 throw XsltErrors.Error("XTSE0530", "The priority '" + priorityText + "' is not a number.");
             }
@@ -325,6 +372,11 @@ internal sealed partial class XsltCompiler
 
         for (int i = 0; i < tokens.Length; i++)
         {
+            if (Array.IndexOf(tokens, tokens[i], i + 1) >= 0 || (tokens[i] == "#all" && tokens.Length > 1))
+            {
+                throw XsltErrors.Error("XTSE0550", "The mode attribute repeats a token or combines #all with other values.");
+            }
+
             tokens[i] = tokens[i] switch
             {
                 "#default" => string.Empty,
@@ -337,7 +389,7 @@ internal sealed partial class XsltCompiler
         return tokens;
     }
 
-    private static string ResolveModeName(XslElement at, string token)
+    private static string ResolveModeName(XslElement at, string token, string errorCode = "XTSE0550")
     {
         try
         {
@@ -345,7 +397,7 @@ internal sealed partial class XsltCompiler
         }
         catch (XmlZoatException ex) when (ex.ErrorCode.LocalName == "XTSE0020")
         {
-            throw XsltErrors.Error("XTSE0550", "The mode name '" + token + "' is not a valid QName.");
+            throw XsltErrors.Error(errorCode, "The mode name '" + token + "' is not a valid QName.");
         }
     }
 
@@ -397,7 +449,8 @@ internal sealed partial class XsltCompiler
         for (int i = 0; i < result.Length; i++)
         {
             AstNode alternative = alternatives[i];
-            CheckPattern(alternative, text);
+            CheckPattern(alternative, text, at.EffectiveVersion() is not > 2.0);
+            alternative = DocumentNodeStep(alternative);
             StaticContext context = CreateStaticContext(at);
             int currentSlot = text.IndexOf("current", StringComparison.Ordinal) >= 0 ? context.DeclareVariable(CurrentName) : -1;
             _inPattern = true;
@@ -431,8 +484,11 @@ internal sealed partial class XsltCompiler
         }
     }
 
-    /// <summary>A pattern is a union of path patterns: steps on the child, attribute or descendant-or-self axes, rooted at <c>/</c>, <c>id()</c>, <c>key()</c> or <c>doc()</c> (XSLT 2.0 §5.5.2).</summary>
-    private static void CheckPattern(AstNode node, string text)
+    /// <summary>
+    /// A pattern is a union of path patterns: steps on the child, attribute or descendant-or-self axes, rooted at <c>/</c>, <c>id()</c> or <c>key()</c> (XSLT 2.0 §5.5.2).
+    /// With an effective version above 2.0 the wider patterns of later versions are accepted too.
+    /// </summary>
+    private static void CheckPattern(AstNode node, string text, bool strict, bool atStart = true)
     {
         switch (node)
         {
@@ -446,20 +502,39 @@ internal sealed partial class XsltCompiler
 
                 return;
             case PathNode path:
-                CheckPattern(path.Left, text);
-                CheckPattern(path.Right, text);
+                CheckPattern(path.Left, text, strict, atStart);
+                CheckPattern(path.Right, text, strict, atStart: false);
                 return;
             case FilterNode filter:
-                CheckPattern(filter.Primary, text);
+                CheckPattern(filter.Primary, text, strict, atStart);
+                return;
+            case FunctionCallNode call when strict:
+                bool idOrKey = atStart && ((call.Name.Local == "id" && call.Arguments.Count == 1 && IsPatternValue(call.Arguments[0]))
+                    || (call.Name.Local == "key" && call.Arguments.Count == 2 && call.Arguments[0] is LiteralNode && IsPatternValue(call.Arguments[1])));
+                if (!idOrKey)
+                {
+                    throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid XSLT 2.0 pattern: only id() and key() with literal or variable arguments can start a path pattern.");
+                }
+
                 return;
             case FunctionCallNode { Name.Local: "id" or "key" or "doc" or "document" or "root" }:
                 return;
-            case VarRefNode:
+            case VarRefNode when !strict:
                 return;
             default:
                 throw XsltErrors.Error("XTSE0340", "'" + text + "' is not a valid pattern.");
         }
     }
+
+    /// <summary>A document node has no parent, so a first step <c>document-node()</c> of a pattern tests the node itself (XSLT 2.0 §5.5.2).</summary>
+    private static AstNode DocumentNodeStep(AstNode node) => node switch
+    {
+        AxisStepNode { Axis: AxisKind.Child, ImplicitAxis: true, Test: KindTestNode { Kind: KindTestKind.Document } } step => new AxisStepNode(AxisKind.Self, step.Test, step.Predicates),
+        PathNode path => new PathNode(DocumentNodeStep(path.Left), path.Right),
+        _ => node,
+    };
+
+    private static bool IsPatternValue(AstNode node) => node is LiteralNode or VarRefNode;
 
     /// <summary>The default priority of a pattern alternative (XSLT 2.0 §6.4).</summary>
     private static double DefaultPriority(AstNode alternative)
@@ -727,7 +802,7 @@ internal sealed partial class XsltCompiler
         {
             null or "#default" => string.Empty,
             "#current" => null,
-            _ => ResolveModeName(element, mode),
+            _ => ResolveModeName(element, mode, "XTSE0020"),
         };
 
         if (modeKey is not null)
@@ -830,13 +905,13 @@ internal sealed partial class XsltCompiler
         for (XslElement? e = element; e is not null; e = e.Parent)
         {
             AddPrefixes(excluded, e, e.IsXsl ? e.Attr("exclude-result-prefixes") : e.AttrInXsl("exclude-result-prefixes"));
-            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("extension-element-prefixes") : e.AttrInXsl("extension-element-prefixes"));
+            AddPrefixes(excluded, e, e.IsXsl ? e.Attr("extension-element-prefixes") : e.AttrInXsl("extension-element-prefixes"), "XTSE1430");
         }
 
         return excluded;
     }
 
-    private static void AddPrefixes(HashSet<string> into, XslElement at, string? list)
+    private static void AddPrefixes(HashSet<string> into, XslElement at, string? list, string errorCode = "XTSE0808")
     {
         if (list is null)
         {
@@ -851,6 +926,11 @@ internal sealed partial class XsltCompiler
             }
             else if (token == "#default")
             {
+                if (!at.Namespaces.TryGetValue(string.Empty, out string? defaultNamespace) || defaultNamespace.Length == 0)
+                {
+                    throw XsltErrors.Error(errorCode == "XTSE1430" ? "XTSE1430" : "XTSE0809", "#default is used in an exclude-result-prefixes or extension-element-prefixes attribute, but there is no default namespace.");
+                }
+
                 into.Add(string.Empty);
             }
             else if (at.Namespaces.ContainsKey(token))
@@ -859,7 +939,7 @@ internal sealed partial class XsltCompiler
             }
             else
             {
-                throw XsltErrors.Error("XTSE0808", "The prefix '" + token + "' in an exclude-result-prefixes or extension-element-prefixes attribute is not declared.");
+                throw XsltErrors.Error(errorCode, "The prefix '" + token + "' in an exclude-result-prefixes or extension-element-prefixes attribute is not declared.");
             }
         }
     }

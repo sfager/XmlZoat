@@ -16,7 +16,7 @@ internal sealed partial class XsltCompiler
         Flatten(XmlZoat.Expressions.Parsing.XPathParser.Parse(text, new XmlZoat.Expressions.Parsing.ParserOptions { Level = XmlZoat.Expressions.Parsing.LanguageLevel.Xslt20 }), alternatives);
         foreach (XmlZoat.Expressions.Parsing.AstNode alternative in alternatives)
         {
-            CheckPattern(alternative, text);
+            CheckPattern(alternative, text, strict: false);
         }
     }
 

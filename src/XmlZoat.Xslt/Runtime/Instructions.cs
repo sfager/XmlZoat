@@ -123,8 +123,7 @@ internal sealed class CopyOfExpression : Expression
             sink.CopyNode(node);
         }
 
-        TinyTree tree = builder.Build();
-        return tree.Count == 0 ? NodeItem.ForAttribute(tree, 0) : NodeItem.Root(tree);
+        return sink.Finish(builder)!;
     }
 }
 
@@ -254,6 +253,11 @@ internal sealed class XslName
     public void Resolve(DynamicContext context, out int nameCode, out string prefix)
     {
         string lexical = (_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty).Trim();
+        if (_isAttribute && _namespace is null && lexical == "xmlns")
+        {
+            throw XsltErrors.Error("XTDE0855", "An attribute cannot be named xmlns.");
+        }
+
         string badName = _isAttribute ? "XTDE0850" : "XTDE0820";
         string badPrefix = _isAttribute ? "XTDE0860" : "XTDE0830";
         int colon = lexical.IndexOf(':');
@@ -449,7 +453,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
     private readonly string _defaultSeparator;
 
     public XslNamespaceExpression(Expression name, Expression content, string defaultSeparator, ConstructionSettings settings)
-        : base(NodeKind.Element, settings)
+        : base(NodeKind.Namespace, settings)
     {
         _name = name;
         _content = content;
@@ -457,9 +461,6 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
     }
 
     public override Expression[] Children => new[] { _name, _content };
-
-    public override Item? EvaluateItem(DynamicContext context) =>
-        throw new XsltNotImplementedException("xsl:namespace outside an element constructor");
 
     public override void Construct(DynamicContext context, ConstructionSink sink)
     {
@@ -469,7 +470,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0920", "'" + prefix + "' is not a valid namespace prefix.");
         }
 
-        if (!sink.StartTagOpen)
+        if (!sink.StartTagOpen && !sink.Standalone)
         {
             throw XsltErrors.Error("XTDE0410", "A namespace node cannot follow other content of an element.");
         }
@@ -478,6 +479,16 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
         if (prefix.Length > 0 && uri.Length == 0)
         {
             throw XsltErrors.Error("XTDE0930", "A namespace node with a prefix needs a non-empty URI.");
+        }
+
+        if (prefix == "xml" != (uri == NamespaceUris.Xml))
+        {
+            throw XsltErrors.Error("XTDE0925", "The prefix xml and the XML namespace must be used only together.");
+        }
+
+        if (uri == NamespaceUris.Xmlns)
+        {
+            throw XsltErrors.Error("XTDE0905", "A namespace node cannot have the string value " + NamespaceUris.Xmlns + ".");
         }
 
         sink.DeclareNamespace(prefix, uri);

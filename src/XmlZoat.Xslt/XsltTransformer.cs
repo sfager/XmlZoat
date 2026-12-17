@@ -131,6 +131,19 @@ public sealed class XsltTransformer
             }
         }
 
+        foreach (KeyValuePair<string, GlobalParameter> declared in program.Parameters)
+        {
+            if (declared.Value.Required && !_parameters.ContainsKey(declared.Key))
+            {
+                throw XsltErrors.Error("XTDE0050", "No value was supplied for the required stylesheet parameter $" + declared.Key + ".");
+            }
+        }
+
+        if (_initialTemplate is not null && _initialMode is not null)
+        {
+            throw XsltErrors.Error("XTDE0047", "The invocation specifies both an initial mode and an initial template.");
+        }
+
         Expression start;
         if (_initialTemplate is { } name)
         {
@@ -155,6 +168,11 @@ public sealed class XsltTransformer
             }
 
             string mode = _initialMode is { } m ? (m.NamespaceUri.Length == 0 ? m.LocalName : "{" + m.NamespaceUri + "}" + m.LocalName) : string.Empty;
+            if (mode.Length > 0 && !program.Modes.Contains(mode))
+            {
+                throw XsltErrors.Error("XTDE0045", "The initial mode " + mode + " is not a mode of the stylesheet.");
+            }
+
             start = new ApplyTemplatesExpression(new ContextItemExpression(), mode, program.Modes);
         }
 

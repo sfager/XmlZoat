@@ -153,6 +153,9 @@ internal sealed class AxisStepNode : AstNode
 
     public NodeTestNode Test { get; }
 
+    /// <summary>True when the step was written without an axis (the abbreviated form), so the default axis was chosen.</summary>
+    public bool ImplicitAxis { get; init; }
+
     public IReadOnlyList<AstNode> Predicates { get; }
 }
 

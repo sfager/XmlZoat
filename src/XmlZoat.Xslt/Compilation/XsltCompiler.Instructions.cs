@@ -131,7 +131,7 @@ internal sealed partial class XsltCompiler
             _globalOf[declaration] = variable;
             if (declaration.LocalName == "param")
             {
-                _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type);
+                _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type, IsRequired(declaration));
             }
 
             _hostGlobals.Add(new KeyValuePair<XdmQName, GlobalVariable>(name, variable));
@@ -257,7 +257,9 @@ internal sealed partial class XsltCompiler
         }
         else
         {
-            defaultValue = CompileBinding(element, scope, "XTTE0590", "the parameter $" + name.LocalName, out type);
+            // A default that is given explicitly must convert to the declared type (XTTE0600); an implied empty default that does not match makes the parameter required (XTDE0610).
+            bool explicitDefault = element.Attr("select") is not null || element.Children.Count > 0;
+            defaultValue = CompileBinding(element, scope, explicitDefault ? "XTTE0600" : "XTDE0610", "the parameter $" + name.LocalName, out type);
         }
 
         int slot = scope.Push(name, type);
@@ -269,7 +271,7 @@ internal sealed partial class XsltCompiler
         var result = new List<WithParam>();
         for (int i = start; i < element.Children.Count; i++)
         {
-            if (element.Children[i] is not XslElement { IsXsl: true } child || child.LocalName is not ("with-param" or "fallback"))
+            if (element.Children[i] is not XslElement { IsXsl: true } child || child.LocalName is not ("with-param" or "fallback") || (child.LocalName == "fallback" && element.LocalName != "next-match"))
             {
                 throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " contains something other than xsl:with-param.");
             }
@@ -388,7 +390,7 @@ internal sealed partial class XsltCompiler
             case "fallback":
                 return null;
             case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias" or "matching-substring" or "non-matching-substring":
-                throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not allowed here.");
+                throw XsltErrors.Error(element.LocalName switch { "include" => "XTSE0170", "import" => "XTSE0190", _ => "XTSE0010" }, "xsl:" + element.LocalName + " is not allowed here.");
             default:
                 // An XSLT element that is not an instruction of this version is an error, except in forwards-compatible mode (§3.9).
                 return IsForwardsCompatible(element)
@@ -401,12 +403,24 @@ internal sealed partial class XsltCompiler
     /// <summary>Compiles a sequence constructor that builds a temporary tree or value, where <c>xsl:result-document</c> is not allowed (§19.1).</summary>
     private TemporaryStateExpression Temporary(IReadOnlyList<XslNode> children, TemplateScope scope) => new TemporaryStateExpression(CompileSequence(children, scope));
 
+    private static string ResolveAttributeSetName(XslElement at, string token)
+    {
+        try
+        {
+            return ResolveQName(at, token, "attribute set name");
+        }
+        catch (XmlZoatException ex) when (ex.ErrorCode.LocalName == "XTSE0020")
+        {
+            throw XsltErrors.Error("XTSE0710", "'" + token + "' is not a valid attribute set name.");
+        }
+    }
+
     private Expression ContentOrSelect(XslElement element, TemplateScope scope, out string defaultSeparator)
     {
         string? select = element.Attr("select");
         if (select is not null && element.Children.Count > 0)
         {
-            throw XsltErrors.Error("XTSE0870", "xsl:" + element.LocalName + " has both a select attribute and content.");
+            throw XsltErrors.Error(element.LocalName switch { "attribute" => "XTSE0840", "processing-instruction" => "XTSE0880", "namespace" => "XTSE0910", "comment" => "XTSE0940", _ => "XTSE0870" }, "xsl:" + element.LocalName + " has both a select attribute and content.");
         }
 
         defaultSeparator = select is not null ? " " : string.Empty;
@@ -544,6 +558,24 @@ internal sealed partial class XsltCompiler
     private Expression CompileSequenceInstruction(XslElement element, TemplateScope scope)
     {
         string? select = element.Attr("select");
+
+        // XSLT 2.0 §11.1: xsl:sequence has a select attribute and no content but xsl:fallback; a later version may allow a sequence constructor.
+        if (element.EffectiveVersion() is not > 2.0)
+        {
+            if (select is null)
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:sequence has no select attribute.");
+            }
+
+            foreach (XslNode child in element.Children)
+            {
+                if (child is not XslElement { IsXsl: true, LocalName: "fallback" })
+                {
+                    throw XsltErrors.Error("XTSE0010", "xsl:sequence has content other than xsl:fallback.");
+                }
+            }
+        }
+
         foreach (XslNode child in element.Children)
         {
             if (child is not XslElement { IsXsl: true, LocalName: "fallback" })
@@ -718,7 +750,7 @@ internal sealed partial class XsltCompiler
         string[] tokens = value.Split(Whitespace, StringSplitOptions.RemoveEmptyEntries);
         for (int i = 0; i < tokens.Length; i++)
         {
-            tokens[i] = ResolveQName(element, tokens[i], "attribute set name");
+            tokens[i] = ResolveAttributeSetName(element, tokens[i]);
             _attributeSetReferences.Add(new KeyValuePair<XslElement, string>(element, tokens[i]));
         }
 

@@ -249,8 +249,7 @@ internal sealed class StylesheetLoader
     private static readonly HashSet<string> NoTextContent = new(StringComparer.Ordinal)
     {
         "stylesheet", "transform", "apply-templates", "call-template", "choose", "analyze-string", "attribute-set", "character-map",
-        "apply-imports", "next-match", "perform-sort", "decimal-format", "import", "include", "import-schema", "key", "namespace-alias",
-        "output", "output-character", "preserve-space", "strip-space",
+        "apply-imports", "next-match", "perform-sort", "import-schema", "key",
     };
 
     private static XslElement Rebase(XslElement element, string xmlBase, string? current)

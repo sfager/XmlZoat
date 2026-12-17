@@ -235,5 +235,8 @@ internal sealed class ModeTable
     /// <summary>The rules of a mode at run time; a mode nothing was declared for has none. Never changes the table, so executables stay immutable.</summary>
     public RuleSet Lookup(string mode) => _modes.TryGetValue(mode, out RuleSet? set) ? set : RuleSet.Empty;
 
+    /// <summary>Whether any template or apply-templates named <paramref name="mode"/>.</summary>
+    public bool Contains(string mode) => _modes.ContainsKey(mode);
+
     public IEnumerable<RuleSet> All => _modes.Values;
 }

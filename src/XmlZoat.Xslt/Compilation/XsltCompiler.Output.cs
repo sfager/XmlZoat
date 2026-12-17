@@ -114,7 +114,14 @@ internal sealed partial class XsltCompiler
         }
 
         // A prefixed method is checked as a QName and passed on; the serializer reports that it does not support it.
-        return ResolveQName(at, trimmed, "output method");
+        try
+        {
+            return ResolveQName(at, trimmed, "output method");
+        }
+        catch (XmlZoatException ex) when (ex.ErrorCode.LocalName == "XTSE0020")
+        {
+            throw XsltErrors.Error("XTSE1570", "The output method '" + method + "' is not a valid QName.");
+        }
     }
 
     private static IEnumerable<string> QNameList(XslElement at, string text)

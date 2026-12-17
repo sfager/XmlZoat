@@ -713,7 +713,7 @@ internal sealed partial class XPathParser
         if (c == '*')
         {
             NodeTestNode test = ParseNodeTest();
-            return FinishAxisStep(start, DefaultAxis(test), test);
+            return FinishAxisStep(start, DefaultAxis(test), test, implicitAxis: true);
         }
 
         if (_sc.PeekQName(out LexicalName name, out int end))
@@ -732,14 +732,14 @@ internal sealed partial class XPathParser
             }
 
             NodeTestNode test = ParseNodeTest();
-            return FinishAxisStep(start, DefaultAxis(test), test);
+            return FinishAxisStep(start, DefaultAxis(test), test, implicitAxis: true);
         }
 
         // prefix:* starts like a QName that PeekQName rejects; ParseNodeTest handles it.
         if (c != '\0' && _sc.ScanNCName(_sc.Pos) > _sc.Pos)
         {
             NodeTestNode test = ParseNodeTest();
-            return FinishAxisStep(start, DefaultAxis(test), test);
+            return FinishAxisStep(start, DefaultAxis(test), test, implicitAxis: true);
         }
 
         throw Fail("Expected an expression" + _sc.Found() + ".");
@@ -776,8 +776,8 @@ internal sealed partial class XPathParser
         }
     }
 
-    private AxisStepNode FinishAxisStep(int start, AxisKind axis, NodeTestNode test) =>
-        At(new AxisStepNode(axis, test, ParsePredicates()), start);
+    private AxisStepNode FinishAxisStep(int start, AxisKind axis, NodeTestNode test, bool implicitAxis = false) =>
+        At(new AxisStepNode(axis, test, ParsePredicates()) { ImplicitAxis = implicitAxis }, start);
 
     private AstNode FinishFilter(int start, AstNode primary)
     {
