@@ -17,4 +17,9 @@ public sealed class XsltOptions
 
     /// <summary>Which XSLT language the stylesheet runs as; <see cref="XsltVersionMode.Auto"/> by default.</summary>
     public XsltVersionMode VersionMode { get; set; }
+
+    /// <summary>
+    /// In XSLT 1.0 mode, raise the errors that XSLT 1.0 lets a processor recover from (for example an attribute added after element content) instead of applying the recovery action. XSLT 2.0 mode ignores it. Off by default.
+    /// </summary>
+    public bool RaiseRecoverableErrors { get; set; }
 }

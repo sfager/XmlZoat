@@ -65,4 +65,69 @@ public class XsltVersionModeTests
     [Test]
     public void Version1_FormatNumberTakesANodeSetAsItsNumber() =>
         Assert.That(Run(Sheet("1.0", "format-number(/a/b[1], '0.00')")), Is.EqualTo("1.00"));
+
+    private static string Style10(string body, string version = "1.0") =>
+        "<xsl:stylesheet version='" + version + "' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:output method='xml' omit-xml-declaration='yes'/>" + body + "</xsl:stylesheet>";
+
+    [Test]
+    public void Version1_Xslt20Instruction_IsRejected() =>
+        Assert.That(CodeOfCompile(Style10("<xsl:template match='/'><xsl:sequence select='1'/></xsl:template>")), Is.EqualTo("XTSE0010"));
+
+    [Test]
+    public void Force20_Version1_AcceptsAnXslt20Instruction() =>
+        Assert.That(Run(Style10("<xsl:template match='/'><xsl:sequence select='1'/></xsl:template>"), XsltVersionMode.Force20), Is.EqualTo("1"));
+
+    [Test]
+    public void Version1_Xslt20Declaration_IsRejected() =>
+        Assert.That(CodeOfCompile(Style10("<xsl:character-map name='c'/><xsl:template match='/'/>")), Is.EqualTo("XTSE0010"));
+
+    [Test]
+    public void ForwardsCompatible_UnknownInstructionUsesItsFallback() =>
+        Assert.That(Run(Style10("<xsl:template match='/'><xsl:for-each-group select='*' group-by='.'><xsl:fallback>fb</xsl:fallback></xsl:for-each-group></xsl:template>", "1.1")), Is.EqualTo("fb"));
+
+    [Test]
+    public void ForwardsCompatible_UnknownInstructionWithoutFallback_IsAnErrorWhenEvaluated() =>
+        Assert.That(
+            Assert.Catch<XmlZoatException>(() => Run(Style10("<xsl:template match='/'><xsl:for-each-group select='*' group-by='.'/></xsl:template>", "1.1")))!.ErrorCode.LocalName,
+            Is.EqualTo("XTDE1450"));
+
+    [Test]
+    public void ForwardsCompatible_UnknownDeclarationIsIgnored() =>
+        Assert.That(Run(Style10("<xsl:future/><xsl:template match='/'>ok</xsl:template>", "1.1")), Is.EqualTo("ok"));
+
+    [Test]
+    public void ResultTreeFragment_UsedAsANodeSet_IsAnError() =>
+        Assert.That(
+            CodeOfCompile(Style10("<xsl:template match='/'><xsl:variable name='f'><x/></xsl:variable><xsl:value-of select='count($f/x)'/></xsl:template>")),
+            Is.EqualTo("XTTE0000"));
+
+    [Test]
+    public void ResultTreeFragment_ConvertedAndCopied_Works() =>
+        Assert.That(
+            Run(Style10("<xsl:template match='/'><xsl:variable name='f'><x>a</x></xsl:variable><xsl:value-of select='$f'/>|<xsl:copy-of select='$f'/></xsl:template>")),
+            Is.EqualTo("a|<x>a</x>"));
+
+    [Test]
+    public void SelectBoundVariable_IsANodeSet() =>
+        Assert.That(
+            Run(Style10("<xsl:template match='/'><xsl:variable name='n' select='/a/b'/><xsl:value-of select='count($n/..)'/></xsl:template>")),
+            Is.EqualTo("1"));
+
+    [Test]
+    public void Version1_AttributeAfterContent_IsIgnored() =>
+        Assert.That(Run(Style10("<xsl:template match='/'><e>text<xsl:attribute name='a'>v</xsl:attribute></e></xsl:template>")), Is.EqualTo("<e>text</e>"));
+
+    [Test]
+    public void Version1_AttributeAfterContent_IsAnErrorWhenRecoveryIsOff()
+    {
+        const string Style = "<xsl:stylesheet version='1.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template match='/'><e>text<xsl:attribute name='a'>v</xsl:attribute></e></xsl:template></xsl:stylesheet>";
+        XsltExecutable executable = XsltExecutable.Compile(Style, new XsltOptions { RaiseRecoverableErrors = true });
+        Assert.That(Assert.Catch<XmlZoatException>(() => executable.CreateTransformer().TransformToString(XdmDocument.Parse("<a/>")))!.ErrorCode.LocalName, Is.EqualTo("XTDE0410"));
+    }
+
+    [Test]
+    public void Force20_AttributeAfterContent_IsXTDE0410() =>
+        Assert.That(
+            Assert.Catch<XmlZoatException>(() => Run(Style10("<xsl:template match='/'><e>text<xsl:attribute name='a'>v</xsl:attribute></e></xsl:template>"), XsltVersionMode.Force20))!.ErrorCode.LocalName,
+            Is.EqualTo("XTDE0410"));
 }

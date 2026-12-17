@@ -13,8 +13,9 @@ namespace XmlZoat.Xslt.Compilation;
 /// <summary>A local variable or parameter in scope at some point of a template body, and the frame slot that holds it.</summary>
 internal sealed class ScopeVariable
 {
-    public ScopeVariable(XdmQName name, SequenceType? type, int slot)
+    public ScopeVariable(XdmQName name, SequenceType? type, int slot, bool isRtf = false)
     {
+        IsRtf = isRtf;
         Name = name;
         Type = type;
         Slot = slot;
@@ -25,6 +26,9 @@ internal sealed class ScopeVariable
     public SequenceType? Type { get; }
 
     public int Slot { get; }
+
+    /// <summary>True for an XSLT 1.0 variable whose value is a result tree fragment (a binding with content and no <c>select</c>).</summary>
+    public bool IsRtf { get; }
 }
 
 /// <summary>
@@ -39,10 +43,10 @@ internal sealed class TemplateScope
 
     public IReadOnlyList<ScopeVariable> Visible => _visible;
 
-    public int Push(XdmQName name, SequenceType? type)
+    public int Push(XdmQName name, SequenceType? type, bool isRtf = false)
     {
         int slot = _visible.Count;
-        _visible.Add(new ScopeVariable(name, type, slot));
+        _visible.Add(new ScopeVariable(name, type, slot, isRtf));
         Note(slot + 1);
         return slot;
     }
@@ -129,6 +133,11 @@ internal sealed partial class XsltCompiler
                 CircularityError = new XdmQName("err", NamespaceUris.Err, "XTDE0640"),
             };
             _globalOf[declaration] = variable;
+            if (IsRtfBinding(declaration))
+            {
+                _rtfGlobals.Add(LexicalKey(name));
+            }
+
             if (declaration.LocalName == "param")
             {
                 _program.Parameters[key] = new GlobalParameter(_hostGlobals.Count, type, IsRequired(declaration));
@@ -141,6 +150,7 @@ internal sealed partial class XsltCompiler
     }
 
     private readonly Dictionary<XslElement, GlobalVariable> _globalOf = new();
+    private readonly HashSet<string> _rtfGlobals = new(StringComparer.Ordinal);
 
     private void CompileGlobal(XslElement declaration)
     {
@@ -262,7 +272,7 @@ internal sealed partial class XsltCompiler
             defaultValue = CompileBinding(element, scope, explicitDefault ? "XTTE0600" : "XTDE0610", "the parameter $" + name.LocalName, out type);
         }
 
-        int slot = scope.Push(name, type);
+        int slot = scope.Push(name, type, IsRtfBinding(element));
         return new TemplateParam(key, slot, defaultValue, type, required, tunnel);
     }
 
@@ -342,8 +352,23 @@ internal sealed partial class XsltCompiler
 
     // ---- Instructions (XSLT 2.0 §6 to §11) ----
 
+    /// <summary>The XSLT elements that XSLT 2.0 added to the instructions and that XSLT 1.0 does not have (XSLT 2.0 Appendix J).</summary>
+    private static readonly HashSet<string> Xslt20Only = new(StringComparer.Ordinal)
+    {
+        "for-each-group", "perform-sort", "result-document", "analyze-string", "sequence", "namespace", "next-match", "document",
+        "matching-substring", "non-matching-substring",
+    };
+
     private Expression? CompileInstruction(XslElement element, TemplateScope scope)
     {
+        if (IsXslt10(element) && Xslt20Only.Contains(element.LocalName))
+        {
+            // Not an XSLT 1.0 instruction: an error, or in forwards-compatible mode instantiated through its xsl:fallback (XSLT 1.0 §2.5, §15).
+            return IsForwardsCompatible(element)
+                ? CompileUnsupportedInstruction(element, scope)
+                : throw XsltErrors.Error("XTSE0010", "xsl:" + element.LocalName + " is not an XSLT 1.0 instruction.");
+        }
+
         switch (element.LocalName)
         {
             case "if":

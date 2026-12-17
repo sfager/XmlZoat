@@ -27,6 +27,9 @@ internal sealed class ConstructionSettings
     /// <summary>XSLT instead of XQuery rules for attributes: a repeated attribute replaces the earlier one, and one added after other content is XTDE0410 (XSLT 2.0 §5.7.1).</summary>
     public bool XsltAttributes { get; init; }
 
+    /// <summary>XSLT 1.0 recovery (XSLT 1.0 §7.1.3, §7.1.2): an attribute or namespace node added after other content, or to a document node, is ignored instead of being an error.</summary>
+    public bool RecoverMisplacedAttributes { get; init; }
+
     /// <summary>The static base URI, which becomes the base URI of a constructed tree.</summary>
     public string? BaseUri { get; init; }
 }
@@ -181,6 +184,11 @@ internal sealed class ConstructionSink : IXdmEventSink
     public void Attribute(int nameCode, string prefix, string value, int typeCode)
     {
         bool standalone = _nodeDepth == 0;
+        if (!standalone && _settings.RecoverMisplacedAttributes && (_kinds[_kinds.Count - 1] == DocumentKind || !_startTagOpen))
+        {
+            return;
+        }
+
         if (!standalone && _kinds[_kinds.Count - 1] == DocumentKind)
         {
             throw ErrorCodes.CreateException(
@@ -257,6 +265,11 @@ internal sealed class ConstructionSink : IXdmEventSink
             {
                 if (!_startTagOpen)
                 {
+                    if (_settings.RecoverMisplacedAttributes)
+                    {
+                        return;
+                    }
+
                     throw ErrorCodes.CreateException(
                         _settings.XsltAttributes ? new XdmQName("err", NamespaceUris.Err, "XTDE0410") : ErrorCodes.XQTY0024,
                         "A namespace node cannot follow other content of an element.");

@@ -41,6 +41,9 @@ internal sealed class XsltProgram
 
     public string? BaseUri { get; set; }
 
+    /// <summary>True for an XSLT 1.0 stylesheet that recovers from misplaced attribute and namespace nodes.</summary>
+    public bool RecoverMisplacedAttributes { get; set; }
+
     /// <summary>The global variables and parameters, in the order the compiler declared them; an expression reads them by index.</summary>
     public XmlZoat.Expressions.Runtime.Nodes.GlobalVariable[] Globals { get; set; } = System.Array.Empty<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable>();
 

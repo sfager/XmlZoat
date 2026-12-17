@@ -500,3 +500,14 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 **Not done yet in this slice.** The 1.0 instruction set is not enforced (a 2.0-only instruction in a 1.0 stylesheet is still compiled), result tree fragments are document nodes that allow node-set operations, and the 1.0 recoverable errors use the 2.0 handling. These are the next slices.
 
 **Results.** 1,894 of 1,928 applicable XSLT 1.0 tests pass; the 34 failures are listed by exact id in `tests/expected-failures.txt`: DTD entities and ID attributes (7), XML 1.1 (5), XPath 3.0 syntax in the assertion (3), `disable-output-escaping` (2), the 3.0 initial template name (2), `xsl:import-schema` (1), and 14 others (`format-number` with a node-set that is not a number, `number-4501`, `strip-space`, `sort-043`, `attribute-set`, `select-6101` and `namespace-2615`).
+
+### Slice 2: instruction set, forwards-compatible processing, result tree fragments and recovery
+
+| Area | Behaviour |
+| --- | --- |
+| Instruction set | In 1.0 mode `xsl:for-each-group`, `xsl:perform-sort`, `xsl:result-document`, `xsl:analyze-string`, `xsl:sequence`, `xsl:namespace`, `xsl:next-match`, `xsl:document` and the declarations `xsl:function`, `xsl:character-map` and `xsl:import-schema` are not XSLT 1.0 and are XTSE0010 (XSLT 1.0 §2.5 leaves the error code open; the 2.0 code is reused). |
+| Forwards-compatible processing | With a `version` above 1.0 in 1.0 mode (above 2.0 in 2.0 mode), the unknown instructions use their `xsl:fallback`, or are the error XTDE1450 when evaluated, and unknown declarations and attributes are ignored (XSLT 1.0 §2.5). |
+| Result tree fragments | A variable or parameter bound by content (no `select`, no `as`) holds a result tree fragment. `$rtf/step`, `$rtf[predicate]` and `$rtf | other` are XTTE0000 at compile time, as in `XslCompiledTransform`. The check is on the variable reference only, so a fragment passed through a parameter and used as a node-set is not caught: it is accepted as a node-set. |
+| Recovery | An attribute or namespace node added after other content, or to a document node, is ignored (XSLT 1.0 §7.1.2, §7.1.3). `XsltOptions.RaiseRecoverableErrors` raises XTDE0410 and XTDE0420 instead. Template rule conflicts already recover by taking the last rule. XSLT 2.0 mode is unchanged. |
+
+**Deviations.** XSLT 1.0 attributes are not checked against the 1.0 attribute lists, so a 2.0-only attribute such as `separator` on `xsl:value-of` is accepted in 1.0 mode. `msxsl:node-set` and `exsl:node-set` arrive with slice 3, so until then there is no way to use a fragment as a node-set in 1.0 mode.
