@@ -42,7 +42,11 @@ public sealed class XsltEngine : ITestEngine
         string stylesheetPath = Path.GetFullPath(Path.Combine(stylesheetDirectory, file));
         try
         {
-            var options = new XsltOptions { Resolver = new FileSystemResourceResolver(AllowedRoot(testCase.BaseDirectory)) };
+            var options = new XsltOptions
+            {
+                Resolver = new FileSystemResourceResolver(AllowedRoot(testCase.BaseDirectory)),
+                VersionMode = profile.Run == "xslt10" ? XsltVersionMode.Auto : XsltVersionMode.Force20,
+            };
             XsltExecutable executable = XsltExecutable.Load(new Uri(stylesheetPath).AbsoluteUri, options);
             XsltTransformer transformer = executable.CreateTransformer();
             if (test.Elements().FirstOrDefault(e => e.Name.LocalName == "initial-template") is { } template && QName(template, "name") is { } templateName)

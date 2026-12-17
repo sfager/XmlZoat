@@ -802,7 +802,6 @@ xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0503 | Needs schema 
 xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0701 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0702 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/xpath-default-namespace/xpath-default-namespace-0703 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt10/* | Phase 5b (XSLT 1.0 mode) not implemented yet
 
 
 qt3/xq10/app-CatalogCheck/Catalog001 | Known gap, see the Phase 4 close-out in docs/conformance.md
@@ -1295,3 +1294,37 @@ qt3/xq10/prod-VarDecl.external/extvardeclwithouttype-24 | Known gap, see the Pha
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-19 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
 xslt/xslt20/sequence/sequence-0132 | Conflicts with sequence-0137, -2402a and -2403a: XSLT 2.0 section 11.1 allows only xsl:fallback inside xsl:sequence, so content is the static error XTSE0010, not the type error XTTE0570 this test expects. See docs/conformance.md.
+xslt/xslt10/attribute-set/attribute-set-1508 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/attribute-set/attribute-set-1509 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/attribute/attribute-0601 | The test asserts with XPath 3.0 syntax, which needs XPath 3.0 (post-v1 roadmap).
+xslt/xslt10/bug/bug-1203 | disable-output-escaping is not implemented; see docs/conformance.md.
+xslt/xslt10/bug/bug-3201 | disable-output-escaping is not implemented; see docs/conformance.md.
+xslt/xslt10/choose/choose-0202 | The test starts with the XSLT 3.0 initial template name; see docs/conformance.md.
+xslt/xslt10/collations/collations-0301 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/copy/copy-1201 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/copy/copy-1202 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/copy/copy-1301 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/copy/copy-1401 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/docbook/docbook-001 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/docbook/docbook-002 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/for-each-group/for-each-group-091 | The test starts with the XSLT 3.0 initial template name; see docs/conformance.md.
+xslt/xslt10/id/id-003 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/id/id-035 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/id/id-036 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/namespace/namespace-2615 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/number/number-4501 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/select/select-6101 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/sort/sort-043 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/strip-space/strip-space-003 | The test asserts with XPath 3.0 syntax, which needs XPath 3.0 (post-v1 roadmap).
+xslt/xslt10/strip-space/strip-space-005 | The test asserts with XPath 3.0 syntax, which needs XPath 3.0 (post-v1 roadmap).
+xslt/xslt10/strip-space/strip-space-007 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/strip-space/strip-space-008 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/strip-space/strip-space-009 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/strip-space/strip-space-025 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/validation/validation-0901 | Needs schema import; blocked on Phases 7 and 8.
+xslt/xslt10/whitespace/whitespace-011 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
+xslt/xslt10/xml-version/xml-version-002 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
+xslt/xslt10/xml-version/xml-version-007 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
+xslt/xslt10/xml-version/xml-version-008 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
+xslt/xslt10/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
+xslt/xslt10/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.

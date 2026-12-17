@@ -8,8 +8,15 @@ namespace XmlZoat.UnitTests.Xslt;
 [TestFixture]
 public class XsltCompatibilityTests
 {
+    private static XsltExecutable Compile20(string stylesheet, XsltOptions? options = null)
+    {
+        options ??= new XsltOptions();
+        options.VersionMode = XsltVersionMode.Force20;
+        return XsltExecutable.Compile(stylesheet, options);
+    }
+
     private static string Run(string stylesheet, string source = "<a/>") =>
-        XsltExecutable.Compile(stylesheet).CreateTransformer().TransformToString(XdmDocument.Parse(source));
+        Compile20(stylesheet).CreateTransformer().TransformToString(XdmDocument.Parse(source));
 
     private static string Body(string version, string template) =>
         "<xsl:stylesheet version='" + version + "' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='xs'>"
@@ -87,7 +94,7 @@ public class XsltCompatibilityTests
     [Test]
     public void UnknownFunction_InVersion2_IsAStaticError() =>
         Assert.That(
-            Assert.Catch<XmlZoatException>(() => XsltExecutable.Compile("<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:u='urn:unknown'><xsl:template match='/'><xsl:value-of select='u:f()'/></xsl:template></xsl:stylesheet>"))!.ErrorCode.LocalName,
+            Assert.Catch<XmlZoatException>(() => Compile20("<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:u='urn:unknown'><xsl:template match='/'><xsl:value-of select='u:f()'/></xsl:template></xsl:stylesheet>"))!.ErrorCode.LocalName,
             Is.EqualTo("XPST0017"));
 
     [Test]
@@ -103,7 +110,7 @@ public class XsltCompatibilityTests
     [Test]
     public void ForwardsCompatible_UnknownInstructionWithoutFallbackIsAnErrorWhenEvaluated()
     {
-        XsltExecutable executable = XsltExecutable.Compile(Body("3.0", "<xsl:new-thing/>"));
+        XsltExecutable executable = Compile20(Body("3.0", "<xsl:new-thing/>"));
         Assert.That(Assert.Catch<XmlZoatException>(() => executable.CreateTransformer().TransformToString(XdmDocument.Parse("<a/>")))!.ErrorCode.LocalName, Is.EqualTo("XTDE1450"));
     }
 
@@ -115,7 +122,7 @@ public class XsltCompatibilityTests
 
     [Test]
     public void Version2_UnknownInstructionIsAStaticError() =>
-        Assert.That(Assert.Catch<XmlZoatException>(() => XsltExecutable.Compile(Body("2.0", "<xsl:new-thing/>")))!.ErrorCode.LocalName, Is.EqualTo("XTSE0010"));
+        Assert.That(Assert.Catch<XmlZoatException>(() => Compile20(Body("2.0", "<xsl:new-thing/>")))!.ErrorCode.LocalName, Is.EqualTo("XTSE0010"));
 
     [Test]
     public void ExtensionInstruction_WithFallback_RunsTheFallback() =>
@@ -129,7 +136,7 @@ public class XsltCompatibilityTests
         // Arrange: the module is an xsl:stylesheet element inside another document, named by its id.
         const string Host = "<doc><xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='2.0' id='m'><xsl:template name='x'>found</xsl:template></xsl:stylesheet></doc>";
         var resolver = new InMemoryResolver(new Dictionary<string, string> { ["urn:test/host.xml"] = Host });
-        XsltExecutable executable = XsltExecutable.Compile(
+        XsltExecutable executable = Compile20(
             "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:output method='text'/><xsl:include href='host.xml#m'/><xsl:template match='/'><xsl:call-template name='x'/></xsl:template></xsl:stylesheet>",
             new XsltOptions { Resolver = resolver, BaseUri = "urn:test/main.xsl" });
 
@@ -144,7 +151,7 @@ public class XsltCompatibilityTests
     public void Message_WithSelectAndContent_IsOneDocument()
     {
         // Arrange
-        XsltTransformer transformer = XsltExecutable.Compile(Body("2.0", "<xsl:message select=\"'a '\">b</xsl:message>")).CreateTransformer();
+        XsltTransformer transformer = Compile20(Body("2.0", "<xsl:message select=\"'a '\">b</xsl:message>")).CreateTransformer();
         var seen = new List<string>();
         transformer.WithMessageHandler(v => seen.Add(string.Join("|", v.ToItems().Select(i => i.GetStringValue()))));
 

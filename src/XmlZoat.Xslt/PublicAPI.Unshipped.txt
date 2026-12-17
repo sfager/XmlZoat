@@ -23,3 +23,9 @@ XmlZoat.Xslt.XsltResultDocument.Document.get -> XmlZoat.XdmNode!
 XmlZoat.Xslt.XsltResultDocument.Serialize() -> string!
 XmlZoat.Xslt.XsltResultDocument.Uri.get -> string!
 XmlZoat.Xslt.XsltTransformer.ResultDocuments.get -> System.Collections.Generic.IReadOnlyList<XmlZoat.Xslt.XsltResultDocument!>!
+XmlZoat.Xslt.XsltOptions.VersionMode.get -> XmlZoat.Xslt.XsltVersionMode
+XmlZoat.Xslt.XsltOptions.VersionMode.set -> void
+XmlZoat.Xslt.XsltVersionMode
+XmlZoat.Xslt.XsltVersionMode.Auto = 0 -> XmlZoat.Xslt.XsltVersionMode
+XmlZoat.Xslt.XsltVersionMode.Force10 = 1 -> XmlZoat.Xslt.XsltVersionMode
+XmlZoat.Xslt.XsltVersionMode.Force20 = 2 -> XmlZoat.Xslt.XsltVersionMode
