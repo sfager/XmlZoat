@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 4565 | 34845 | 34845 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 4685 | 36929 | 36929 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 23489 | 15921 | 15921 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 23689 | 17925 | 17925 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -632,3 +632,23 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 | `xs:simpleType` `final` rejects `extension` in XSD 1.0 | XSD 1.0 has no such token there. |
 
 **Result.** XSD 1.0: 4,565 of 39,410 applicable tests pass, XSD 1.1: 4,685 of 41,614. Every `schemaTest` the checker decides is right except the four listed in `tests/expected-failures.txt`. The wildcards stay for the rest, so `SuiteTests` now also asserts a floor on the number of passing tests (4,565 and 4,685); raise it with each slice. Other suites are unchanged.
+
+## Phase 7, slice 3: validating elements of simple type
+
+`SimpleTypeValidator` validates a lexical value against any simple type (XSD 1.1 Part 2 §3 and §4.3): whiteSpace normalisation, the lexical mapping of the nearest built-in ancestor (the Core caster), then the facets of every derivation step. `InstanceValidator` uses it for a document whose root element is declared at top level with a simple type; `XsdEngine` runs it for every `instanceTest` whose schema the checker accepts. This covers the NIST datatype tests (about 19,000 per run).
+
+**Supported.** Atomic, list and union types; `length`, `minLength`, `maxLength` (characters as code points, octets for the binary types, items for lists), `pattern` (alternatives within a derivation step, steps ANDed), `enumeration`, the four bounds, `totalDigits`, `fractionDigits`, `explicitTimezone`. An element of simple type must have no element children and no attributes other than `xsi:schemaLocation` and `xsi:noNamespaceSchemaLocation`, which are ignored as hints.
+
+**Not decided yet (reported as "not implemented").** `xsi:type` and `xsi:nil`; a root element with no declaration when the instance carries `xsi:` attributes (a location hint may name its schema); enumeration of `xs:QName`, `xs:NOTATION` and lists of them; elements with complex types or attributes beyond name and type; `xs:assertion`.
+
+**Decisions to review.**
+
+| Decision | Effect |
+| --- | --- |
+| The date, time, Gregorian and duration types are ordered by the XSD relations, not by F&O (`XsdOrdering`) | F&O defines no order for the Gregorian types and for durations; XSD does (Part 2 §3.3.6.2, §3.3.7.2). Durations are compared at the four reference dates and are indeterminate if they disagree; a value with a timezone against one without is ordered only if every offset in ±14:00 agrees. An indeterminate comparison fails a bound facet. |
+| `xs:QName` and `xs:NOTATION` values are checked lexically (NCName, bound prefix) and not cast | F&O 1.0 §17.1 forbids casting untyped text to `xs:QName`. They have no typed value, so `enumeration` is not decided. |
+| A `pattern` facet on a union or list applies to the value normalised by the member type that accepted it | Matches `simple085` (Saxonica issue 2247). |
+| `xs:anyAtomicType` as an element type is not decided | It is abstract; the suite's `simple050` is valid. |
+| `xs:decimal` values beyond 28 digits | The Core caster uses `decimal` (design §5), so a longer value fails the lexical mapping. No suite test hit this. |
+
+**Result.** XSD 1.0: 23,489 of 39,410 applicable tests pass, XSD 1.1: 23,689 of 41,614. The only wrong verdicts are the four already listed in `tests/expected-failures.txt`. The remaining tests need complex types, element features, `xsi:type` or `xs:import`/`xs:include` (slices 4 to 7). The `SuiteTests` floors are now 23,489 and 23,689.

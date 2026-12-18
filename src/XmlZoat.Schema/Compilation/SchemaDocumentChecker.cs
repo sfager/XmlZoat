@@ -13,6 +13,7 @@ using XmlZoat.Core.Types.Casting;
 using XmlZoat.Core.Types.Comparison;
 using XmlZoat.Expressions.Regex;
 using XmlZoat.Schema.Components;
+using XmlZoat.Schema.Validation;
 
 namespace XmlZoat.Schema.Compilation;
 
@@ -42,6 +43,9 @@ internal sealed class SchemaDocumentChecker
     private bool _hasOtherSources;
 
     private bool _usesConditionalInclusion;
+
+    /// <summary>The components instance validation needs; complete only when the schema is valid and fully supported.</summary>
+    public CompiledSchema Schema { get; } = new();
 
     private readonly HashSet<string> _notationNames = new(StringComparer.Ordinal);
 
@@ -73,7 +77,7 @@ internal sealed class SchemaDocumentChecker
         }
 
         SchemaCheckOutcome outcome = _usesConditionalInclusion ? SchemaCheckOutcome.NotSupported : _errors.Count > 0 ? SchemaCheckOutcome.Invalid : _unsupported.Count > 0 ? SchemaCheckOutcome.NotSupported : SchemaCheckOutcome.Valid;
-        return new SchemaCheckResult(outcome, _errors, _unsupported);
+        return new SchemaCheckResult(outcome, _errors, _unsupported, outcome == SchemaCheckOutcome.Valid ? Schema : null);
     }
 
     private void Error(string code, string message) => _errors.Add(code + ": " + message);
@@ -319,6 +323,7 @@ internal sealed class SchemaDocumentChecker
             }
         }
 
+        SimpleTypeDefinition? declaredType = null;
         string? typeAttribute = (string?)element.Attribute("type");
         if (typeAttribute is not null)
         {
@@ -327,17 +332,23 @@ internal sealed class SchemaDocumentChecker
                 Error(element, "src-element.3", "An element has a type attribute and a type child.");
             }
 
-            ResolveSimpleOrComplex(element, typeAttribute, "type", allowMissing: true);
+            ResolveSimpleOrComplex(element, typeAttribute, "type", out declaredType, allowMissing: true);
         }
 
         if (local is not null)
         {
-            BuildLocalSimpleType(local);
+            declaredType = BuildLocalSimpleType(local);
         }
 
         if (!onlyHandled)
         {
             NotSupported("xs:element features beyond name, type and a simple type child (Phase 7, slice 4)");
+        }
+
+        string elementName = ((string?)element.Attribute("name") ?? string.Empty).Trim();
+        if (elementName.Length > 0)
+        {
+            Schema.Add(new ElementDeclaration(elementName, _targetNamespace, declaredType, onlyHandled && declaredType is not null));
         }
     }
 
@@ -836,9 +847,9 @@ internal sealed class SchemaDocumentChecker
         Error(at, "enumeration-required-notation", "A type derived from xs:NOTATION needs an enumeration facet.");
     }
 
-    private Resolution ResolveSimpleOrComplex(XElement scope, string text, string attributeName, bool allowMissing = false)
+    private Resolution ResolveSimpleOrComplex(XElement scope, string text, string attributeName, out SimpleTypeDefinition? resolved, bool allowMissing = false)
     {
-        Resolution r = Resolve(scope, text, out SimpleTypeDefinition? resolved, allowMissing);
+        Resolution r = Resolve(scope, text, out resolved, allowMissing);
         RejectDirectNotation(scope, resolved);
         if (r == Resolution.Complex)
         {
@@ -1432,7 +1443,7 @@ internal sealed class SchemaDocumentChecker
         {
             try
             {
-                return ValueComparer.CompareOrder(a, b, ComparisonContext.Default);
+                return XsdOrdering.Compare(a, b);
             }
             catch (XmlZoatException)
             {

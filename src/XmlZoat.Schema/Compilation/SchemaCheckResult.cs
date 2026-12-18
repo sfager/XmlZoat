@@ -18,14 +18,18 @@ internal enum SchemaCheckOutcome
 /// <summary>The result of checking schema documents, with the constraint codes found.</summary>
 internal sealed class SchemaCheckResult
 {
-    public SchemaCheckResult(SchemaCheckOutcome outcome, IReadOnlyList<string> errors, IReadOnlyList<string> unsupported)
+    public SchemaCheckResult(SchemaCheckOutcome outcome, IReadOnlyList<string> errors, IReadOnlyList<string> unsupported, XmlZoat.Schema.Components.CompiledSchema? schema = null)
     {
         Outcome = outcome;
         Errors = errors;
         Unsupported = unsupported;
+        Schema = schema;
     }
 
     public SchemaCheckOutcome Outcome { get; }
+
+    /// <summary>The compiled schema, for a valid schema only.</summary>
+    public XmlZoat.Schema.Components.CompiledSchema? Schema { get; }
 
     /// <summary>Each error as <c>code: message</c>.</summary>
     public IReadOnlyList<string> Errors { get; }

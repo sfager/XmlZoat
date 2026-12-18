@@ -6,6 +6,7 @@ using System.Threading;
 using System.Xml.Linq;
 using XmlZoat.Core.Types.Casting;
 using XmlZoat.Schema.Compilation;
+using XmlZoat.Schema.Validation;
 
 namespace XmlZoat.Conformance.Harness;
 
@@ -90,13 +91,21 @@ public sealed class XsdEngine : ITestEngine
             return EngineResult.Error("missing-test-file", "The suite does not contain " + string.Join(", ", missing.Select(f => Path.GetFileName(f))) + ".");
         }
 
-        if (!files.IsSchemaTest)
-        {
-            return EngineResult.NotImplemented("Instance validation is not built yet (Phase 7, slice 3 onwards).");
-        }
-
         XsdVersion version = profile.Run == "xsd10" ? XsdVersion.Xsd10 : XsdVersion.Xsd11;
         SchemaCheckResult check = SchemaChecker.Check(files.SchemaDocuments, version);
+        if (!files.IsSchemaTest)
+        {
+            if (check.Outcome != SchemaCheckOutcome.Valid || check.Schema is null)
+            {
+                return EngineResult.NotImplemented("The instance's schema is not decided yet: " + string.Join("; ", check.Errors.Concat(check.Unsupported).Take(3)));
+            }
+
+            ValidationResult validation = InstanceValidator.ValidateFile(check.Schema, files.InstanceDocument!, version);
+            return validation.Outcome == ValidationOutcome.Unknown
+                ? EngineResult.NotImplemented(validation.Message ?? "A constraint the validator does not model yet.")
+                : EngineResult.Success(new XsdOutcome(profile, validation.Outcome == ValidationOutcome.Valid, validation.Message));
+        }
+
         return check.Outcome switch
         {
             SchemaCheckOutcome.Valid => EngineResult.Success(new XsdOutcome(profile, valid: true)),
