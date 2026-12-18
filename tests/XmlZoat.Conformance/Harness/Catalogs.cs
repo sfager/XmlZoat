@@ -209,7 +209,7 @@ public static class CatalogReader
             !d.AttributeIsFalse("satisfied")));
     }
 
-    private static XElement LoadXml(string path)
+    internal static XElement LoadXml(string path)
     {
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
         using XmlReader reader = XmlReader.Create(path, settings);

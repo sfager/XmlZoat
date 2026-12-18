@@ -1333,3 +1333,7 @@ xinclude/xinclude10/Elliotte-Rusty-Harold/harold-87 | The test fetches a documen
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-88 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-90 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
+
+# xsd: the W3C XML Schema processor is built in Phase 7 (docs/design.md Section 15); narrow these as its slices land.
+xsd/xsd10/* | Phase 7: the XML Schema processor is not built yet
+xsd/xsd11/* | Phase 7: the XML Schema processor is not built yet

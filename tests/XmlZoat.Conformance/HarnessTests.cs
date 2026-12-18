@@ -176,6 +176,145 @@ public class HarnessTests
         });
     }
 
+    private string WriteXsdSuite()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "meta"));
+        Directory.CreateDirectory(Path.Combine(_dir, "data"));
+        File.WriteAllText(Path.Combine(_dir, "data", "a.xsd"), "<schema/>");
+        File.WriteAllText(Path.Combine(_dir, "data", "a.xml"), "<a/>");
+        File.WriteAllText(Path.Combine(_dir, "suite.xml"), """
+            <testSuite xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/" xmlns:xlink="http://www.w3.org/1999/xlink" name="t" releaseDate="2007-06-15" schemaVersion="x">
+              <testSetRef xlink:href="meta/one.testSet"/>
+              <testSetRef xlink:href="meta/two.testSet"/>
+            </testSuite>
+            """);
+        File.WriteAllText(Path.Combine(_dir, "meta", "one.testSet"), """
+            <testSet xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/" xmlns:xlink="http://www.w3.org/1999/xlink" name="Same" contributor="Alpha">
+              <testGroup name="g1">
+                <schemaTest name="s"><schemaDocument xlink:href="../data/a.xsd"/><expected validity="valid"/><current status="accepted" date="2007-01-01"/></schemaTest>
+                <instanceTest name="i"><instanceDocument xlink:href="../data/a.xml"/>
+                  <expected validity="invalid" version="1.0"/><expected validity="valid" version="1.1"/><current status="stable" date="2007-01-01"/></instanceTest>
+              </testGroup>
+              <testGroup name="g2" version="1.1">
+                <schemaTest name="s"><schemaDocument xlink:href="../data/a.xsd"/><expected validity="valid"/><current status="queried" date="2007-01-01"/></schemaTest>
+              </testGroup>
+              <testGroup name="g3">
+                <instanceTest name="i" version="1.0 1.1"><instanceDocument xlink:href="../data/missing.xml"/><expected validity="indeterminate"/></instanceTest>
+                <instanceTest name="broken"><instanceDocument xlink:href="../data/a.xml"/></instanceTest>
+              </testGroup>
+            </testSet>
+            """);
+        File.WriteAllText(Path.Combine(_dir, "meta", "two.testSet"), """
+            <testSet xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/" xmlns:xlink="http://www.w3.org/1999/xlink" name="Same" contributor="Beta Corp" version="1.0">
+              <testGroup name="g1"><schemaTest name="s"><schemaDocument xlink:href="../data/a.xsd"/><expected validity="valid"/></schemaTest></testGroup>
+            </testSet>
+            """);
+        return Path.Combine(_dir, "suite.xml");
+    }
+
+    [Test]
+    public void XsdCatalog_ReadsGroupsTestsAndVersions()
+    {
+        // Arrange
+        string suite = WriteXsdSuite();
+
+        // Act
+        LoadedCatalog loaded = XsdCatalogReader.Load(suite);
+
+        // Assert: set names that repeat get the contributor, and each schema or instance test is a case named group/test.
+        Assert.Multiple(() =>
+        {
+            Assert.That(loaded.TestCases.Select(t => t.IdFor("xsd11")), Is.EqualTo(new[]
+            {
+                "xsd/xsd11/Same-alpha/g1/s", "xsd/xsd11/Same-alpha/g1/i", "xsd/xsd11/Same-alpha/g2/s", "xsd/xsd11/Same-alpha/g3/i",
+                "xsd/xsd11/Same-beta-corp/g1/s",
+            }));
+            Assert.That(loaded.LoadErrors, Has.Count.EqualTo(1));
+            Assert.That(loaded.LoadErrors[0], Does.Contain("broken").And.Contain("no expected"));
+        });
+    }
+
+    [Test]
+    public void XsdProfile_AppliesVersionAndStatusTokens()
+    {
+        // Arrange
+        LoadedCatalog loaded = XsdCatalogReader.Load(WriteXsdSuite());
+        RunProfile v10 = RunProfile.Xsd("xsd10");
+        RunProfile v11 = RunProfile.Xsd("xsd11");
+        Func<string, ConformanceTestCase> byName = n => loaded.TestCases.Single(t => t.IdFor("x").EndsWith(n, StringComparison.Ordinal));
+
+        // Act and Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(v10.WhyNotApplicable(byName("Same-alpha/g1/s").Dependencies), Is.Null);
+            Assert.That(v10.WhyNotApplicable(byName("Same-alpha/g2/s").Dependencies), Is.EqualTo("xsd-version 1.1"), "a 1.1 group");
+            Assert.That(v11.WhyNotApplicable(byName("Same-alpha/g2/s").Dependencies), Is.EqualTo("xsd-status queried"), "a queried test is not authoritative");
+            Assert.That(v11.WhyNotApplicable(byName("Same-beta-corp/g1/s").Dependencies), Is.EqualTo("xsd-version 1.0"), "a 1.0 test set");
+            Assert.That(v10.WhyNotApplicable(byName("Same-alpha/g3/i").Dependencies), Is.Null, "a test with no status recorded applies");
+            Assert.That(v11.WhyNotApplicable(byName("Same-alpha/g3/i").Dependencies), Is.Null, "any one token of a list is enough");
+        });
+    }
+
+    [Test]
+    public void XsdValidity_ChoosesTheExpectationForTheRun()
+    {
+        // Arrange
+        var versioned = new XsdValidityAssertion(new[] { new XsdExpectation(new[] { "1.0" }, "invalid"), new XsdExpectation(new[] { "1.1" }, "valid") });
+        var withDefault = new XsdValidityAssertion(new[] { new XsdExpectation(new[] { "full-xpath-in-CTA", "1.1" }, "valid"), new XsdExpectation(Array.Empty<string>(), "invalid") });
+
+        // Act and Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(versioned.ExpectedFor(RunProfile.Xsd("xsd10")), Is.EqualTo("invalid"));
+            Assert.That(versioned.ExpectedFor(RunProfile.Xsd("xsd11")), Is.EqualTo("valid"));
+            Assert.That(withDefault.ExpectedFor(RunProfile.Xsd("xsd11")), Is.EqualTo("valid"), "every token of an expected element must hold");
+            Assert.That(withDefault.ExpectedFor(RunProfile.Xsd("xsd10")), Is.EqualTo("invalid"), "the unversioned expectation is the fallback");
+            Assert.That(new XsdValidityAssertion(new[] { new XsdExpectation(new[] { "1.1" }, "valid") }).ExpectedFor(RunProfile.Xsd("xsd10")), Is.Null);
+        });
+    }
+
+    [TestCase("valid", true, true)]
+    [TestCase("valid", false, false)]
+    [TestCase("invalid", false, true)]
+    [TestCase("invalid", true, false)]
+    [TestCase("indeterminate", true, true)]
+    [TestCase("indeterminate", false, true)]
+    public void XsdEngine_ComparesTheOutcomeWithTheExpectation(string expected, bool actualValid, bool passes)
+    {
+        // Arrange
+        LoadedCatalog loaded = XsdCatalogReader.Load(WriteXsdSuite());
+        ConformanceTestCase testCase = loaded.TestCases[0];
+        RunProfile profile = RunProfile.Xsd("xsd11");
+        var assertion = new XsdValidityAssertion(new[] { new XsdExpectation(Array.Empty<string>(), expected) });
+
+        // Act
+        string? failure = new XsdEngine().Check(assertion, EngineResult.Success(new XsdOutcome(profile, actualValid)), testCase);
+
+        // Assert
+        Assert.That(failure is null, Is.EqualTo(passes), failure);
+    }
+
+    [Test]
+    public void XsdEngine_ReportsMissingFilesAndOtherwiseNotImplemented()
+    {
+        // Arrange
+        LoadedCatalog loaded = XsdCatalogReader.Load(WriteXsdSuite());
+        var engine = new XsdEngine();
+        RunProfile profile = RunProfile.Xsd("xsd11");
+
+        // Act
+        EngineResult withFiles = engine.Execute(loaded.TestCases.Single(t => t.IdFor("x").EndsWith("Same-alpha/g1/i", StringComparison.Ordinal)), profile, CancellationToken.None);
+        EngineResult missing = engine.Execute(loaded.TestCases.Single(t => t.IdFor("x").EndsWith("Same-alpha/g3/i", StringComparison.Ordinal)), profile, CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(withFiles.Kind, Is.EqualTo(EngineResultKind.NotImplemented));
+            Assert.That(missing.Kind, Is.EqualTo(EngineResultKind.Error));
+            Assert.That(missing.Message, Does.Contain("missing.xml"));
+        });
+    }
+
     [Test]
     public void AssertionEvaluator_NotOverError()
     {

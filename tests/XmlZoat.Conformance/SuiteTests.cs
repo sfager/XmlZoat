@@ -19,6 +19,7 @@ public class SuiteTests
         "xp20" => new Qt3XPathEngine(),
         "xq10" => new Qt3XPathEngine(xquery: true),
         "xinclude10" => new XIncludeEngine(),
+        "xsd10" or "xsd11" => new XsdEngine(),
         _ => new XsltEngine(),
     };
 
@@ -36,6 +37,12 @@ public class SuiteTests
 
     [Test]
     public void XInclude_XInclude10() => Run(RunProfile.XInclude(), "W3C XInclude", "All");
+
+    [Test]
+    public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0");
+
+    [Test]
+    public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1");
 
     private static void Run(RunProfile profile, string docSuiteCell, string docFilterCell)
     {
