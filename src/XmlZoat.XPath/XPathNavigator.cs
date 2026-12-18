@@ -26,6 +26,9 @@ public sealed class XPathNavigator
 
     internal XPathNavigator(NodeItem node) => _node = node;
 
+    /// <summary>The current node, for engine code in other assemblies.</summary>
+    internal NodeItem Node => _node;
+
     /// <summary>The kind of the current node (XPath 1.0 §5).</summary>
     public XPathNodeType NodeType => _node.NodeKind switch
     {

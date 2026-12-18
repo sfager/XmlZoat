@@ -3,8 +3,8 @@ using System.IO;
 using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
-using XmlZoat.Xml.Parsing;
 using XmlZoat.Xml.XInclude;
+using XmlZoat.XPath;
 
 namespace XmlZoat;
 
@@ -31,11 +31,11 @@ public static class XIncludeProcessor
             throw new ArgumentException("XInclude processing needs a document node.", nameof(document));
         }
 
-        var context = new XIncludeContext(options ?? XIncludeOptions.Default);
+        var context = new XIncludeContext(options ?? XIncludeOptions.Default, XPointerXPathEvaluator.Instance);
         var builder = new TreeBuilder();
         var guard = new DocumentGuard(builder, document.DocumentUri);
         string? baseUri = document.Node.Tree.DocumentUri;
-        var filter = new XIncludeFilter(context, guard, baseUri, 0);
+        var filter = new XIncludeFilter(context, guard, baseUri, 0, document.Node.Tree);
         if (baseUri is not null)
         {
             context.Active.Add(XIncludeContext.KeyOf(baseUri, null));

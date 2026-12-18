@@ -48,3 +48,6 @@ XmlZoat.Compatibility.XslCompiledTransform.Transform(System.Xml.XPath.IXPathNavi
 XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform() -> void
 XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(bool enableDebug) -> void
 XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(XmlZoat.Compatibility.CompatibilityProfile profile) -> void
+XmlZoat.XIncludeProcessor
+static XmlZoat.XIncludeProcessor.Process(XmlZoat.XdmNode! document, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Load(string! uri, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!

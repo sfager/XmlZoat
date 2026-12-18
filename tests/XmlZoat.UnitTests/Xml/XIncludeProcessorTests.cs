@@ -293,4 +293,101 @@ public class XIncludeProcessorTests
 
         Assert.That(Serializer.ToString(result.Node, new SerializationOptions { OmitXmlDeclaration = true }), Does.Contain("<a/>"));
     }
+
+    private const string Book = "<!DOCTYPE b [<!ATTLIST p id ID #IMPLIED>]><b><p id='one'>1</p><x:p xmlns:x='urn:x' xml:id='two'>2</x:p><q><r/><r k='v'/></q></b>";
+
+    private static string Pointer(string pointer, string document = Book, string? source = null) =>
+        Expand(
+            source ?? "<r " + Xi + "><xi:include href='b.xml' xpointer=\"" + pointer + "\"/></r>",
+            new MemoryResolver().Add("b.xml", document));
+
+    [Test]
+    public void XPointer_Shorthand_SelectsTheElementWithThatId() =>
+        Assert.That(Pointer("two"), Does.Contain("<x:p").And.Contain(">2<").And.Not.Contain(">1<"));
+
+    [Test]
+    public void XPointer_ElementScheme_ChildSequence() =>
+        Assert.That(Pointer("element(/1/3/2)"), Does.Contain("<r k=\"v\"/>"));
+
+    [Test]
+    public void XPointer_ElementScheme_IdThenChildSequence() =>
+        Assert.That(Pointer("element(one/1)", "<!DOCTYPE b [<!ATTLIST p id ID #IMPLIED>]><b><p id='one'><s/></p></b>"), Does.Contain("<s/>"));
+
+    [Test]
+    public void XPointer_XPointerScheme_RunsXPath() =>
+        Assert.That(Pointer("xpointer(//r[@k])"), Does.Contain("<r k=\"v\"/>").And.Not.Contain("<r/>"));
+
+    [Test]
+    public void XPointer_XPointerScheme_SelectsSeveralNodesInOrder() =>
+        Assert.That(Pointer("xpointer(/b/q/r)"), Does.Contain("<r/><r k=\"v\"/>"));
+
+    [Test]
+    public void XPointer_XmlnsScheme_BindsPrefixesForLaterParts() =>
+        Assert.That(Pointer("xmlns(y=urn:x) xpointer(//y:p)"), Does.Contain("<x:p").And.Contain(">2<"));
+
+    [Test]
+    public void XPointer_FirstPartThatSelectsSomethingWins() =>
+        Assert.That(Pointer("element(/1/9) xpointer(//q) element(/1/1)"), Does.Contain("<q>"));
+
+    [Test]
+    public void XPointer_UnknownSchemeIsSkipped() =>
+        Assert.That(Pointer("other(x) element(/1/1)"), Does.Contain(">1<"));
+
+    [Test]
+    public void XPointer_EscapedParenthesesInSchemeData() =>
+        Assert.That(Pointer("xpointer(//r[@k='v'])"), Does.Contain("k=\"v\""));
+
+    [TestCase("nonesuch", TestName = "NoSuchId")]
+    [TestCase("element(/1/9)", TestName = "ChildSequenceBeyondTheEnd")]
+    [TestCase("element(/1/0)", TestName = "ZeroInChildSequence")]
+    [TestCase("xpointer(//zzz)", TestName = "XPathSelectsNothing")]
+    [TestCase("xpointer(//r/@k)", TestName = "XPathSelectsAnAttribute")]
+    [TestCase("xpointer(count(//r))", TestName = "XPathNotANodeSet")]
+    [TestCase("element(/1", TestName = "UnbalancedParenthesis")]
+    [TestCase("element(^x)", TestName = "BadEscape")]
+    [TestCase("", TestName = "Empty")]
+    public void XPointer_ThatIdentifiesNothingOrIsInvalid_IsAResourceErrorWithoutFallback(string value) =>
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='b.xml' xpointer=\"" + value + "\"/></r>", new MemoryResolver().Add("b.xml", Book)), Is.EqualTo("ResourceError"));
+
+    [Test]
+    public void XPointer_ResourceError_IsRecoveredByTheFallback()
+    {
+        string result = Expand("<r " + Xi + "><xi:include href='b.xml' xpointer='element(/1/9'><xi:fallback>fb</xi:fallback></xi:include></r>", new MemoryResolver().Add("b.xml", Book));
+
+        Assert.That(result, Does.Contain(">fb<"));
+    }
+
+    [Test]
+    public void XPointer_IsResolvedAgainstTheAcquiredInfoset()
+    {
+        MemoryResolver resolver = new MemoryResolver()
+            .Add("b.xml", "<b xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='c.xml'/></b>")
+            .Add("c.xml", "<c/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='b.xml' xpointer='element(/1/1)'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<c/>"));
+    }
+
+    [Test]
+    public void XPointer_EmptyHref_AddressesTheCurrentDocument()
+    {
+        string result = Expand("<r " + Xi + "><a id='x'/><xi:include xpointer='element(/1/1)'/></r>");
+
+        Assert.That(result, Does.Contain("<a id=\"x\"/><a id=\"x\"/>"));
+    }
+
+    [Test]
+    public void XPointer_IncludingAPartOfADocumentThatIncludesTheDocument_IsALoop()
+    {
+        MemoryResolver resolver = new MemoryResolver()
+            .Add("a.xml", "<a xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='b.xml' xpointer='element(/1)'/></a>")
+            .Add("b.xml", "<b xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='a.xml' xpointer='element(/1)'/></b>");
+
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='a.xml' xpointer='element(/1)'/></r>", resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void XPointer_SelectedNodeInsideASelectedNode_IsIncludedOnce() =>
+        Assert.That(Pointer("xpointer(//q | //r)"), Does.Contain("<q><r/><r k=\"v\"/></q></r>"));
 }
