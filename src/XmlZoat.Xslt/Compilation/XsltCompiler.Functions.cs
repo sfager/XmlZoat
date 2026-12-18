@@ -41,7 +41,7 @@ internal sealed partial class XsltCompiler
         foreach (FunctionLibrary library in new[] { _functions, _useWhenFunctions })
         {
             FunctionLibrary functions = library;
-            Register(functions, "system-property", 1, 1, (a, c) => new SystemPropertyExpression(a[0], c.Snapshot()));
+            Register(functions, "system-property", 1, 1, (a, c) => new SystemPropertyExpression(a[0], c.Snapshot(), c.Level == LanguageLevel.XPath10));
             Register(functions, "function-available", 1, 2, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Function, a[0], a.Length > 1 ? a[1] : null, c.Snapshot(), string.Empty, functions, c.Level));
             Register(functions, "element-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Element, a[0], null, c.Snapshot(), _defaultNamespace, functions, c.Level));
             Register(functions, "type-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Type, a[0], null, c.Snapshot(), string.Empty, functions, c.Level));

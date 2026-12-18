@@ -287,9 +287,11 @@ internal sealed class SystemPropertyExpression : Expression
 {
     private readonly Expression _name;
     private readonly INamespaceResolver _namespaces;
+    private readonly bool _xslt10;
 
-    public SystemPropertyExpression(Expression name, INamespaceResolver namespaces)
+    public SystemPropertyExpression(Expression name, INamespaceResolver namespaces, bool xslt10 = false)
     {
+        _xslt10 = xslt10;
         _name = name;
         _namespaces = namespaces;
     }
@@ -303,7 +305,7 @@ internal sealed class SystemPropertyExpression : Expression
     public override SequenceIterator Iterate(DynamicContext context)
     {
         string key = QNames.Resolve(_name.EvaluateItem(context)?.GetStringValue() ?? string.Empty, _namespaces, string.Empty, "XTDE1390", "system property name");
-        return SequenceIterator.Of(new Item[] { StringValue.Of(Value(key)) });
+        return SequenceIterator.Of(new Item[] { StringValue.Of(_xslt10 && key == "{" + XslNamespaces.Xsl + "}version" ? "1" : Value(key)) });
     }
 
     /// <summary>The value of a system property; the empty string if there is no such property.</summary>

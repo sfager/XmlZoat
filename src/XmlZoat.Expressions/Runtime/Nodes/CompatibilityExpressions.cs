@@ -87,6 +87,9 @@ internal sealed class CompatibilityArgumentExpression : Expression
         /// <summary>Its string value (<c>fn:string</c>).</summary>
         String,
 
+        /// <summary>Its string value as XPath 1.0 writes it (<c>string()</c>): a number never has an exponent.</summary>
+        XPath10String,
+
         /// <summary>An <c>xs:double</c> (<c>fn:number</c>).</summary>
         Double,
     }
@@ -104,7 +107,7 @@ internal sealed class CompatibilityArgumentExpression : Expression
 
     public override SequenceType StaticType => _target switch
     {
-        Target.String => new SequenceType(new AtomicItemType(BuiltInTypes.String), allowsZero: false, allowsMany: false),
+        Target.String or Target.XPath10String => new SequenceType(new AtomicItemType(BuiltInTypes.String), allowsZero: false, allowsMany: false),
         Target.Double => new SequenceType(new AtomicItemType(BuiltInTypes.Double), allowsZero: false, allowsMany: false),
         _ => new SequenceType(ItemType.AnyItem, _allowsZero, allowsMany: false),
     };
@@ -117,7 +120,7 @@ internal sealed class CompatibilityArgumentExpression : Expression
         if (first is null)
         {
             // fn:string and fn:number of the empty sequence are "" and NaN (F&O 1.0 §2.3, §6.2.1).
-            if (_target == Target.String)
+            if (_target == Target.String || _target == Target.XPath10String)
             {
                 return StringValue.Of(string.Empty);
             }
@@ -136,6 +139,8 @@ internal sealed class CompatibilityArgumentExpression : Expression
         {
             case Target.String:
                 return StringValue.Of(first.GetStringValue());
+            case Target.XPath10String:
+                return StringValue.Of(XPath10Conversions.ItemToString(first));
             case Target.Double:
                 return DoubleValue.Of(CompatibilityConversions.Number(first));
             default:

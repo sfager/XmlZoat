@@ -19,6 +19,7 @@ public sealed class XslCompiledTransform
     private readonly CompatibilityProfile _profile;
     private XsltExecutable? _executable;
     private XmlWriterSettings _outputSettings = new();
+    private System.Collections.Generic.IReadOnlyDictionary<string, string> _outputProperties = new System.Collections.Generic.Dictionary<string, string>();
 
     /// <summary>Creates a transform that follows the specification.</summary>
     public XslCompiledTransform()
@@ -70,7 +71,7 @@ public sealed class XslCompiledTransform
         }
 
         settings ??= XsltSettings.Default;
-        var document = new XmlDocument { XmlResolver = null };
+        var document = new XmlDocument { XmlResolver = null, PreserveWhitespace = true };
         document.Load(stylesheet);
         string baseUri = document.BaseURI;
         if (HasScript(document))
@@ -99,7 +100,8 @@ public sealed class XslCompiledTransform
 
         adapter.Loading = false;
         adapter.AllowRuntimeReads = settings.EnableDocumentFunction;
-        _outputSettings = OutputSettingsOf(executable);
+        _outputSettings = BclOutputSettings(document) ?? OutputSettingsOf(executable);
+        _outputProperties = executable.OutputProperties;
         _executable = executable;
     }
 
@@ -117,6 +119,45 @@ public sealed class XslCompiledTransform
     /// <exception cref="NotSupportedException">Always.</exception>
     public void Load(Type compiledStylesheet) =>
         throw new NotSupportedException("A stylesheet precompiled with xsltc.exe cannot be loaded; load the stylesheet source instead.");
+
+    /// <summary>
+    /// The <see cref="XmlWriterSettings"/> the BCL class itself derives from the <c>xsl:output</c> declarations: they are loaded into a stylesheet with no templates,
+    /// so that the settings carry what <c>System.Xml.Xsl.XslCompiledTransform</c> would (output method, indentation, encoding, character maps of CDATA elements).
+    /// </summary>
+    private static XmlWriterSettings? BclOutputSettings(XmlDocument stylesheet)
+    {
+        XmlElement? root = stylesheet.DocumentElement;
+        if (root is null)
+        {
+            return null;
+        }
+
+        var synthetic = new XmlDocument { XmlResolver = null };
+        XmlElement copy = (XmlElement)synthetic.ImportNode(root, false);
+        synthetic.AppendChild(copy);
+        foreach (XmlNode child in root.ChildNodes)
+        {
+            if (child is XmlElement { LocalName: "output", NamespaceURI: "http://www.w3.org/1999/XSL/Transform" } output)
+            {
+                copy.AppendChild(synthetic.ImportNode(output, true));
+            }
+        }
+
+        XmlElement template = synthetic.CreateElement("xsl", "template", "http://www.w3.org/1999/XSL/Transform");
+        template.SetAttribute("match", "/");
+        copy.AppendChild(template);
+        try
+        {
+            var bcl = new System.Xml.Xsl.XslCompiledTransform();
+            using var reader = new XmlNodeReader(synthetic);
+            bcl.Load(reader);
+            return bcl.OutputSettings?.Clone();
+        }
+        catch (System.Xml.Xsl.XsltException)
+        {
+            return null;
+        }
+    }
 
     private static bool HasScript(XmlDocument document) => document.GetElementsByTagName("script", "urn:schemas-microsoft-com:xslt").Count > 0;
 
@@ -271,6 +312,13 @@ public sealed class XslCompiledTransform
         return transformer;
     }
 
+    private XmlWriterSettings BclWriterSettings()
+    {
+        XmlWriterSettings settings = _outputSettings.Clone();
+        settings.CloseOutput = false;
+        return settings;
+    }
+
     private void ToXmlWriter(XdmNode source, XsltArgumentList? arguments, XmlWriter results)
     {
         if (results is null)
@@ -303,6 +351,13 @@ public sealed class XslCompiledTransform
         XsltTransformer transformer = Run(source, arguments);
         try
         {
+            if (_profile == CompatibilityProfile.MatchBcl)
+            {
+                using XmlWriter writer = XmlWriter.Create(results ?? throw new ArgumentNullException(nameof(results)), BclWriterSettings());
+                Interop.WriteDocument(transformer.Transform(source), writer, _outputProperties);
+                return;
+            }
+
             transformer.TransformToWriter(source, results ?? throw new ArgumentNullException(nameof(results)));
         }
         catch (XmlZoatException ex)
@@ -316,6 +371,13 @@ public sealed class XslCompiledTransform
         XsltTransformer transformer = Run(source, arguments);
         try
         {
+            if (_profile == CompatibilityProfile.MatchBcl)
+            {
+                using XmlWriter writer = XmlWriter.Create(results ?? throw new ArgumentNullException(nameof(results)), BclWriterSettings());
+                Interop.WriteDocument(transformer.Transform(source), writer, _outputProperties);
+                return;
+            }
+
             transformer.TransformToStream(source, results ?? throw new ArgumentNullException(nameof(results)));
         }
         catch (XmlZoatException ex)

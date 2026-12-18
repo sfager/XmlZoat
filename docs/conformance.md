@@ -522,3 +522,7 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 | Unknown functions | In 1.0 mode any call in a non-reserved namespace is looked up at run time and is XTDE1425 if no object serves it, only when evaluated. In 2.0 mode only the namespaces of the compile-time `ExtensionObjects` are served, and any other unknown function is still the static error XPST0017. |
 
 **Not done.** `function-available()` returns false for an extension function, because the objects are not known at compile time. Methods with a `params` array, generic methods and overloads that differ only in the type of a parameter are matched in declaration order, not by best fit.
+
+### Slice 5: differential suite, `MatchBcl`, and 1.0 conversions
+
+The differential corpus found three defects in 1.0 mode, fixed here: `xsl:value-of`, attribute value templates and similar places wrote a number with an exponent (`3.6288E6` for 3628800) because they used the XPath 2.0 string form, and now use `string()` of XPath 1.0 §4.2; `system-property('xsl:version')` was `2.0` and is `1` in 1.0 mode; and html output with a 1.0 stylesheet did not default to `indent="yes"` (XSLT 1.0 §16.2). The facade also lost the whitespace-only `xsl:text` in a stylesheet it loaded through a DOM that strips whitespace; it now keeps it. Phase 5b exit: the XSLT 1.0 suite (1,894 of 1,928; the 34 failures are listed by exact id) and the differential suite, whose every difference is in `docs/compatibility.md`.
