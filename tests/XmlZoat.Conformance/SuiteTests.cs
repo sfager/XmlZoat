@@ -39,12 +39,12 @@ public class SuiteTests
     public void XInclude_XInclude10() => Run(RunProfile.XInclude(), "W3C XInclude", "All");
 
     [Test]
-    public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0");
+    public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0", minimumPassed: 4565);
 
     [Test]
-    public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1");
+    public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1", minimumPassed: 4685);
 
-    private static void Run(RunProfile profile, string docSuiteCell, string docFilterCell)
+    private static void Run(RunProfile profile, string docSuiteCell, string docFilterCell, int minimumPassed = 0)
     {
         if (ConformanceRun.SuiteDirectory(profile.Suite) is null)
         {
@@ -63,6 +63,7 @@ public class SuiteTests
         Assert.Multiple(() =>
         {
             Assert.That(report.Applicable, Is.GreaterThan(0), "No applicable tests: check the run profile and the filter.");
+            Assert.That(report.Passed, Is.GreaterThanOrEqualTo(minimumPassed), "Fewer tests pass than the floor for this run; a wildcard in expected-failures.txt hides regressions, so the floor guards them.");
             Assert.That(report.LoadErrors, Is.Empty, "Catalog entries the harness could not read.");
             Assert.That(report.UnexpectedFailures.Select(o => o.Id + ": " + o.Message).Take(50), Is.Empty, "Failures not listed in tests/expected-failures.txt.");
             Assert.That(report.UnexpectedPasses.Select(o => o.Id), Is.Empty, "Passing tests still listed in tests/expected-failures.txt.");

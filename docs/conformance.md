@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 0 | 39410 | 39410 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 0 | 41614 | 41614 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 4565 | 34845 | 34845 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 4685 | 36929 | 36929 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -611,3 +611,24 @@ The W3C XML Schema test suite (XSTS, `github.com/w3c/xsdtests`) is pinned in `te
 | The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. |
 
 Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 41,614 and 121. All fail as "not implemented", all expected. Other suites are unchanged.
+
+## Phase 7, slice 2: schema documents of simple types
+
+`XmlZoat.Schema` now reads a schema document and checks it against the schema component constraints of simple types, so the `schemaTest` entries of the W3C XML Schema suite get a verdict. The entry point is `SchemaChecker.Check` (internal); `XsdEngine` calls it for every `schemaTest`.
+
+**What it checks.** The schema-for-schemas structure of `xs:schema`, `xs:simpleType`, `xs:restriction`, `xs:list`, `xs:union`, the facets, `xs:annotation`, `xs:notation` and top-level `xs:element` and `xs:attribute` declarations of simple type: element order, allowed attributes, ids, QName resolution, name clashes and circular definitions. For simple types it checks the derivation constraints (`final`, list and union item rules, NOTATION rules) and the facets: which facets apply to which primitive type, facet values in the base type's lexical space, length, digit, whiteSpace, bound and `explicitTimezone` consistency against the base type, and that a `pattern` parses.
+
+**What it does not decide.** A schema that uses anything else (complex types, groups, attribute groups, identity constraints, substitution groups, `xs:include`, `xs:import`, `xs:redefine`, `xs:override`, `xs:assertion`, element defaults, `vc:` conditional inclusion, XML 1.1 documents, several documents in one test) reports "not implemented" instead of a guess. A violation found in the parts it does model still makes the schema invalid. Instance tests report "not implemented" until slice 3.
+
+**Decisions to review.**
+
+| Decision | Effect |
+| --- | --- |
+| A dangling `type` on a top-level element or attribute declaration is valid; a dangling `itemType` is valid in XSD 1.0 and invalid in 1.1; a dangling `base` or member type is invalid | This follows the suite's `Missing` tests (XSD 1.0 §5.3, "missing sub-components"). |
+| `xs:NOTATION` may not be the type of an element or attribute or a list item, and a type restricting it needs an `enumeration` of declared notations; it may be a union member | Matches the suite (`simple090` to `simple095`, `particlesZ007`). `simple093` still disagrees (listed below). |
+| Facet values are checked against the nearest built-in ancestor of the base type | Facets that intermediate user-defined types add are not applied to a facet value yet, so a value a user-defined base rejects is accepted. Slice 3 closes this with the validator. |
+| `pattern` values are checked with the F&O regular expression translator | It accepts some forms the XSD pattern dialect rejects (`simple041`, `simple042`). |
+| `xs:anyURI` accepts every string | XSD 1.0 rejects some (`anyURI_a003_1338`); XSD 1.1 accepts all. |
+| `xs:simpleType` `final` rejects `extension` in XSD 1.0 | XSD 1.0 has no such token there. |
+
+**Result.** XSD 1.0: 4,565 of 39,410 applicable tests pass, XSD 1.1: 4,685 of 41,614. Every `schemaTest` the checker decides is right except the four listed in `tests/expected-failures.txt`. The wildcards stay for the rest, so `SuiteTests` now also asserts a floor on the number of passing tests (4,565 and 4,685); raise it with each slice. Other suites are unchanged.

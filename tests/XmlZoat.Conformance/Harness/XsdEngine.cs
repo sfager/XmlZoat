@@ -4,22 +4,28 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Xml.Linq;
+using XmlZoat.Core.Types.Casting;
+using XmlZoat.Schema.Compilation;
 
 namespace XmlZoat.Conformance.Harness;
 
 /// <summary>The outcome an engine reports for an XSD suite test: whether the schema is valid, or the instance is valid against the schema.</summary>
 public sealed class XsdOutcome
 {
-    public XsdOutcome(RunProfile profile, bool valid)
+    public XsdOutcome(RunProfile profile, bool valid, string? detail = null)
     {
         Profile = profile;
         Valid = valid;
+        Detail = detail;
     }
 
     /// <summary>The run, which decides which of the test's expected alternatives applies.</summary>
     public RunProfile Profile { get; }
 
     public bool Valid { get; }
+
+    /// <summary>What the processor found, for failure messages.</summary>
+    public string? Detail { get; }
 }
 
 /// <summary>The files an XSD suite test names, resolved against the directory of its test set.</summary>
@@ -84,7 +90,19 @@ public sealed class XsdEngine : ITestEngine
             return EngineResult.Error("missing-test-file", "The suite does not contain " + string.Join(", ", missing.Select(f => Path.GetFileName(f))) + ".");
         }
 
-        return EngineResult.NotImplemented("The XML Schema processor is not built yet (Phase 7, slices 2 to 8).");
+        if (!files.IsSchemaTest)
+        {
+            return EngineResult.NotImplemented("Instance validation is not built yet (Phase 7, slice 3 onwards).");
+        }
+
+        XsdVersion version = profile.Run == "xsd10" ? XsdVersion.Xsd10 : XsdVersion.Xsd11;
+        SchemaCheckResult check = SchemaChecker.Check(files.SchemaDocuments, version);
+        return check.Outcome switch
+        {
+            SchemaCheckOutcome.Valid => EngineResult.Success(new XsdOutcome(profile, valid: true)),
+            SchemaCheckOutcome.Invalid => EngineResult.Success(new XsdOutcome(profile, valid: false, string.Join("; ", check.Errors.Take(3)))),
+            _ => EngineResult.NotImplemented(string.Join("; ", check.Unsupported)),
+        };
     }
 
     public string? Check(Assertion assertion, EngineResult result, ConformanceTestCase testCase)
@@ -106,6 +124,6 @@ public sealed class XsdEngine : ITestEngine
             return null;
         }
 
-        return "Expected " + expected + " but the " + (XsdTestFiles.Of(testCase).IsSchemaTest ? "schema" : "instance") + " was " + (outcome.Valid ? "valid" : "invalid") + ".";
+        return "Expected " + expected + " but the " + (XsdTestFiles.Of(testCase).IsSchemaTest ? "schema" : "instance") + " was " + (outcome.Valid ? "valid" : "invalid") + "." + (outcome.Detail is null ? string.Empty : " " + outcome.Detail);
     }
 }
