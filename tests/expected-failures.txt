@@ -724,8 +724,6 @@ xslt/xslt20/type-functions/type-functions-0502 | Needs schema import, validation
 xslt/xslt20/type-functions/type-functions-0503 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/type/type-0168a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/type/type-0302 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
-xslt/xslt20/unparsed-entity-uri/unparsed-entity-01 | Unparsed entities of a DTD are not kept by the parser; see docs/conformance.md.
-xslt/xslt20/unparsed-entity-uri/unparsed-entity-02 | Unparsed entities of a DTD are not kept by the parser; see docs/conformance.md.
 xslt/xslt20/unparsed-entity-uri/unparsed-entity-05 | Unparsed entities of a DTD are not kept by the parser; see docs/conformance.md.
 xslt/xslt20/unparsed-entity-uri/unparsed-entity-06 | Unparsed entities of a DTD are not kept by the parser; see docs/conformance.md.
 xslt/xslt20/unparsed-entity-uri/unparsed-entity-11 | Unparsed entities of a DTD are not kept by the parser; see docs/conformance.md.

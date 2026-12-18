@@ -35,6 +35,19 @@ internal static class TreeReplay
             {
                 case NodeKind.Document:
                     sink.StartDocument(tree.DocumentUri);
+                    if (tree.Dtd is { } dtd && sink is IXdmDtdSink dtdSink)
+                    {
+                        foreach (UnparsedEntityInfo entity in dtd.UnparsedEntities.Values)
+                        {
+                            dtdSink.UnparsedEntity(entity);
+                        }
+
+                        foreach (NotationInfo notation in dtd.Notations.Values)
+                        {
+                            dtdSink.Notation(notation);
+                        }
+                    }
+
                     break;
                 case NodeKind.Element:
                     sink.StartElement(tree.NameCode(i), tree.Prefix(i), tree.TypeCode(i));

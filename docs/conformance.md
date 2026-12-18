@@ -8,10 +8,10 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
+| XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
-| W3C XInclude | All | 165 | 5 | 5 | 2026-12-17 |
+| W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -578,3 +578,12 @@ Run: 165 of 170 applicable tests pass (2 more tests than before are not applicab
 - **Facade.** `XIncludeProcessor.Parse` (string) and `Load` (stream and URI overloads), and `XdmNode.ToXml()` (`XdmNodeExtensions`) to serialize a result with the default parameters. The result of `Process` has no other public way out of the library, so the extension is what the CLI uses.
 - **CLI.** `xmlzoat xinclude <input> [-o <output>] [--allow <directory>]... [--no-base-fixup] [--no-lang-fixup]`. Only the input's directory is readable unless `--allow` adds others (design.md Section 6, no access by default). The CLI assembly was named `xmlzoat`, which differs from the facade assembly `XmlZoat` only by case, so on Windows the two outputs overwrote each other and the CLI could not load the facade; it is now `XmlZoat.Cli` with `ToolCommandName` `xmlzoat`.
 - **Not done.** The XPath 1.0 `document()` of `XPathNavigator` does not exist, so XPath 1.0 has no entry point; a parse option on `XdmDocument` (which sits below the XPath engine) is not provided: use `XIncludeProcessor.Parse` and `Load`.
+
+## Phase 6, slice 6: unparsed entities and notations
+
+The parser now keeps the unparsed entities and notations of a document's internal DTD subset in the tree (`TinyTree.Dtd`; internal types `DtdInfo`, `UnparsedEntityInfo`, `NotationInfo`), as the data model requires (XDM 1.0 §6.1.1). They travel through the pipeline on a new internal interface, `IXdmDtdSink`, which a stage implements in addition to `IXdmEventSink`; stages that do not implement it drop them, and `TreeReplay` replays them, so copying a document keeps them. System identifiers are kept as written and resolved against the document's base URI; two declarations are the same if the identifiers as written, and the notation, match, wherever each was declared. External subsets are still never read, and parameter-entity references are still not expanded, so only declarations written in the internal subset are seen.
+
+- **XInclude** (§4.5.7, §4.5.8): the unparsed entities and notations of each included document join the result; the same name declared differently is a fatal error. The harness declares the `unparsed-entities` feature again: `Nist-include-56` passes (it expects the error) and `Nist-include-21` and `-55` pass (the same entity in both documents is not a conflict).
+- **XSLT** `unparsed-entity-uri()` and `unparsed-entity-public-id()` return the identifiers of the entity the context node's document declares, or the empty string. This replaces the "not kept" rows above. `unparsed-entity-uri/unparsed-entity-01` and `-02` now pass; `-05`, `-06`, `-11` and `-50` still fail for reasons not related to this (they stay listed).
+
+Run: W3C XInclude 167 of 172 applicable pass (the 5 failures are the ones in slice 4). XSLT 2.0: 5,532 pass, 766 expected failures. XSLT 1.0, XP20 and XQ10 are unchanged.

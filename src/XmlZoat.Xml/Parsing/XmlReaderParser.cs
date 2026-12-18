@@ -73,6 +73,22 @@ internal static class XmlReaderParser
                 {
                     case XmlNodeType.DocumentType:
                         dtdTypes.AddSubset(reader.Value);
+                        if (sink is IXdmDtdSink dtdSink)
+                        {
+                            var entities = new System.Collections.Generic.List<UnparsedEntityInfo>();
+                            var notations = new System.Collections.Generic.List<NotationInfo>();
+                            DtdDeclarations.Read(reader.Value, baseUri ?? (reader.BaseURI.Length > 0 ? reader.BaseURI : null), entities, notations);
+                            foreach (UnparsedEntityInfo entity in entities)
+                            {
+                                dtdSink.UnparsedEntity(entity);
+                            }
+
+                            foreach (NotationInfo notation in notations)
+                            {
+                                dtdSink.Notation(notation);
+                            }
+                        }
+
                         break;
                     case XmlNodeType.Element:
                         StartElement(reader, sink, dtdTypes);

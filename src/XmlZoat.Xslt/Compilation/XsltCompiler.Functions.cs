@@ -63,7 +63,6 @@ internal sealed partial class XsltCompiler
         Register(_functions, "current-grouping-key", 0, 0, (_, _) => _inPattern ? throw XsltErrors.Error("XTSE1070", "current-grouping-key() cannot be used in a pattern.") : new CurrentGroupingKeyExpression());
         Register(_functions, "generate-id", 0, 1, (a, _) => new GenerateIdExpression(a.Length > 0 ? a[0] : null));
 
-        // The parser does not keep the unparsed entities of a DTD (docs/conformance.md), so no name is declared as one: the result is the zero-length string (XSLT 2.0 §16.6.3).
         Register(_functions, "unparsed-entity-uri", 1, 1, (a, _) => new UnparsedEntityExpression(a[0], "XTDE1370"));
         Register(_functions, "unparsed-entity-public-id", 1, 1, (a, _) => new UnparsedEntityExpression(a[0], "XTDE1380"));
     }

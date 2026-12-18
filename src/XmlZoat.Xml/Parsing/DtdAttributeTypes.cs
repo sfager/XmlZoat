@@ -79,7 +79,7 @@ internal sealed class DtdAttributeTypes
         }
     }
 
-    private static string StripComments(string s)
+    internal static string StripComments(string s)
     {
         if (s.IndexOf("<!--", StringComparison.Ordinal) < 0)
         {
@@ -111,7 +111,7 @@ internal sealed class DtdAttributeTypes
     }
 
     /// <summary>Splits an ATTLIST body (up to its closing <c>&gt;</c>) into tokens; quoted strings and parenthesised enumerations are single tokens.</summary>
-    private static List<string> Tokenize(string s, ref int i)
+    internal static List<string> Tokenize(string s, ref int i)
     {
         var tokens = new List<string>();
         while (i < s.Length)
