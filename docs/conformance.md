@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 35783 | 3627 | 3627 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 36404 | 5210 | 5210 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 35877 | 3533 | 3533 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 36498 | 5116 | 5116 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -706,3 +706,9 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 **Still "not implemented".** `xs:redefine` and `xs:override` (the next slice), which also leave their namespace unloaded; `xsi:schemaLocation` hints.
 
 **Result.** XSD 1.0: 35,783 of 39,410 pass (was 35,433); XSD 1.1: 36,404 of 41,614 (was 36,049). Known wrong verdicts: 90 in 1.0 and 213 in 1.1. The `SuiteTests` floors are 35,750 and 36,370.
+
+## Phase 7, slice 6b: xs:redefine
+
+`xs:redefine` (XSD 1.0 Part 1 §4.2.2) loads its document as an include does, then each redefining child replaces the component of that name in the symbol tables. A reference inside a redefinition to its own name denotes the component it replaces (`Original`), found by the nearest enclosing redefinition of that name, so redefinitions chain through several documents (`stZ033`). A redefinition must restrict or extend itself (`src-redefine.5`); a group or attribute group refers to itself at most once, with `minOccurs` and `maxOccurs` 1 for a group. A redefined group or attribute group with no self-reference must be a valid restriction of its original: that check is not written, so such a schema is "not implemented". Redefining something that does not exist is an error. `xs:override` (XSD 1.1) is still "not implemented".
+
+**Result.** XSD 1.0: 35,877 of 39,410 pass (was 35,783); XSD 1.1: 36,498 of 41,614 (was 36,404). Known wrong verdicts: 90 and 214. The `SuiteTests` floors are 35,840 and 36,460.

@@ -651,6 +651,7 @@ internal sealed partial class SchemaDocumentChecker
             return Resolution.Failed;
         }
 
+        declaration = Original(scope, declaration);
         if (declaration.Name == XsNs + "complexType")
         {
             complex = BuildComplexType(declaration, isTopLevel: true);

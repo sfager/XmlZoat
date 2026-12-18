@@ -129,4 +129,44 @@ public class SchemaAssemblyTests
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
     }
+
+    private const string Xs = "xmlns:xs='http://www.w3.org/2001/XMLSchema'";
+
+    [Test]
+    public void Redefine_SimpleType_RestrictsTheOriginal()
+    {
+        Write("b.xsd", "<xs:schema " + Xs + " targetNamespace='urn:t'><xs:simpleType name='s'><xs:restriction base='xs:int'/></xs:simpleType></xs:schema>");
+        string main = Write("a.xsd", "<xs:schema " + Xs + " xmlns:t='urn:t' targetNamespace='urn:t'><xs:redefine schemaLocation='b.xsd'><xs:simpleType name='s'><xs:restriction base='t:s'><xs:maxInclusive value='9'/></xs:restriction></xs:simpleType></xs:redefine></xs:schema>");
+
+        SchemaCheckResult result = Check(main);
+
+        Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.Valid), string.Join("; ", result.Errors));
+    }
+
+    [Test]
+    public void Redefine_SimpleType_NotBasedOnItself_IsInvalid()
+    {
+        Write("b.xsd", "<xs:schema " + Xs + " targetNamespace='urn:t'><xs:simpleType name='s'><xs:restriction base='xs:int'/></xs:simpleType></xs:schema>");
+        string main = Write("a.xsd", "<xs:schema " + Xs + " targetNamespace='urn:t'><xs:redefine schemaLocation='b.xsd'><xs:simpleType name='s'><xs:restriction base='xs:string'/></xs:simpleType></xs:redefine></xs:schema>");
+
+        Assert.That(Check(main).Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
+    }
+
+    [Test]
+    public void Redefine_OfAMissingComponent_IsInvalid()
+    {
+        Write("b.xsd", "<xs:schema " + Xs + " targetNamespace='urn:t'/>");
+        string main = Write("a.xsd", "<xs:schema " + Xs + " xmlns:t='urn:t' targetNamespace='urn:t'><xs:redefine schemaLocation='b.xsd'><xs:simpleType name='s'><xs:restriction base='t:s'/></xs:simpleType></xs:redefine></xs:schema>");
+
+        Assert.That(Check(main).Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
+    }
+
+    [Test]
+    public void Redefine_Group_WithOneSelfReference_IsValid()
+    {
+        Write("b.xsd", "<xs:schema " + Xs + " targetNamespace='urn:t'><xs:group name='g'><xs:sequence><xs:element name='a'/></xs:sequence></xs:group></xs:schema>");
+        string main = Write("a.xsd", "<xs:schema " + Xs + " xmlns:t='urn:t' targetNamespace='urn:t'><xs:redefine schemaLocation='b.xsd'><xs:group name='g'><xs:sequence><xs:group ref='t:g'/><xs:element name='b'/></xs:sequence></xs:group></xs:redefine></xs:schema>");
+
+        Assert.That(Check(main).Outcome, Is.EqualTo(SchemaCheckOutcome.Valid));
+    }
 }
