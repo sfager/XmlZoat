@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>XmlZoat.Schema</RootNamespace>
+    <!-- Schema compilation is not a hot path: the checker builds small argument arrays once per schema element. -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../XmlZoat.Expressions/XmlZoat.Expressions.csproj" />

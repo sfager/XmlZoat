@@ -1334,6 +1334,12 @@ xinclude/xinclude10/Elliotte-Rusty-Harold/harold-88 | The test fetches a documen
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-90 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 
-# xsd: the W3C XML Schema processor is built in Phase 7 (docs/design.md Section 15); narrow these as its slices land.
-xsd/xsd10/* | Phase 7: the XML Schema processor is not built yet
-xsd/xsd11/* | Phase 7: the XML Schema processor is not built yet
+# xsd: the W3C XML Schema processor is built in Phase 7 (docs/design.md Section 15); narrow these wildcards as its slices land. Tests the processor passes may still match them; SuiteTests keeps a floor on the pass count so a regression does not hide here.
+xsd/xsd10/* | Phase 7: not every schema construct or instance validation is built yet (slices 3 to 8); schema tests the checker cannot decide report "not implemented"
+xsd/xsd11/* | Phase 7: not every schema construct or instance validation is built yet (slices 3 to 8); schema tests the checker cannot decide report "not implemented"
+
+# xsd, slice 2 (schema documents of simple types): the wrong verdicts that remain.
+xsd/xsd10/MS-DataTypes2006-07-15/anyURI_a003_1338/anyURI_a003_1338 | XSD 1.0 rejects an anyURI that starts or ends with a colon; the Core caster accepts every string as XSD 1.1 does (F&O 1.0 §17.1.1 leaves anyURI checking implementation-defined)
+xsd/xsd11/Simple/simple041/simple041.bad.xsd | The pattern translator is the F&O one, which accepts the hyphen range [--z]; the XSD 1.1 pattern facet rejects it
+xsd/xsd11/Simple/simple042/simple042.bad.xsd | The pattern translator is the F&O one, which accepts a hyphen range the XSD 1.1 pattern facet rejects
+xsd/xsd11/Simple/simple093/simple093.xsd | A union that has xs:NOTATION as a member is invalid here, yet the same shape in particlesZ007 is valid; not resolved, to be settled against Part 2 §3.3.19 in slice 3
