@@ -122,8 +122,18 @@ internal sealed class ComplexTypeDefinition
         TargetNamespace = targetNamespace;
     }
 
-    /// <summary><c>xs:anyType</c>: any content, which the validator does not model yet.</summary>
-    public static ComplexTypeDefinition AnyType { get; } = new("anyType", "http://www.w3.org/2001/XMLSchema") { IsAnyType = true, Content = ContentKind.Mixed };
+    /// <summary><c>xs:anyType</c>: mixed content of any elements, processed laxly, and any attributes (XSD 1.1 Part 1 §3.4.7).</summary>
+    public static ComplexTypeDefinition AnyType { get; } = CreateAnyType();
+
+    private static ComplexTypeDefinition CreateAnyType()
+    {
+        var type = new ComplexTypeDefinition("anyType", "http://www.w3.org/2001/XMLSchema") { IsAnyType = true, Content = ContentKind.Mixed };
+        var sequence = new ModelGroup(Compositor.Sequence);
+        sequence.Particles.Add(new Particle(0, Particle.Unbounded, new Wildcard(NamespaceConstraintKind.Any, System.Array.Empty<string>(), ProcessContents.Lax)));
+        type.Particle = new Particle(1, 1, sequence);
+        type.AttributeWildcard = new Wildcard(NamespaceConstraintKind.Any, System.Array.Empty<string>(), ProcessContents.Lax);
+        return type;
+    }
 
     public string? Name { get; }
 
@@ -140,6 +150,9 @@ internal sealed class ComplexTypeDefinition
     public SimpleTypeDefinition? SimpleContent { get; set; }
 
     public List<AttributeUse> Attributes { get; } = new();
+
+    /// <summary>The complete attribute wildcard, or null.</summary>
+    public Wildcard? AttributeWildcard { get; set; }
 
     public bool IsAbstract { get; set; }
 

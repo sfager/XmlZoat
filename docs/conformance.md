@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 33817 | 5593 | 5593 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 34390 | 7224 | 7224 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 35433 | 3977 | 3977 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 36049 | 5565 | 5565 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -680,3 +680,17 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 `XsdRegex.GetSchema(pattern, xsd11)` compiles a `pattern` facet in the XML Schema dialect (XSD 1.1 Part 2 Appendix G), reusing the F&O translator rather than forking it. It differs from the XPath dialect in four ways: `^` and `$` are ordinary characters, back-references and reluctant quantifiers (`*?`) are errors, and the match is anchored to the whole string by the compiled pattern itself. In XSD 1.0 only, a `-` inside a character class must be first, last, escaped or start a subtraction, so `[a-c-1-4]` is an error; XSD 1.1 allows it (`reG26` to `reG33`, `reH19` to `reH21`). `SchemaDocumentChecker` and `SimpleTypeValidator` use it.
 
 **Result.** XSD 1.0: 33,817 of 39,410 pass (was 33,735); XSD 1.1: 34,390 of 41,614 (was 34,323). Known wrong verdicts drop from about 120 to 40 (1.0) and from about 210 to 141 (1.1). The `SuiteTests` floors are 33,800 and 34,380. Left over in `MS-Regex`: `\d` against Ethiopic and Tamil digits (`reS17`, `reS38`, `reT51`, `reZ004v`), which the suite classifies by an older Unicode version than the runtime's, and a few block-name and subtraction edge cases.
+
+## Phase 7, slice 4b-2: wildcards and xs:anyType
+
+`xs:any` and `xs:anyAttribute` are modelled as `Wildcard` (XSD 1.1 Part 1 §3.10). A namespace constraint is a kind (`Any`, `Not`, `Set`) and a set of namespace names, which keeps union and intersection exact: `##other` is `Not {targetNamespace, ""}`, as in both versions of the spec. `xs:anyType` is now a real type (mixed content of `xs:any` processed laxly, and `xs:anyAttribute` laxly), so an element with no `type` validates instead of being "not implemented".
+
+**Content models.** A wildcard is a particle (`CmWildcard`) next to `CmElement`. The matcher steps by name over every particle that accepts it, so an ambiguous model is followed along all its paths. XSD 1.0 still checks Unique Particle Attribution, including element against wildcard and wildcard against wildcard. XSD 1.1 skips it, as Part 1 §3.8.6 no longer has it, and keeps Element Declarations Consistent. An element declaration is preferred to a wildcard when picking the declaration to validate against (§3.4.4).
+
+**Attribute wildcards.** A type's complete wildcard is the intersection of its `xs:anyAttribute` and those of the attribute groups it uses (the local one's `processContents` wins); an extension unions it with its base's (§3.4.2.5.3). A `prohibited` attribute use is not among a type's uses, so a wildcard may still match that attribute, as `test71818` expects.
+
+**Process contents.** `skip` leaves the element's subtree and an attribute unvalidated. `lax` validates against a global declaration if there is one. `strict` needs a declaration: with none, the instance is invalid, unless the document carries `xsi:schemaLocation` or `xsi:noNamespaceSchemaLocation`, which may name the schema that declares it, so the verdict is "not implemented".
+
+**Still "not implemented".** `notNamespace` and `notQName` (XSD 1.1), `xsi:type`, `xsi:nil`, restriction of complex types, identity constraints, substitution groups, `xs:import`, `xs:include`, `xs:redefine`.
+
+**Result.** XSD 1.0: 35,433 of 39,410 pass (was 33,817); XSD 1.1: 36,049 of 41,614 (was 34,390). Known wrong verdicts: 86 in 1.0 and 207 in 1.1, nearly all of them "expected invalid" for derivation checks and identity constraints that come later. The `SuiteTests` floors are 35,400 and 36,040.

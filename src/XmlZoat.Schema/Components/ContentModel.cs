@@ -25,18 +25,39 @@ internal sealed class CmNull : ContentModelNode
     public static readonly CmNull Instance = new();
 }
 
-/// <summary>One element particle. <see cref="Id"/> tells particles apart even when they declare the same element.</summary>
-internal sealed class CmElement : ContentModelNode
+/// <summary>A particle that consumes one element: an element declaration or a wildcard. <see cref="Id"/> tells particles apart.</summary>
+internal abstract class CmParticle : ContentModelNode
 {
-    public CmElement(ElementDeclaration declaration, int id)
+    protected CmParticle(int id)
     {
-        Declaration = declaration;
         Id = id;
     }
 
-    public ElementDeclaration Declaration { get; }
-
     public int Id { get; }
+}
+
+/// <summary>An <c>xs:any</c> particle.</summary>
+internal sealed class CmWildcard : CmParticle
+{
+    public CmWildcard(Wildcard wildcard, int id)
+        : base(id)
+    {
+        Wildcard = wildcard;
+    }
+
+    public Wildcard Wildcard { get; }
+}
+
+/// <summary>One element particle.</summary>
+internal sealed class CmElement : CmParticle
+{
+    public CmElement(ElementDeclaration declaration, int id)
+        : base(id)
+    {
+        Declaration = declaration;
+    }
+
+    public ElementDeclaration Declaration { get; }
 }
 
 internal sealed class CmSequence : ContentModelNode
@@ -102,6 +123,10 @@ internal static class ContentModel
         if (particle.Term is ElementDeclaration element)
         {
             term = new CmElement(element, id++);
+        }
+        else if (particle.Term is Wildcard wildcard)
+        {
+            term = new CmWildcard(wildcard, id++);
         }
         else
         {
@@ -207,18 +232,35 @@ internal static class ContentModel
         }
     }
 
-    /// <summary>The element particle that can consume an element named <paramref name="local"/> in <paramref name="ns"/> next, or null.</summary>
-    public static CmElement? FindFirst(ContentModelNode node, string ns, string local)
+    /// <summary>
+    /// The particle that consumes an element named <paramref name="local"/> in <paramref name="ns"/> next, or null. An
+    /// element declaration is preferred to a wildcard that also matches (XSD 1.1 Part 1 §3.4.4).
+    /// </summary>
+    public static CmParticle? FindFirst(ContentModelNode node, string ns, string local)
+    {
+        CmWildcard? wildcard = null;
+        CmElement? element = FindElement(node, ns, local, ref wildcard);
+        return element ?? (CmParticle?)wildcard;
+    }
+
+    private static CmElement? FindElement(ContentModelNode node, string ns, string local, ref CmWildcard? wildcard)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack();
         switch (node)
         {
             case CmElement element:
                 return element.Declaration.Name == local && element.Declaration.TargetNamespace == ns ? element : null;
+            case CmWildcard w:
+                if (wildcard is null && w.Wildcard.Allows(ns))
+                {
+                    wildcard = w;
+                }
+
+                return null;
             case CmSequence sequence:
                 foreach (ContentModelNode item in sequence.Items)
                 {
-                    CmElement? found = FindFirst(item, ns, local);
+                    CmElement? found = FindElement(item, ns, local, ref wildcard);
                     if (found is not null)
                     {
                         return found;
@@ -234,7 +276,7 @@ internal static class ContentModel
             case CmChoice choice:
                 foreach (ContentModelNode item in choice.Items)
                 {
-                    CmElement? found = FindFirst(item, ns, local);
+                    CmElement? found = FindElement(item, ns, local, ref wildcard);
                     if (found is not null)
                     {
                         return found;
@@ -245,7 +287,7 @@ internal static class ContentModel
             case CmAll all:
                 foreach (ContentModelNode item in all.Items)
                 {
-                    CmElement? found = FindFirst(item, ns, local);
+                    CmElement? found = FindElement(item, ns, local, ref wildcard);
                     if (found is not null)
                     {
                         return found;
@@ -254,19 +296,19 @@ internal static class ContentModel
 
                 return null;
             case CmRepeat repeat:
-                return repeat.Max == 0 ? null : FindFirst(repeat.Inner, ns, local);
+                return repeat.Max == 0 ? null : FindElement(repeat.Inner, ns, local, ref wildcard);
             default:
                 return null;
         }
     }
 
     /// <summary>Every element particle that can come next, for the ambiguity check.</summary>
-    private static void CollectFirst(ContentModelNode node, List<CmElement> into)
+    private static void CollectFirst(ContentModelNode node, List<CmParticle> into)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack();
         switch (node)
         {
-            case CmElement element:
+            case CmParticle element:
                 into.Add(element);
                 break;
             case CmSequence sequence:
@@ -305,18 +347,18 @@ internal static class ContentModel
     }
 
     /// <summary>The model that remains after <paramref name="element"/> has consumed one element; <see cref="CmNull"/> if it cannot.</summary>
-    public static ContentModelNode Step(ContentModelNode node, CmElement element)
+    public static ContentModelNode Step(ContentModelNode node, CmParticle? element, string? ns = null, string? local = null)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack();
         switch (node)
         {
-            case CmElement e:
-                return ReferenceEquals(e, element) ? CmEmpty.Instance : CmNull.Instance;
+            case CmParticle e:
+                return (element is not null ? ReferenceEquals(e, element) : Accepts(e, ns!, local!)) ? CmEmpty.Instance : CmNull.Instance;
             case CmSequence sequence:
                 var alternatives = new List<ContentModelNode>();
                 for (int i = 0; i < sequence.Items.Length; i++)
                 {
-                    ContentModelNode d = Step(sequence.Items[i], element);
+                    ContentModelNode d = Step(sequence.Items[i], element, ns, local);
                     if (d is not CmNull)
                     {
                         var rest = new ContentModelNode[sequence.Items.Length - i];
@@ -336,7 +378,7 @@ internal static class ContentModel
                 var branches = new List<ContentModelNode>();
                 foreach (ContentModelNode item in choice.Items)
                 {
-                    branches.Add(Step(item, element));
+                    branches.Add(Step(item, element, ns, local));
                 }
 
                 return MakeChoice(branches);
@@ -344,7 +386,7 @@ internal static class ContentModel
                 var permutations = new List<ContentModelNode>();
                 for (int i = 0; i < all.Items.Length; i++)
                 {
-                    ContentModelNode d = Step(all.Items[i], element);
+                    ContentModelNode d = Step(all.Items[i], element, ns, local);
                     if (d is not CmNull)
                     {
                         var items = (ContentModelNode[])all.Items.Clone();
@@ -355,7 +397,7 @@ internal static class ContentModel
 
                 return MakeChoice(permutations);
             case CmRepeat repeat:
-                ContentModelNode first = Step(repeat.Inner, element);
+                ContentModelNode first = Step(repeat.Inner, element, ns, local);
                 if (first is CmNull)
                 {
                     return CmNull.Instance;
@@ -370,6 +412,20 @@ internal static class ContentModel
                 return CmNull.Instance;
         }
     }
+
+    /// <summary>Whether a particle consumes an element named <paramref name="local"/> in <paramref name="ns"/>.</summary>
+    private static bool Accepts(CmParticle particle, string ns, string local) => particle switch
+    {
+        CmElement e => e.Declaration.Name == local && e.Declaration.TargetNamespace == ns,
+        CmWildcard w => w.Wildcard.Allows(ns),
+        _ => false,
+    };
+
+    /// <summary>
+    /// The model that remains after an element named <paramref name="local"/> in <paramref name="ns"/>, following every
+    /// particle that accepts it (XSD 1.1 allows an ambiguous model); <see cref="CmNull"/> if none does.
+    /// </summary>
+    public static ContentModelNode StepByName(ContentModelNode node, string ns, string local) => Step(node, null, ns, local);
 
     /// <summary>The union of <paramref name="alternatives"/>, dropping those that match nothing and duplicates.</summary>
     private static ContentModelNode MakeChoice(List<ContentModelNode> alternatives)
@@ -415,7 +471,7 @@ internal static class ContentModel
         const int Limit = 300;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<ContentModelNode>();
-        var first = new List<CmElement>();
+        var first = new List<CmParticle>();
         queue.Enqueue(root);
         seen.Add(KeyOf(root));
         while (queue.Count > 0)
@@ -427,16 +483,15 @@ internal static class ContentModel
             {
                 for (int j = i + 1; j < first.Count; j++)
                 {
-                    ElementDeclaration a = first[i].Declaration;
-                    ElementDeclaration b = first[j].Declaration;
-                    if (first[i].Id != first[j].Id && a.Name == b.Name && a.TargetNamespace == b.TargetNamespace)
+                    string? clash = first[i].Id == first[j].Id ? null : Conflict(first[i], first[j]);
+                    if (clash is not null)
                     {
-                        return a.Name;
+                        return clash;
                     }
                 }
             }
 
-            foreach (CmElement element in first.ToArray())
+            foreach (CmParticle element in first.ToArray())
             {
                 ContentModelNode next = Step(state, element);
 
@@ -448,6 +503,24 @@ internal static class ContentModel
         }
 
         return null;
+    }
+
+    /// <summary>The name two different particles both accept, or null (XSD 1.1 Part 1 §3.8.6 "Unique Particle Attribution").</summary>
+    private static string? Conflict(CmParticle a, CmParticle b)
+    {
+        if (a is CmElement ea && b is CmElement eb)
+        {
+            return ea.Declaration.Name == eb.Declaration.Name && ea.Declaration.TargetNamespace == eb.Declaration.TargetNamespace ? ea.Declaration.Name : null;
+        }
+
+        if (a is CmWildcard wa && b is CmWildcard wb)
+        {
+            return wa.Wildcard.Overlaps(wb.Wildcard) ? "(wildcard)" : null;
+        }
+
+        CmElement element = a as CmElement ?? (CmElement)b;
+        CmWildcard wildcard = a as CmWildcard ?? (CmWildcard)b;
+        return wildcard.Wildcard.Allows(element.Declaration.TargetNamespace) ? element.Declaration.Name : null;
     }
 
     private static string KeyOf(ContentModelNode node)
@@ -468,7 +541,7 @@ internal static class ContentModel
             case CmNull:
                 sb.Append('N');
                 break;
-            case CmElement e:
+            case CmParticle e:
                 sb.Append('e').Append(e.Id);
                 break;
             case CmSequence s:
