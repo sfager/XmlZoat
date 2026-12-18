@@ -31,3 +31,5 @@ XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.TextWriter! writer, System.Co
 XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.Stream! stream) -> void
 XmlZoat.XQuery.XQueryEvaluator.Serialize(System.IO.Stream! stream, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters, System.Threading.CancellationToken cancellationToken) -> void
 XmlZoat.XQuery.XQueryEvaluator.SerializeToString(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? parameters = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> string!
+XmlZoat.XQuery.XQueryOptions.XInclude.get -> XmlZoat.XIncludeOptions?
+XmlZoat.XQuery.XQueryOptions.XInclude.set -> void

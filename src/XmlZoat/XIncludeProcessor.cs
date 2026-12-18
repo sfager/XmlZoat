@@ -1,10 +1,8 @@
 using System;
 using System.IO;
-using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
-using XmlZoat.Core.Trees;
 using XmlZoat.Xml.XInclude;
-using XmlZoat.XPath;
+using XmlZoat.Expressions.Functions;
 
 namespace XmlZoat;
 
@@ -31,25 +29,33 @@ public static class XIncludeProcessor
             throw new ArgumentException("XInclude processing needs a document node.", nameof(document));
         }
 
-        var context = new XIncludeContext(options ?? XIncludeOptions.Default, XPointerXPathEvaluator.Instance);
-        var builder = new TreeBuilder();
-        var guard = new DocumentGuard(builder, document.DocumentUri);
-        string? baseUri = document.Node.Tree.DocumentUri;
-        var filter = new XIncludeFilter(context, guard, baseUri, 0, document.Node.Tree);
-        if (baseUri is not null)
-        {
-            context.Active.Add(XIncludeContext.KeyOf(baseUri, null));
-        }
-
-        TreeReplay.Replay(document.Node, filter);
-        return new XdmNode(NodeItem.Root(builder.Build()));
+        return new XdmNode(NodeItem.Root(XIncludeRunner.Process(document.Node.Tree, options ?? XIncludeOptions.Default, XPointerXPathEvaluator.Instance)));
     }
+
+    /// <summary>Parses <paramref name="xml"/> and expands its inclusions.</summary>
+    /// <param name="xml">The XML text.</param>
+    /// <param name="baseUri">The base URI of the document, against which relative <c>href</c> attributes resolve, or null.</param>
+    /// <param name="options">The options, or null for <see cref="XIncludeOptions.Default"/>, which allows no fetch.</param>
+    /// <exception cref="XmlZoatDynamicException">The text is not well-formed, or a fatal error occurs.</exception>
+    public static XdmNode Parse(string xml, string? baseUri = null, XIncludeOptions? options = null) => Process(XdmDocument.Parse(xml, baseUri), options);
+
+    /// <summary>Reads a document from <paramref name="stream"/>, which is read to the end but not closed, and expands its inclusions.</summary>
+    /// <param name="stream">The stream.</param>
+    /// <param name="baseUri">The base URI of the document, or null.</param>
+    /// <param name="options">The options, or null for <see cref="XIncludeOptions.Default"/>, which allows no fetch.</param>
+    /// <exception cref="XmlZoatDynamicException">The document is not well-formed, or a fatal error occurs.</exception>
+    public static XdmNode Load(Stream stream, string? baseUri, XIncludeOptions? options) => Process(XdmDocument.Load(stream, baseUri), options);
+
+    /// <summary>Reads the document at <paramref name="uri"/> and expands its inclusions. With the default options nothing can be fetched, so this fails; use <see cref="Load(string, XIncludeOptions)"/>.</summary>
+    /// <param name="uri">The absolute URI of the document.</param>
+    /// <exception cref="XmlZoatDynamicException">The document cannot be read, or a fatal error occurs.</exception>
+    public static XdmNode Load(string uri) => Load(uri, null);
 
     /// <summary>Reads the document at <paramref name="uri"/> through the resolver of <paramref name="options"/> and expands its inclusions.</summary>
     /// <param name="uri">The absolute URI of the document.</param>
     /// <param name="options">The options, or null for <see cref="XIncludeOptions.Default"/>, which allows no fetch.</param>
     /// <exception cref="XmlZoatDynamicException">The document cannot be read, or a fatal error occurs.</exception>
-    public static XdmNode Load(string uri, XIncludeOptions? options = null)
+    public static XdmNode Load(string uri, XIncludeOptions? options)
     {
         if (uri is null)
         {

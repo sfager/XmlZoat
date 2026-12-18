@@ -2,7 +2,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <AssemblyName>xmlzoat</AssemblyName>
+    <!-- Not "xmlzoat": that differs from the facade assembly XmlZoat only by case, so on a case-insensitive file system the two outputs overwrite each other. The command is still named xmlzoat when packed as a tool. -->
+    <AssemblyName>XmlZoat.Cli</AssemblyName>
+    <ToolCommandName>xmlzoat</ToolCommandName>
     <PackageId>XmlZoat.Cli</PackageId>
     <RootNamespace>XmlZoat.Cli</RootNamespace>
     <IsPackable>false</IsPackable>
