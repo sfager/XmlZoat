@@ -159,6 +159,12 @@ internal sealed class ComplexTypeDefinition
     /// <summary>The derivation methods this type forbids (<c>final</c>).</summary>
     public DerivationSet Final { get; set; }
 
+    /// <summary>The derivation methods that may not be used to substitute a type derived from this one (<c>block</c>).</summary>
+    public DerivationSet Block { get; set; }
+
+    /// <summary>How this type derives from <see cref="Base"/>.</summary>
+    public ComplexDerivation DerivedBy { get; set; }
+
     /// <summary>The base type when derived by extension.</summary>
     public ComplexTypeDefinition? Base { get; set; }
 
@@ -202,4 +208,12 @@ internal sealed class ElementDeclaration : Term
 
     /// <summary>The <c>block</c> tokens in effect (<c>extension</c>, <c>restriction</c>, <c>substitution</c>).</summary>
     public HashSet<string> Block { get; } = new(System.StringComparer.Ordinal);
+}
+
+/// <summary>How a complex type is derived from its base.</summary>
+internal enum ComplexDerivation : byte
+{
+    None,
+    Extension,
+    Restriction,
 }

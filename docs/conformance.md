@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 37052 | 2358 | 2358 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 37724 | 3890 | 3890 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 37241 | 2169 | 2169 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 37934 | 3680 | 3680 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -729,3 +729,17 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 **Still "not implemented".** `xs:simpleContent` restriction, `xs:openContent`, assertions.
 
 **Result.** XSD 1.0: 37,052 of 39,410 pass (was 35,877); XSD 1.1: 37,724 of 41,614 (was 36,498). Known wrong verdicts: 115 in 1.0 and 234 in 1.1 (up from 90 and 214; the increase is the structural-rule cases above). The `SuiteTests` floors are 37,000 and 37,670.
+
+## Phase 7, slice 8: xsi:type and xsi:nil
+
+**Types by name.** `CompiledSchema` now records the named top-level simple and complex types (the ones left in the symbol table after `xs:redefine`), so `xsi:type` can find them. A complex type remembers how it derives from its base (`DerivedBy`) and its `block` (`Block`, with `blockDefault`).
+
+**xsi:type** (XSD 1.1 Part 1 §3.3.4.3 "Type Derivation OK"). The QName is resolved in the element's scope: the built-in types, the schema's named types and `xs:anyType`. The type must be derived from the declared type: a complex type by walking `Base`, a simple type by `IsValidlyDerivedFrom`. A derivation step is blocked if the element's `block` or the declared type's `block` contains its method (the intermediate types' `block` is not consulted; `combined/005` expects this). An abstract type named is invalid. An element with no declaration, in a wildcard or at the root, is validated against the type `xsi:type` names. A name that no type of the schema has is invalid, unless the document has `xsi:schemaLocation`, which may supply the schema.
+
+**xsi:nil** (§3.3.4.3 clause 3). The value must be a boolean. An element that is not nillable may not carry `xsi:nil` at all, even `xsi:nil="false"` (`nillable00201m2_n`); a nil element has no character or element children and no `fixed` value constraint. The type's attributes are still checked.
+
+**Abstract elements** matched by name in a content model are now invalid (`elemO001`); before, only a root was checked.
+
+**Still "not implemented".** Substitution groups (an abstract head's members), identity constraints, type alternatives.
+
+**Result.** XSD 1.0: 37,241 of 39,410 pass (was 37,052); XSD 1.1: 37,934 of 41,614 (was 37,724). Known wrong verdicts: 120 and 244. The `SuiteTests` floors are 37,200 and 37,890.

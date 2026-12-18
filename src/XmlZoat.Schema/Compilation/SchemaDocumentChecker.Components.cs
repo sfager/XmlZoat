@@ -1337,7 +1337,12 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
-        CheckDerivationTokens(element, "block", "extension", "restriction");
+        DerivationSet blockSet = element.Attribute("block") is not null ? CheckDerivationTokens(element, "block", "extension", "restriction") ?? DerivationSet.None : ParseDerivationTokens((string?)Ctx(element).Root.Attribute("blockDefault") ?? string.Empty, out _) & (DerivationSet.Extension | DerivationSet.Restriction);
+        if (isTopLevel)
+        {
+            type.Block = blockSet;
+        }
+
         if (isTopLevel)
         {
             if (element.Attribute("final") is not null)
@@ -1560,6 +1565,7 @@ internal sealed partial class SchemaDocumentChecker
 
             type.SimpleContent = complexBase.SimpleContent;
             type.Base = complexBase;
+            type.DerivedBy = ComplexDerivation.Extension;
             uses.AddRange(complexBase.Attributes);
         }
         else
@@ -1722,6 +1728,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         type.Base = complexBase;
+        type.DerivedBy = ComplexDerivation.Extension;
         bool ownEmpty = ContentModel.Build(own) is CmEmpty;
         if (complexBase.Content == ContentKind.Simple)
         {

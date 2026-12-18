@@ -19,6 +19,7 @@ namespace XmlZoat.Schema.Validation;
 internal static class InstanceValidator
 {
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
+    private const string SchemaNamespace = "http://www.w3.org/2001/XMLSchema";
 
     /// <summary>Validates the document at <paramref name="path"/>.</summary>
     public static ValidationResult ValidateFile(CompiledSchema schema, string path, XsdVersion version)
@@ -66,6 +67,7 @@ internal static class InstanceValidator
     {
         private readonly CompiledSchema _schema;
         private readonly SimpleTypeValidator _simple;
+        private readonly XsdVersion _version;
         private readonly Stack<Frame> _frames = new();
         private readonly Dictionary<string, XElement> _ids = new(StringComparer.Ordinal);
         private readonly bool _multipleIds;
@@ -78,6 +80,7 @@ internal static class InstanceValidator
         {
             _schema = schema;
             _simple = new SimpleTypeValidator(version);
+            _version = version;
             _checkIdrefs = version == XsdVersion.Xsd10;
             _multipleIds = version != XsdVersion.Xsd10;
         }
@@ -90,14 +93,15 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("The document has no element.");
             }
 
-            if (HasXsiTypeOrNil(root))
-            {
-                return Unknown("xsi:type and xsi:nil are not modelled yet.");
-            }
-
             ElementDeclaration? declaration = _schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
             if (declaration is null)
             {
+                if (root.Attribute(Xsi + "type") is { } rootType)
+                {
+                    ValidationResult? typed = EnterByXsiType(root, rootType.Value);
+                    return typed ?? Finish();
+                }
+
                 // A location hint may name a schema that declares it; hints are not followed yet.
                 return HasXsiAttribute(root)
                     ? Unknown("The element may be declared by a schema named in xsi:schemaLocation.")
@@ -110,6 +114,12 @@ internal static class InstanceValidator
             }
 
             ValidationResult? failure = Enter(root, declaration);
+            return failure ?? Finish();
+        }
+
+        private ValidationResult Finish()
+        {
+            ValidationResult? failure = null;
             while (failure is null && _frames.Count > 0)
             {
                 failure = Advance(_frames.Peek());
@@ -185,18 +195,186 @@ internal static class InstanceValidator
                 return Unknown("The element declaration for " + element.Name.LocalName + " is not modelled yet.");
             }
 
-            if (HasXsiTypeOrNil(element))
+            if (declaration.IsAbstract)
             {
-                return Unknown("xsi:type and xsi:nil are not modelled yet.");
+                return ValidationResult.Invalid("The element " + element.Name.LocalName + " is abstract.");
             }
 
-            if (declaration.SimpleType is { } simpleType)
+            SimpleTypeDefinition? simple = declaration.SimpleType;
+            ComplexTypeDefinition? complex = declaration.ComplexType;
+            if (element.Attribute(Xsi + "type") is { } xsiType)
+            {
+                ValidationResult? failure = ResolveXsiType(element, xsiType.Value, out SimpleTypeDefinition? actualSimple, out ComplexTypeDefinition? actualComplex);
+                if (failure is not null)
+                {
+                    return failure;
+                }
+
+                string? reason = CheckSubstitutable(declaration, simple, complex, actualSimple, actualComplex);
+                if (reason is not null)
+                {
+                    return ValidationResult.Invalid(reason);
+                }
+
+                simple = actualSimple;
+                complex = actualComplex;
+            }
+
+            return EnterTyped(element, declaration, simple, complex);
+        }
+
+        /// <summary>Validates an element that has no declaration but names its type in <c>xsi:type</c> (XSD 1.1 Part 1 §3.3.4.5).</summary>
+        private ValidationResult? EnterByXsiType(XElement element, string typeName)
+        {
+            ValidationResult? failure = ResolveXsiType(element, typeName, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex);
+            return failure ?? EnterTyped(element, null, simple, complex);
+        }
+
+        private ValidationResult? ResolveXsiType(XElement element, string value, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex)
+        {
+            simple = null;
+            complex = null;
+            string qname = value.Trim();
+            int colon = qname.IndexOf(':');
+            string prefix = colon < 0 ? string.Empty : qname.Substring(0, colon);
+            string local = colon < 0 ? qname : qname.Substring(colon + 1);
+            if (local.Length == 0 || (colon >= 0 && prefix.Length == 0) || qname.IndexOf(':', colon + 1 > 0 ? colon + 1 : 0) >= 0)
+            {
+                return ValidationResult.Invalid("xsi:type '" + qname + "' is not a QName.");
+            }
+
+            string? ns = colon < 0 ? element.GetDefaultNamespace().NamespaceName : element.GetNamespaceOfPrefix(prefix)?.NamespaceName;
+            if (ns is null)
+            {
+                return ValidationResult.Invalid("The prefix of xsi:type '" + qname + "' is not bound.");
+            }
+
+            if (ns == SchemaNamespace)
+            {
+                if (BuiltInSimpleTypes.TryGet(local, _version, out simple))
+                {
+                    return null;
+                }
+
+                if (BuiltInSimpleTypes.IsComplexBuiltIn(local))
+                {
+                    complex = ComplexTypeDefinition.AnyType;
+                    return null;
+                }
+            }
+            else
+            {
+                simple = _schema.FindSimpleType(ns, local);
+                complex = simple is null ? _schema.FindComplexType(ns, local) : null;
+                if (simple is not null || complex is not null)
+                {
+                    return null;
+                }
+            }
+
+            return DocumentHasLocationHints(element)
+                ? Unknown("xsi:type '" + qname + "' may be declared by a schema named in xsi:schemaLocation.")
+                : ValidationResult.Invalid("xsi:type '" + qname + "' names no type of the schema.");
+        }
+
+        /// <summary>Whether the type named by <c>xsi:type</c> may stand in for the declared type (XSD 1.1 Part 1 §3.3.4.3 "Type Derivation OK"); null if so.</summary>
+        private static string? CheckSubstitutable(ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex, SimpleTypeDefinition? actualSimple, ComplexTypeDefinition? actualComplex)
+        {
+            HashSet<string>? block = declaration?.Block;
+            if (actualComplex is { IsAbstract: true })
+            {
+                return "The type " + actualComplex.DisplayName + " named by xsi:type is abstract.";
+            }
+
+            if (complex is not null)
+            {
+                if (complex.IsAnyType)
+                {
+                    return null;
+                }
+
+                if (actualComplex is null)
+                {
+                    return "xsi:type names a simple type, but the element has complex type " + complex.DisplayName + ".";
+                }
+
+                for (ComplexTypeDefinition? t = actualComplex; t is not null; t = t.Base)
+                {
+                    if (ReferenceEquals(t, complex))
+                    {
+                        return null;
+                    }
+
+                    ComplexTypeDefinition? parent = t.Base;
+                    if (parent is null)
+                    {
+                        break;
+                    }
+
+                    bool extension = t.DerivedBy == ComplexDerivation.Extension;
+                    if ((block is not null && block.Contains(extension ? "extension" : "restriction")) || (complex.Block & (extension ? DerivationSet.Extension : DerivationSet.Restriction)) != 0)
+                    {
+                        return "The derivation of " + actualComplex.DisplayName + " from " + complex.DisplayName + " is blocked.";
+                    }
+                }
+
+                return "The type " + actualComplex.DisplayName + " named by xsi:type is not derived from " + complex.DisplayName + ".";
+            }
+
+            if (simple is null || actualSimple is null)
+            {
+                return "xsi:type does not name a simple type, which the element's declared type needs.";
+            }
+
+            if (!actualSimple.IsValidlyDerivedFrom(simple))
+            {
+                return "The type named by xsi:type is not derived from the declared type.";
+            }
+
+            return block is not null && block.Contains("restriction") && !ReferenceEquals(actualSimple, simple) ? "The restriction of the declared type is blocked." : null;
+        }
+
+        private ValidationResult? EnterTyped(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
+        {
+            bool nil = false;
+            if (element.Attribute(Xsi + "nil") is { } nilAttribute)
+            {
+                string text = nilAttribute.Value.Trim();
+                if (text is not ("true" or "false" or "1" or "0"))
+                {
+                    return ValidationResult.Invalid("xsi:nil '" + text + "' is not a boolean.");
+                }
+
+                nil = text is "true" or "1";
+                if (declaration is null || !declaration.Nillable)
+                {
+                    // A non-nillable element may not carry xsi:nil at all, even xsi:nil="false" (XSD 1.1 Part 1 §3.3.4.3 clause 3.1).
+                    return ValidationResult.Invalid("The element " + element.Name.LocalName + " is not nillable, so it cannot have xsi:nil.");
+                }
+
+                if (nil && (declaration is null || !declaration.Nillable))
+                {
+                    return ValidationResult.Invalid("The element " + element.Name.LocalName + " is not nillable.");
+                }
+
+                if (nil && declaration!.Fixed is not null)
+                {
+                    return ValidationResult.Invalid("A nil element " + element.Name.LocalName + " cannot have a fixed value constraint.");
+                }
+            }
+
+            if (simple is not null)
             {
                 ValidationResult? attributeFailure = CheckAttributes(element, null);
-                return attributeFailure ?? ValidateSimpleContent(element, simpleType, declaration.Default, declaration.Fixed);
+                if (attributeFailure is not null)
+                {
+                    return attributeFailure;
+                }
+
+                return nil ? CheckNilEmpty(element) : ValidateSimpleContent(element, simple, declaration?.Default, declaration?.Fixed);
             }
 
-            ComplexTypeDefinition type = declaration.ComplexType!;
+            ComplexTypeDefinition type = complex!;
             if (type.IsAbstract)
             {
                 return ValidationResult.Invalid("The type " + type.DisplayName + " is abstract.");
@@ -206,6 +384,11 @@ internal static class InstanceValidator
             if (failure is not null)
             {
                 return failure;
+            }
+
+            if (nil)
+            {
+                return CheckNilEmpty(element);
             }
 
             switch (type.Content)
@@ -229,11 +412,24 @@ internal static class InstanceValidator
                         }
                     }
 
-                    return ValidateSimpleContent(element, type.SimpleContent!, declaration.Default, declaration.Fixed);
+                    return ValidateSimpleContent(element, type.SimpleContent!, declaration?.Default, declaration?.Fixed);
                 default:
                     _frames.Push(new Frame(element, type, type.Model ??= ContentModel.Build(type.Particle)));
                     return null;
             }
+        }
+
+        private static ValidationResult? CheckNilEmpty(XElement element)
+        {
+            for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+            {
+                if (n is XElement || n is XText)
+                {
+                    return ValidationResult.Invalid("The nil element " + element.Name.LocalName + " has content.");
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Validates an element a wildcard matched, as its {process contents} says (XSD 1.1 Part 1 §3.10.4).</summary>
@@ -252,16 +448,21 @@ internal static class InstanceValidator
 
             if (wildcard.ProcessContents == ProcessContents.Strict)
             {
-                if (HasXsiTypeOrNil(element) || DocumentHasLocationHints(element))
+                if (element.Attribute(Xsi + "type") is { } strictType)
                 {
-                    return Unknown("xsi:type, xsi:nil or a schema location hint may decide this element.");
+                    return EnterByXsiType(element, strictType.Value);
+                }
+
+                if (DocumentHasLocationHints(element))
+                {
+                    return Unknown("A schema location hint may decide this element.");
                 }
 
                 return ValidationResult.Invalid("No element declaration for " + element.Name + ", which a strict wildcard needs.");
             }
 
             // Lax without a declaration: the element and its content are not assessed, unless xsi:type names a type.
-            return HasXsiTypeOrNil(element) ? Unknown("xsi:type and xsi:nil are not modelled yet.") : null;
+            return element.Attribute(Xsi + "type") is { } laxType ? EnterByXsiType(element, laxType.Value) : null;
         }
 
         private ValidationResult? Advance(Frame frame)
