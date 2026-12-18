@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
-| W3C XInclude | All | 0 | 172 | 172 | 2026-12-17 |
+| W3C XInclude | All | 81 | 91 | 91 | 2026-12-17 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -534,3 +534,21 @@ The W3C XInclude suite (2006-09-27 release, with the errata tests) is a zip on w
 - `type="error"` expects any error; `type="success"` expects the document named by `output`; `type="optional"` accepts either (the suite has none).
 - 2 tests need the `unexpanded-entities` feature, which the `XmlReader` front end cannot provide (it expands external entities). They are not applicable until the custom parser of Phase 10.
 - The processor does not exist yet, so the 172 applicable tests are covered by one wildcard line in `tests/expected-failures.txt`. Slice 2 replaces it with exact ids.
+
+## Phase 6, slice 2: the XInclude core
+
+`XIncludeProcessor.Process` and `Load` (XInclude 1.0, 2nd edition) are an event stage that captures each `xi:include` element, then replaces it by the included resource or its `xi:fallback`. Included documents and fallbacks are replayed through a nested filter, so inclusions nest; nesting is bounded by `XIncludeOptions.MaxInclusionDepth` (default 64) and a loop is detected on the resolved URI. XInclude 1.0 gives its errors no codes, so XmlZoat raises `XmlZoatDynamicException` with names in the XInclude namespace: `FatalError`, `ResourceError` (a resource error that has no fallback) and `NotSupported`.
+
+Implemented: `parse="xml"` and `parse="text"`; `encoding` (with XML Appendix F detection and byte order mark handling per errata PEX6); `href` resolution against `xml:base`; `accept` and `accept-language` (validated per errata PEX11 and passed to the resolver); fallback only when needed (errata PEX1); a result that is not one well-formed document is fatal.
+
+Run: 81 of 172 applicable tests pass. The 91 failures are listed by exact id in `tests/expected-failures.txt`:
+
+| Reason | Tests | Delivered by |
+| --- | --- | --- |
+| `xpointer` attribute (raises `NotSupported`) | see list | slice 3 |
+| Base URI and language fixup (`xml:base`, `xml:lang` on included elements) | see list | slice 4 |
+| Unparsed entity and notation conflict check (`Nist-include-56`) | 1 | slice 4 |
+| `harold-79`: EBCDIC text needs a code page encoding, which net8.0 lacks without a dependency the design forbids | 1 | not planned |
+| `harold-87` to `harold-90`: fetch from www.cafeconleche.org; the run allows only the suite directory | 4 | not planned |
+
+Layering note for slice 3: design.md puts XInclude in `XmlZoat.Xml` but the `xpointer()` scheme runs on the XPath engine in a higher layer, so the processor will take an optional evaluator for the scheme that the facade registers.

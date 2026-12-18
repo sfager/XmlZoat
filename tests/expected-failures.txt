@@ -1329,5 +1329,95 @@ xslt/xslt10/xml-version/xml-version-008 | The XML parser reads XML 1.0 only and 
 xslt/xslt10/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
 xslt/xslt10/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
 
-# xinclude: the processor is Phase 6, slice 2. Replace this wildcard with exact ids as tests start to pass.
-xinclude/xinclude10/* | The XInclude processor is not built yet (Phase 6, slice 2)
+# xinclude: tests that fail until the slice that delivers the missing feature (docs/conformance.md, Phase 6).
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-01 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-02 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-03 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-04 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-05 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-06 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-07 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-08 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-09 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-10 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-11 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-12 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-18 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-20 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-21 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-22 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-27 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-28 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-29 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-32 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-34 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-35 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-36 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-40 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-41 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-42 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-55 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-57 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-59 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-60 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-63 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-64 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-65 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-66 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-67 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-68 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-72 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-73 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79 | EBCDIC needs a code page encoding, which net8.0 does not include without a runtime dependency (design.md Section 1: no dependencies beyond System.Memory, System.Buffers and System.Collections.Immutable)
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-87 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-88 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-90 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-92 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-93 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-95 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Elliotte-Rusty-Harold/harold-96 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/FourThought/FourThought-include-01 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/FourThought/FourThought-include-02 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/FourThought/FourThought-include-04 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/FourThought/FourThought-include-05 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/FourThought/FourThought-include-06 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/FourThought/FourThought-include-07 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/LTG--Edinburgh-Univ/eduni-1 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/LTG--Edinburgh-Univ/eduni-2 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/LTG--Edinburgh-Univ/eduni-3 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-01 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-02 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-04 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-09 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-10 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-16 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-17 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-18 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-19 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-20 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-21 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-22 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-26 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-27 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-28 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-29 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-30 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-31 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-34 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-35 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-36 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-37 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-38 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-50 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-51 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-52 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/NIST/Nist-include-55 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/Nist-include-56 | Unparsed entity and notation conflict check is Phase 6, slice 4
+xinclude/xinclude10/NIST/nist-include-39 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/NIST/nist-include-40 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Redhat/imaq-include-xml-01 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Redhat/imaq-include-xml-02 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Redhat/imaq-include-xml-03 | The xpointer attribute (shorthand, element() and xpointer() schemes) is Phase 6, slice 3
+xinclude/xinclude10/Redhat/imaq-include-xml-04 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
+xinclude/xinclude10/Redhat/imaq-pex1-01 | Base URI and language fixup (xml:base and xml:lang on included elements) is Phase 6, slice 4
