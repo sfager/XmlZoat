@@ -124,6 +124,34 @@ public sealed class RunProfile
         new("xinclude", "xinclude10", "W3C XInclude 1.0", Array.Empty<string>(), new[] { "xpointer-scheme", "lang-fixup", "unparsed-entities" }, new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal));
 
     /// <summary>
+    /// The W3C XML Schema test suite (XSTS) for XSD 1.0 (<c>xsd10</c>) or XSD 1.1 (<c>xsd11</c>). A test applies if every
+    /// <c>version</c> attribute on it and its ancestors names a token this run supports (any one of the tokens suffices), and its
+    /// status in the suite is <c>accepted</c> or <c>stable</c> (or none is recorded): the suite itself marks <c>queried</c>, <c>disputed-spec</c>,
+    /// <c>disputed-test</c> and <c>submitted</c> tests as not yet agreed to be correct. The tokens are the language version, the
+    /// Unicode version of the regular-expression tests (XSD 1.0 uses Unicode 4.0.0, XSD 1.1 uses 6.0.0) and, for 1.1, full XPath 2.0 in
+    /// type alternatives: XmlZoat compiles them through the shared XPath 2.0 engine (design.md Section 7), so it does not run the tests
+    /// that expect the restricted subset to be rejected.
+    /// </summary>
+    public static RunProfile Xsd(string run)
+    {
+        string[] tokens = run switch
+        {
+            "xsd10" => new[] { "1.0", "Unicode_4.0.0" },
+            "xsd11" => new[] { "1.1", "Unicode_6.0.0", "full-xpath-in-CTA" },
+            _ => throw new ArgumentException("Unknown XSD run " + run, nameof(run)),
+        };
+        var other = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal)
+        {
+            ["xsd-version"] = v => Array.IndexOf(tokens, v) >= 0,
+            ["xsd-status"] = v => v is "accepted" or "stable" or "unrecorded",
+        };
+        return new RunProfile("xsd", run, "W3C XML Schema " + (run == "xsd10" ? "1.0" : "1.1"), Array.Empty<string>(), Array.Empty<string>(), other);
+    }
+
+    /// <summary>Whether the run's dependency check of type <paramref name="type"/> (for example <c>xsd-version</c>) accepts the single token <paramref name="token"/>.</summary>
+    public bool Accepts(string type, string token) => _otherDependencies.TryGetValue(type, out Func<string, bool>? check) && check(token);
+
+    /// <summary>
     /// Returns <see langword="null"/> if the test applies to this run, or the first dependency that
     /// excludes it. A test-case spec dependency replaces the test-set one; other dependencies combine.
     /// </summary>

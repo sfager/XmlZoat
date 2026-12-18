@@ -190,3 +190,49 @@ public sealed class XIncludeOutputAssertion : Assertion
     /// <summary>The absolute path of the expected result document, or <see langword="null"/> if the test names none.</summary>
     public string? ExpectedFile { get; }
 }
+
+/// <summary>One <c>expected</c> element of an XSD suite test: a validity outcome that holds when the run supports every token of <see cref="Tokens"/> (none: always).</summary>
+public sealed class XsdExpectation
+{
+    public XsdExpectation(IReadOnlyList<string> tokens, string validity)
+    {
+        Tokens = tokens;
+        Validity = validity;
+    }
+
+    /// <summary>The <c>version</c> tokens, all of which the run must support (the suite's rule for <c>expected</c>, unlike elsewhere).</summary>
+    public IReadOnlyList<string> Tokens { get; }
+
+    /// <summary><c>valid</c>, <c>invalid</c> or <c>indeterminate</c> (the outcome is implementation-defined, so either is accepted).</summary>
+    public string Validity { get; }
+}
+
+/// <summary>
+/// The XSD suite's expected outcome: for a schema test whether the schema documents form a valid schema, for an instance test whether
+/// the instance is valid against it. The outcome can depend on the version, so the alternatives are kept and one is chosen per run.
+/// </summary>
+public sealed class XsdValidityAssertion : Assertion
+{
+    public XsdValidityAssertion(IReadOnlyList<XsdExpectation> alternatives) => Alternatives = alternatives;
+
+    public IReadOnlyList<XsdExpectation> Alternatives { get; }
+
+    /// <summary>
+    /// The outcome for <paramref name="profile"/>: the first alternative whose tokens the run supports, else the one with no tokens.
+    /// <see langword="null"/> if neither exists.
+    /// </summary>
+    public string? ExpectedFor(RunProfile profile)
+    {
+        foreach (XsdExpectation e in Alternatives)
+        {
+            if (e.Tokens.Count > 0 && e.Tokens.All(t => profile.Accepts("xsd-version", t)))
+            {
+                return e.Validity;
+            }
+        }
+
+        return Alternatives.FirstOrDefault(e => e.Tokens.Count == 0)?.Validity;
+    }
+
+    public override string ToString() => string.Join(", ", Alternatives.Select(a => (a.Tokens.Count == 0 ? string.Empty : string.Join(" ", a.Tokens) + ":") + a.Validity));
+}

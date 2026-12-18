@@ -10,7 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
+| W3C XML Schema | 1.0 | 0 | 39410 | 39410 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 0 | 41614 | 41614 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -587,3 +588,26 @@ The parser now keeps the unparsed entities and notations of a document's interna
 - **XSLT** `unparsed-entity-uri()` and `unparsed-entity-public-id()` return the identifiers of the entity the context node's document declares, or the empty string. This replaces the "not kept" rows above. `unparsed-entity-uri/unparsed-entity-01` and `-02` now pass; `-05`, `-06`, `-11` and `-50` still fail for reasons not related to this (they stay listed).
 
 Run: W3C XInclude 167 of 172 applicable pass (the 5 failures are the ones in slice 4). XSLT 2.0: 5,532 pass, 766 expected failures. XSLT 1.0, XP20 and XQ10 are unchanged.
+
+## Phase 7, slice 1: the XML Schema suite and its harness
+
+The W3C XML Schema test suite (XSTS, `github.com/w3c/xsdtests`) is pinned in `tests/suites.json` by commit and fetched by `eng/fetch-suites.ps1` like the QT3 and XSLT suites (about 190 MB on disk). The driver is `XsdCatalogReader` and `XsdEngine` in `tests/XmlZoat.Conformance/Harness`; there is no schema processor yet, so every applicable test fails as "not implemented" and `expected-failures.txt` lists both runs with a wildcard. Later Phase 7 slices narrow it.
+
+**What a test is.** `suite.xml` lists 93 test set files. Each `schemaTest` (do these schema documents form a valid schema?) and each `instanceTest` (is this instance valid against the group's schema?) is one test, with the id `xsd/<run>/<test set>/<group>/<test>`. Five test set names occur twice (`Assert`, `CTA`, `TargetNS`, `VC`, `Zone`); the second contributor's name is appended (for example `Assert-ibm`). 55 groups have instances but no `schemaTest`: their instances name the schema through `xsi:schemaLocation`.
+
+**Runs.** `xsd10` and `xsd11` share one catalog. A test applies to a run only if every `version` attribute on it and on its test set, group and suite names a token the run supports (any one token of a list is enough), and its recorded status is `accepted` or `stable` or none is recorded. The expected outcome is chosen per run: the `expected` element whose tokens the run supports (all of them), else the one without tokens; `indeterminate` accepts either outcome.
+
+| Run | Tokens it supports |
+| --- | --- |
+| `xsd10` | `1.0`, `Unicode_4.0.0` |
+| `xsd11` | `1.1`, `Unicode_6.0.0`, `full-xpath-in-CTA` |
+
+**Decisions to review.**
+
+| Decision | Effect |
+| --- | --- |
+| Tests whose status is `queried` (57 in 1.1), `submitted` (12) or `disputed-test` (1) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
+| Type alternatives use full XPath 2.0 (`full-xpath-in-CTA`) | Design Section 7 compiles them with the shared XPath 2.0 engine; the tests that expect the restricted subset to be rejected (`restricted-xpath-in-CTA`) are not applicable. |
+| The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. |
+
+Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 41,614 and 121. All fail as "not implemented", all expected. Other suites are unchanged.

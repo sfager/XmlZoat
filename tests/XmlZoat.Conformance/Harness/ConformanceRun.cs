@@ -45,7 +45,12 @@ public static class ConformanceRun
     }
 
     /// <summary>The catalog file of a suite, relative to its directory; the same as <c>catalog</c> in tests/suites.json.</summary>
-    public static string CatalogFile(string suite) => suite == "xinclude" ? Path.Combine("XIncl20060927", "testdescr.xml") : "catalog.xml";
+    public static string CatalogFile(string suite) => suite switch
+    {
+        "xinclude" => Path.Combine("XIncl20060927", "testdescr.xml"),
+        "xsd" => "suite.xml",
+        _ => "catalog.xml",
+    };
 
     /// <summary>Runs one suite/run pair and writes its reports.</summary>
     public static RunReport Execute(RunProfile profile, ITestEngine engine, string docSuiteCell, string docFilterCell)
@@ -60,6 +65,7 @@ public static class ConformanceRun
             {
                 "qt3" => CatalogReader.LoadQt3(catalogPath),
                 "xinclude" => CatalogReader.LoadXInclude(catalogPath),
+                "xsd" => XsdCatalogReader.Load(catalogPath),
                 _ => CatalogReader.LoadXslt(catalogPath),
             };
         })).Value;

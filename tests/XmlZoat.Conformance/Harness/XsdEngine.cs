@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Xml.Linq;
+
+namespace XmlZoat.Conformance.Harness;
+
+/// <summary>The outcome an engine reports for an XSD suite test: whether the schema is valid, or the instance is valid against the schema.</summary>
+public sealed class XsdOutcome
+{
+    public XsdOutcome(RunProfile profile, bool valid)
+    {
+        Profile = profile;
+        Valid = valid;
+    }
+
+    /// <summary>The run, which decides which of the test's expected alternatives applies.</summary>
+    public RunProfile Profile { get; }
+
+    public bool Valid { get; }
+}
+
+/// <summary>The files an XSD suite test names, resolved against the directory of its test set.</summary>
+public sealed class XsdTestFiles
+{
+    private XsdTestFiles(bool isSchemaTest, IReadOnlyList<string> schemaDocuments, string? instanceDocument)
+    {
+        IsSchemaTest = isSchemaTest;
+        SchemaDocuments = schemaDocuments;
+        InstanceDocument = instanceDocument;
+    }
+
+    /// <summary>A schema test checks the schema; an instance test validates an instance.</summary>
+    public bool IsSchemaTest { get; }
+
+    /// <summary>
+    /// The schema documents of the group's <c>schemaTest</c>, in order; empty for the few groups that have none, whose instances
+    /// find their schema through <c>xsi:schemaLocation</c>. A schema document referenced by others (<c>xs:include</c>,
+    /// <c>xs:import</c>, <c>xs:redefine</c>, <c>xs:override</c>) is listed too, so a processor can load all of them.
+    /// </summary>
+    public IReadOnlyList<string> SchemaDocuments { get; }
+
+    /// <summary>The instance document of an instance test.</summary>
+    public string? InstanceDocument { get; }
+
+    /// <summary>Every referenced file, for checking that the suite contains it.</summary>
+    public IEnumerable<string> All => InstanceDocument is null ? SchemaDocuments : SchemaDocuments.Concat(new[] { InstanceDocument });
+
+    /// <summary>Resolves the files of <paramref name="testCase"/>.</summary>
+    public static XsdTestFiles Of(ConformanceTestCase testCase)
+    {
+        XElement test = testCase.Element;
+        bool isSchemaTest = test.Name.LocalName == "schemaTest";
+        XElement? schemaTest = isSchemaTest ? test : test.Parent?.ElementNamed("schemaTest");
+        List<string> schemas = schemaTest is null
+            ? new List<string>()
+            : schemaTest.ElementsNamed("schemaDocument").Select(d => Resolve(testCase.BaseDirectory, d)).ToList();
+        string? instance = isSchemaTest ? null : test.ElementNamed("instanceDocument") is { } d2 ? Resolve(testCase.BaseDirectory, d2) : null;
+        return new XsdTestFiles(isSchemaTest, schemas, instance);
+    }
+
+    private static string Resolve(string directory, XElement reference)
+    {
+        string href = (string?)reference.Attributes().FirstOrDefault(a => a.Name.LocalName == "href") ?? string.Empty;
+        return Path.GetFullPath(Path.Combine(directory, Uri.UnescapeDataString(href)));
+    }
+}
+
+/// <summary>
+/// Adapter for the W3C XML Schema test suite. It resolves the test's files and checks the suite contains them. The schema
+/// processor itself arrives in Phase 7 (docs/design.md Section 15), and until then every test that has its files reports
+/// "not implemented"; each later slice replaces that with a call into the processor.
+/// </summary>
+public sealed class XsdEngine : ITestEngine
+{
+    public EngineResult Execute(ConformanceTestCase testCase, RunProfile profile, CancellationToken cancellationToken)
+    {
+        XsdTestFiles files = XsdTestFiles.Of(testCase);
+        string[] missing = files.All.Where(f => !File.Exists(f)).ToArray();
+        if (missing.Length > 0)
+        {
+            return EngineResult.Error("missing-test-file", "The suite does not contain " + string.Join(", ", missing.Select(f => Path.GetFileName(f))) + ".");
+        }
+
+        return EngineResult.NotImplemented("The XML Schema processor is not built yet (Phase 7, slices 2 to 8).");
+    }
+
+    public string? Check(Assertion assertion, EngineResult result, ConformanceTestCase testCase)
+    {
+        if (assertion is not XsdValidityAssertion validity || result.Value is not XsdOutcome outcome)
+        {
+            return "Unexpected assertion " + assertion + " or result.";
+        }
+
+        string? expected = validity.ExpectedFor(outcome.Profile);
+        if (expected is null)
+        {
+            return "The test has no expected outcome for " + outcome.Profile.Description + ".";
+        }
+
+        // "indeterminate": the specification leaves the outcome to the implementation, so either one is correct.
+        if (expected == "indeterminate" || (expected == "valid") == outcome.Valid)
+        {
+            return null;
+        }
+
+        return "Expected " + expected + " but the " + (XsdTestFiles.Of(testCase).IsSchemaTest ? "schema" : "instance") + " was " + (outcome.Valid ? "valid" : "invalid") + ".";
+    }
+}
