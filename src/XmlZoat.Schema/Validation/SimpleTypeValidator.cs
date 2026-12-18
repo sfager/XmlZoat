@@ -257,7 +257,7 @@ internal sealed class SimpleTypeValidator
         }
     }
 
-    private static string? CheckPatterns(FacetSet f, string s)
+    private string? CheckPatterns(FacetSet f, string s)
     {
         if (f.Patterns.Count == 0)
         {
@@ -266,7 +266,7 @@ internal sealed class SimpleTypeValidator
 
         foreach (string pattern in f.Patterns)
         {
-            Match m = XsdRegex.Get("^(" + pattern + ")$", string.Empty).Regex.Match(s);
+            Match m = XsdRegex.GetSchema(pattern, _version != XsdVersion.Xsd10).Regex.Match(s);
             if (m.Success && m.Length == s.Length)
             {
                 return null;

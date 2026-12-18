@@ -61,6 +61,40 @@ internal sealed class XsdRegex
         return created;
     }
 
+    /// <summary>
+    /// Compiles a <c>pattern</c> facet value in the XML Schema dialect (XSD 1.1 Part 2 Appendix G), which differs from
+    /// the XPath dialect: <c>^</c> and <c>$</c> are ordinary characters, and back-references and reluctant quantifiers
+    /// are errors. The result matches only a whole string. Raises FORX0002 for a bad pattern.
+    /// </summary>
+    public static XsdRegex GetSchema(string pattern, bool xsd11)
+    {
+        string key = "\u0001schema\0" + pattern;
+        if (Cache.TryGetValue(key, out XsdRegex? cached))
+        {
+            return cached;
+        }
+
+        var translator = new Translator(pattern, false, false, false, false, schema: true) { StrictHyphens = !xsd11 };
+        string translated = "\\A(?:" + translator.Translate() + ")\\z";
+        XsdRegex created;
+        try
+        {
+            created = new XsdRegex(new NetRegex(translated, NetRegexOptions.CultureInvariant, MatchTimeout), translator.GroupCount);
+        }
+        catch (ArgumentException ex)
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FORX0002, "The regular expression '" + pattern + "' is not valid: " + ex.Message);
+        }
+
+        if (Cache.Count >= CacheLimit)
+        {
+            Cache.Clear();
+        }
+
+        Cache[key] = created;
+        return created;
+    }
+
     private static XsdRegex Create(string pattern, string flags)
     {
         bool dotAll = false, multiline = false, ignoreCase = false, extended = false;
@@ -108,12 +142,18 @@ internal sealed class XsdRegex
         private int _groupsOpened;
         private readonly System.Collections.Generic.HashSet<int> _closedGroups = new();
 
-        public Translator(string pattern, bool dotAll, bool multiline, bool ignoreCase, bool extended)
+        private readonly bool _schema;
+
+        /// <summary>XSD 1.0 only: a hyphen inside a character class must be first, last or escaped.</summary>
+        public bool StrictHyphens { get; init; }
+
+        public Translator(string pattern, bool dotAll, bool multiline, bool ignoreCase, bool extended, bool schema = false)
         {
             _p = extended ? StripWhitespace(pattern) : pattern;
             _dotAll = dotAll;
             _multiline = multiline;
             _ignoreCase = ignoreCase;
+            _schema = schema;
         }
 
         public int GroupCount => _groupsOpened;
@@ -235,6 +275,11 @@ internal sealed class XsdRegex
 
             if (_pos < _p.Length && _p[_pos] == '?')
             {
+                if (_schema)
+                {
+                    throw Error("reluctant quantifiers are not part of the XML Schema dialect");
+                }
+
                 q += "?";
                 _pos++;
             }
@@ -314,10 +359,20 @@ internal sealed class XsdRegex
                     _pos++;
                     return Emit(_dotAll ? CodePointSet.Universe() : CodePointSet.Universe().Subtract(NewlineSet()));
                 case '^':
+                    if (_schema)
+                    {
+                        return Literal(_p[_pos++]);
+                    }
+
                     _pos++;
                     // In multi-line mode ^ also matches after a newline, but not after one that ends the input (F&O 1.0 §7.6.1.1, flag 'm').
                     return _multiline ? "(?:\\A|(?<=\\n)(?=[\\s\\S]))" : "\\A";
                 case '$':
+                    if (_schema)
+                    {
+                        return Literal(_p[_pos++]);
+                    }
+
                     _pos++;
                     return _multiline ? "(?![^\\n])" : "\\z";
                 case '\\':
@@ -373,6 +428,11 @@ internal sealed class XsdRegex
             char e = _p[_pos];
             if (e >= '1' && e <= '9')
             {
+                if (_schema)
+                {
+                    throw Error("back-references are not part of the XML Schema dialect");
+                }
+
                 return ParseBackReference();
             }
 
@@ -601,6 +661,11 @@ internal sealed class XsdRegex
                 if (c == '[')
                 {
                     throw Error("'[' must be escaped inside a character class");
+                }
+
+                if (StrictHyphens && c == '-' && !first && _pos + 1 < _p.Length && _p[_pos + 1] != ']' && !(_p[_pos + 1] == '-' && _pos + 2 < _p.Length && _p[_pos + 2] == '['))
+                {
+                    throw Error("a '-' inside a character class must be first, last or escaped");
                 }
 
                 // A leading '-' or one just before ']' is a literal hyphen.
