@@ -1328,3 +1328,6 @@ xslt/xslt10/xml-version/xml-version-007 | The XML parser reads XML 1.0 only and 
 xslt/xslt10/xml-version/xml-version-008 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
 xslt/xslt10/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
 xslt/xslt10/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
+
+# xinclude: the processor is Phase 6, slice 2. Replace this wildcard with exact ids as tests start to pass.
+xinclude/xinclude10/* | The XInclude processor is not built yet (Phase 6, slice 2)

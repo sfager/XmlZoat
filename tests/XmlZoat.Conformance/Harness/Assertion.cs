@@ -178,3 +178,15 @@ internal static class XElementExtensions
     public static bool AttributeIsFalse(this XElement element, string name) =>
         string.Equals((string?)element.Attribute(name), "false", StringComparison.Ordinal);
 }
+
+/// <summary>
+/// The XInclude suite's expectation for a <c>type="success"</c> test: the document the processor should produce is the
+/// file named by the test's <c>output</c> element. A missing file is a catalog error, not a pass.
+/// </summary>
+public sealed class XIncludeOutputAssertion : Assertion
+{
+    public XIncludeOutputAssertion(string? expectedFile) => ExpectedFile = expectedFile;
+
+    /// <summary>The absolute path of the expected result document, or <see langword="null"/> if the test names none.</summary>
+    public string? ExpectedFile { get; }
+}
