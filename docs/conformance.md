@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 33735 | 5675 | 5675 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 34323 | 7291 | 7291 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 33817 | 5593 | 5593 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 34390 | 7224 | 7224 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -674,3 +674,9 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 **Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered by the wildcard lines. The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
 
 **Result.** XSD 1.0: 33,735 of 39,410 applicable tests pass, XSD 1.1: 34,323 of 41,614. The `SuiteTests` floors are 33,700 and 34,300.
+
+## Phase 7, slice 4b-1: the pattern facet dialect
+
+`XsdRegex.GetSchema(pattern, xsd11)` compiles a `pattern` facet in the XML Schema dialect (XSD 1.1 Part 2 Appendix G), reusing the F&O translator rather than forking it. It differs from the XPath dialect in four ways: `^` and `$` are ordinary characters, back-references and reluctant quantifiers (`*?`) are errors, and the match is anchored to the whole string by the compiled pattern itself. In XSD 1.0 only, a `-` inside a character class must be first, last, escaped or start a subtraction, so `[a-c-1-4]` is an error; XSD 1.1 allows it (`reG26` to `reG33`, `reH19` to `reH21`). `SchemaDocumentChecker` and `SimpleTypeValidator` use it.
+
+**Result.** XSD 1.0: 33,817 of 39,410 pass (was 33,735); XSD 1.1: 34,390 of 41,614 (was 34,323). Known wrong verdicts drop from about 120 to 40 (1.0) and from about 210 to 141 (1.1). The `SuiteTests` floors are 33,800 and 34,380. Left over in `MS-Regex`: `\d` against Ethiopic and Tamil digits (`reS17`, `reS38`, `reT51`, `reZ004v`), which the suite classifies by an older Unicode version than the runtime's, and a few block-name and subtraction edge cases.

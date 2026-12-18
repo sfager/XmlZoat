@@ -1226,7 +1226,7 @@ internal sealed partial class SchemaDocumentChecker
                 case "pattern":
                     try
                     {
-                        _ = XsdRegex.Get(value, string.Empty);
+                        _ = XsdRegex.GetSchema(value, Is11);
                         _own.Patterns.Add(value);
                     }
                     catch (XmlZoatException)
