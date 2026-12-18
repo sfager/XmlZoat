@@ -21,7 +21,7 @@ namespace XmlZoat.Schema.Compilation;
 /// Checks one schema document: the schema-for-schemas structure of the constructs this slice models, and the
 /// schema component constraints of simple type definitions (XSD 1.1 Part 1 §3.16.6, Part 2 §3 and §4.3; XSD 1.0 Part 1 §3.14.6, Part 2 §4.1.5).
 /// </summary>
-internal sealed class SchemaDocumentChecker
+internal sealed partial class SchemaDocumentChecker
 {
     private const string Xs = "http://www.w3.org/2001/XMLSchema";
     private static readonly XNamespace XsNs = Xs;
@@ -38,6 +38,8 @@ internal sealed class SchemaDocumentChecker
     private readonly HashSet<string> _importedNamespaces = new(StringComparer.Ordinal);
     private string _targetNamespace = string.Empty;
     private string _finalDefault = string.Empty;
+
+    private XElement? _schemaRoot;
 
     /// <summary>Whether the document includes, redefines, overrides or imports another, which may declare what a reference names.</summary>
     private bool _hasOtherSources;
@@ -96,9 +98,15 @@ internal sealed class SchemaDocumentChecker
         if (Is11)
         {
             allowed.Add("defaultAttributes");
+            if (schema.Attribute("defaultAttributes") is not null)
+            {
+                NotSupported("xs:schema defaultAttributes (Phase 7, slice 7)");
+            }
+
             allowed.Add("xpathDefaultNamespace");
         }
 
+        _schemaRoot = schema;
         CheckAttributes(schema, allowed);
         CheckId(schema);
         _targetNamespace = (string?)schema.Attribute("targetNamespace") ?? string.Empty;
@@ -206,10 +214,19 @@ internal sealed class SchemaDocumentChecker
                     BuildGlobalSimpleType(component);
                     break;
                 case "element":
-                    CheckElementDeclaration(component);
+                    CompleteGlobalElement(component);
                     break;
                 case "attribute":
-                    CheckAttributeDeclaration(component);
+                    GetGlobalAttribute(component);
+                    break;
+                case "complexType":
+                    BuildComplexType(component, isTopLevel: true);
+                    break;
+                case "group":
+                    BuildGroup(component);
+                    break;
+                case "attributeGroup":
+                    BuildAttributeGroup(component);
                     break;
                 case "notation":
                     CheckNotation(component);
@@ -219,6 +236,8 @@ internal sealed class SchemaDocumentChecker
                     break;
             }
         }
+
+        RunDeferredChecks();
     }
 
     private void IndexComponent(XElement component, Dictionary<string, HashSet<string>> symbols)
@@ -251,6 +270,25 @@ internal sealed class SchemaDocumentChecker
             return;
         }
 
+        string indexKey = CompiledSchema.Key(_targetNamespace, name);
+        switch (space)
+        {
+            case "element":
+                _elementIndex[indexKey] = component;
+                _elementDecls[component] = new ElementDeclaration(name, _targetNamespace);
+                Schema.Add(_elementDecls[component]);
+                break;
+            case "attribute":
+                _attributeIndex[indexKey] = component;
+                break;
+            case "group":
+                _groupIndex[indexKey] = component;
+                break;
+            case "attributeGroup":
+                _attributeGroupIndex[indexKey] = component;
+                break;
+        }
+
         if (space == "notation")
         {
             _notationNames.Add(name);
@@ -258,7 +296,7 @@ internal sealed class SchemaDocumentChecker
 
         if (space == "type")
         {
-            _typeIndex[name] = component;
+            _typeIndex[CompiledSchema.Key(_targetNamespace, name)] = component;
         }
     }
 
@@ -270,164 +308,6 @@ internal sealed class SchemaDocumentChecker
         if (notation.Attribute("public") is null && notation.Attribute("system") is null)
         {
             Error(notation, "src-notation", "A notation needs a public or system identifier.");
-        }
-    }
-
-    private void CheckElementDeclaration(XElement element)
-    {
-        bool onlyHandled = true;
-        foreach (XAttribute a in element.Attributes().Where(a => a.Name.Namespace == XNamespace.None && !a.IsNamespaceDeclaration))
-        {
-            switch (a.Name.LocalName)
-            {
-                case "id":
-                case "name":
-                case "type":
-                    break;
-                case "nillable":
-                case "abstract":
-                case "block":
-                case "final":
-                case "substitutionGroup":
-                case "default":
-                case "fixed":
-                    onlyHandled = false;
-                    break;
-                default:
-                    Error(element, "s4s-att-not-allowed", "Attribute '" + a.Name.LocalName + "' is not allowed on a top-level xs:element.");
-                    break;
-            }
-        }
-
-        CheckId(element);
-        XElement? local = null;
-        bool seenOther = false;
-        foreach (XElement child in element.Elements())
-        {
-            if (child.Name == XsNs + "annotation" && !child.ElementsBeforeSelf().Any())
-            {
-                CheckAnnotation(child);
-            }
-            else if (child.Name == XsNs + "simpleType" && local is null && !seenOther)
-            {
-                local = child;
-            }
-            else if (child.Name == XsNs + "annotation")
-            {
-                Error(child, "s4s-elt-invalid-content", "xs:annotation may only be the first child of xs:element.");
-            }
-            else
-            {
-                seenOther = true;
-                onlyHandled = false;
-            }
-        }
-
-        SimpleTypeDefinition? declaredType = null;
-        string? typeAttribute = (string?)element.Attribute("type");
-        if (typeAttribute is not null)
-        {
-            if (local is not null || element.Elements(XsNs + "complexType").Any())
-            {
-                Error(element, "src-element.3", "An element has a type attribute and a type child.");
-            }
-
-            ResolveSimpleOrComplex(element, typeAttribute, "type", out declaredType, allowMissing: true);
-        }
-
-        if (local is not null)
-        {
-            declaredType = BuildLocalSimpleType(local);
-        }
-
-        if (!onlyHandled)
-        {
-            NotSupported("xs:element features beyond name, type and a simple type child (Phase 7, slice 4)");
-        }
-
-        string elementName = ((string?)element.Attribute("name") ?? string.Empty).Trim();
-        if (elementName.Length > 0)
-        {
-            Schema.Add(new ElementDeclaration(elementName, _targetNamespace, declaredType, onlyHandled && declaredType is not null));
-        }
-    }
-
-    private void CheckAttributeDeclaration(XElement attribute)
-    {
-        bool onlyHandled = true;
-        foreach (XAttribute a in attribute.Attributes().Where(a => a.Name.Namespace == XNamespace.None && !a.IsNamespaceDeclaration))
-        {
-            switch (a.Name.LocalName)
-            {
-                case "id":
-                case "name":
-                case "type":
-                    break;
-                case "default":
-                case "fixed":
-                    onlyHandled = false;
-                    break;
-                case "inheritable" when Is11:
-                    break;
-                default:
-                    Error(attribute, "s4s-att-not-allowed", "Attribute '" + a.Name.LocalName + "' is not allowed on a top-level xs:attribute.");
-                    break;
-            }
-        }
-
-        CheckId(attribute);
-        if (_targetNamespace == "http://www.w3.org/2001/XMLSchema-instance")
-        {
-            Error(attribute, "no-xsi", "An attribute declaration must not be in the xsi namespace.");
-        }
-
-        string name = ((string?)attribute.Attribute("name") ?? string.Empty).Trim();
-        if (name == "xmlns")
-        {
-            Error(attribute, "no-xmlns", "An attribute must not be named 'xmlns'.");
-        }
-
-        XElement? local = null;
-        foreach (XElement child in attribute.Elements())
-        {
-            if (child.Name == XsNs + "annotation" && !child.ElementsBeforeSelf().Any())
-            {
-                CheckAnnotation(child);
-            }
-            else if (child.Name == XsNs + "simpleType" && local is null)
-            {
-                local = child;
-            }
-            else
-            {
-                Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:attribute.");
-            }
-        }
-
-        string? typeAttribute = (string?)attribute.Attribute("type");
-        if (typeAttribute is not null)
-        {
-            if (local is not null)
-            {
-                Error(attribute, "src-attribute.4", "An attribute has a type attribute and a simpleType child.");
-            }
-
-            Resolution typeResolution = Resolve(attribute, typeAttribute, out SimpleTypeDefinition? attributeType, allowMissing: true);
-            RejectDirectNotation(attribute, attributeType);
-            if (typeResolution == Resolution.Complex)
-            {
-                Error(attribute, "src-resolve", "The type of an attribute must be a simple type.");
-            }
-        }
-
-        if (local is not null)
-        {
-            BuildLocalSimpleType(local);
-        }
-
-        if (!onlyHandled)
-        {
-            NotSupported("xs:attribute default and fixed values (Phase 7, slice 3)");
         }
     }
 
@@ -847,21 +727,14 @@ internal sealed class SchemaDocumentChecker
         Error(at, "enumeration-required-notation", "A type derived from xs:NOTATION needs an enumeration facet.");
     }
 
-    private Resolution ResolveSimpleOrComplex(XElement scope, string text, string attributeName, out SimpleTypeDefinition? resolved, bool allowMissing = false)
-    {
-        Resolution r = Resolve(scope, text, out resolved, allowMissing);
-        RejectDirectNotation(scope, resolved);
-        if (r == Resolution.Complex)
-        {
-            NotSupported("complex type reference in " + attributeName + " (Phase 7, slice 4)");
-        }
 
-        return r;
-    }
+    private Resolution Resolve(XElement scope, string text, out SimpleTypeDefinition? type, bool allowMissing = false) =>
+        Resolve(scope, text, out type, out _, allowMissing);
 
-    private Resolution Resolve(XElement scope, string text, out SimpleTypeDefinition? type, bool allowMissing = false)
+    private Resolution Resolve(XElement scope, string text, out SimpleTypeDefinition? type, out ComplexTypeDefinition? complex, bool allowMissing)
     {
         type = null;
+        complex = null;
         string qname = text.Trim();
         string prefix = string.Empty;
         string local = qname;
@@ -902,6 +775,7 @@ internal sealed class SchemaDocumentChecker
 
             if (BuiltInSimpleTypes.IsComplexBuiltIn(local))
             {
+                complex = ComplexTypeDefinition.AnyType;
                 return Resolution.Complex;
             }
 
@@ -911,7 +785,7 @@ internal sealed class SchemaDocumentChecker
 
         if (ns == _targetNamespace)
         {
-            if (!_typeIndex.TryGetValue(local, out XElement? declaration))
+            if (!_typeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
             {
                 if (_hasOtherSources)
                 {
@@ -928,7 +802,9 @@ internal sealed class SchemaDocumentChecker
             }
 
             if (declaration.Name == XsNs + "complexType")
+            if (declaration.Name == XsNs + "complexType")
             {
+                complex = BuildComplexType(declaration, isTopLevel: true);
                 return Resolution.Complex;
             }
 

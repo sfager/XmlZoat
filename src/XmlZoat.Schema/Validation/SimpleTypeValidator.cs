@@ -73,6 +73,20 @@ internal sealed class SimpleTypeValidator
         }
     }
 
+    /// <summary>Whether two lexical values denote the same value of <paramref name="type"/> (used for fixed values).</summary>
+    public bool AreEqual(SimpleTypeDefinition type, string a, string b, INamespaceResolver? namespaces)
+    {
+        ValidationResult ra = Validate(type, a, namespaces);
+        ValidationResult rb = Validate(type, b, namespaces);
+        if (ra.Value is not null && rb.Value is not null)
+        {
+            return SameValue(ra.Value, rb.Value);
+        }
+
+        WhitespaceFacet ws = type.Variety == TypeVariety.List ? WhitespaceFacet.Collapse : EffectiveWhitespace(type);
+        return string.Equals(Whitespace.Normalize(a, ws), Whitespace.Normalize(b, ws), StringComparison.Ordinal);
+    }
+
     private static WhitespaceFacet EffectiveWhitespace(SimpleTypeDefinition type)
     {
         for (SimpleTypeDefinition? t = type; t is not null; t = t.BaseType)

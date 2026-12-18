@@ -1,16 +1,20 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using XmlZoat.Core.Types;
 using XmlZoat.Core.Types.Casting;
 using XmlZoat.Schema.Components;
 
 namespace XmlZoat.Schema.Validation;
 
 /// <summary>
-/// Validates an instance document against a compiled schema. This slice handles a document element declared with a simple
-/// type: it must have no element children and no attributes, and its text must be valid for the type (XSD 1.1 Part 1 §3.3.4
-/// "Element Locally Valid (Element)", simple type case). Everything else reports <see cref="ValidationOutcome.Unknown"/>.
+/// Validates an instance document against a compiled schema (XSD 1.1 Part 1 §3.3.4 "Element Locally Valid (Element)",
+/// §3.4.4 "Element Locally Valid (Complex Type)", §3.2.4 attributes, §3.17.6 "Validation Root Valid" for ID and IDREF).
+/// The walk uses an explicit frame stack, so document depth cannot overflow the call stack. Constraints the validator
+/// does not model yet (xsi:type, xsi:nil, wildcards, identity constraints) report <see cref="ValidationOutcome.Unknown"/>.
 /// </summary>
 internal static class InstanceValidator
 {
@@ -24,7 +28,7 @@ internal static class InstanceValidator
         {
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
             using FileStream stream = File.OpenRead(path);
-            using var reader = XmlReader.Create(stream, settings, new System.Uri(Path.GetFullPath(path)).AbsoluteUri);
+            using var reader = XmlReader.Create(stream, settings, new Uri(Path.GetFullPath(path)).AbsoluteUri);
             document = XDocument.Load(reader);
         }
         catch (XmlException e)
@@ -36,61 +40,417 @@ internal static class InstanceValidator
     }
 
     /// <summary>Validates <paramref name="document"/>.</summary>
-    public static ValidationResult Validate(CompiledSchema schema, XDocument document, XsdVersion version)
+    public static ValidationResult Validate(CompiledSchema schema, XDocument document, XsdVersion version) =>
+        new Run(schema, version).Validate(document);
+
+    private sealed class Frame
     {
-        XElement? root = document.Root;
-        if (root is null)
+        public Frame(XElement element, ComplexTypeDefinition type, ContentModelNode state)
         {
-            return ValidationResult.Invalid("The document has no element.");
+            Element = element;
+            Type = type;
+            State = state;
+            Next = element.FirstNode;
         }
 
-        if (root.Attributes().Any(a => a.Name.Namespace == Xsi && a.Name.LocalName is "type" or "nil"))
+        public XElement Element { get; }
+
+        public ComplexTypeDefinition Type { get; }
+
+        public ContentModelNode State { get; set; }
+
+        public XNode? Next { get; set; }
+    }
+
+    private sealed class Run
+    {
+        private readonly CompiledSchema _schema;
+        private readonly SimpleTypeValidator _simple;
+        private readonly Stack<Frame> _frames = new();
+        private readonly Dictionary<string, XElement> _ids = new(StringComparer.Ordinal);
+        private readonly bool _multipleIds;
+        private readonly List<string> _idrefs = new();
+        private readonly bool _checkIdrefs;
+        private bool _unknown;
+        private string? _unknownReason;
+
+        public Run(CompiledSchema schema, XsdVersion version)
         {
-            return new ValidationResult(ValidationOutcome.Unknown, "xsi:type and xsi:nil are not modelled yet.");
+            _schema = schema;
+            _simple = new SimpleTypeValidator(version);
+            _checkIdrefs = version == XsdVersion.Xsd10;
+            _multipleIds = version != XsdVersion.Xsd10;
         }
 
-        ElementDeclaration? declaration = schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
-        if (declaration is null)
+        public ValidationResult Validate(XDocument document)
         {
-            // A location hint may name a schema that declares it; hints are not followed yet.
-            return root.Attributes().Any(a => a.Name.Namespace == Xsi)
-                ? new ValidationResult(ValidationOutcome.Unknown, "The element may be declared by a schema named in xsi:schemaLocation.")
-                : ValidationResult.Invalid("No element declaration for " + root.Name + ".");
-        }
-
-        if (!declaration.IsSupported || declaration.Type is null)
-        {
-            return new ValidationResult(ValidationOutcome.Unknown, "The element declaration is not modelled yet.");
-        }
-
-        foreach (XAttribute a in root.Attributes())
-        {
-            if (a.IsNamespaceDeclaration)
+            XElement? root = document.Root;
+            if (root is null)
             {
-                continue;
+                return ValidationResult.Invalid("The document has no element.");
             }
 
-            // Location hints are ignored: the schema is already loaded (XSD 1.1 Part 1 §4.3.2).
-            if (a.Name.Namespace == Xsi && a.Name.LocalName is "schemaLocation" or "noNamespaceSchemaLocation")
+            if (HasXsiTypeOrNil(root))
             {
-                continue;
+                return Unknown("xsi:type and xsi:nil are not modelled yet.");
             }
 
-            if (a.Name.Namespace == Xsi)
+            ElementDeclaration? declaration = _schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
+            if (declaration is null)
             {
-                return new ValidationResult(ValidationOutcome.Unknown, "xsi attributes are not modelled yet.");
+                // A location hint may name a schema that declares it; hints are not followed yet.
+                return HasXsiAttribute(root)
+                    ? Unknown("The element may be declared by a schema named in xsi:schemaLocation.")
+                    : ValidationResult.Invalid("No element declaration for " + root.Name + ".");
             }
 
-            return ValidationResult.Invalid("The attribute " + a.Name + " is not allowed on an element of simple type.");
+            if (declaration.IsAbstract)
+            {
+                return ValidationResult.Invalid("The element " + root.Name + " is abstract.");
+            }
+
+            ValidationResult? failure = Enter(root, declaration);
+            while (failure is null && _frames.Count > 0)
+            {
+                failure = Advance(_frames.Peek());
+            }
+
+            if (failure is { } f)
+            {
+                return f;
+            }
+
+            if (_duplicateId is not null)
+            {
+                return ValidationResult.Invalid("The ID '" + _duplicateId + "' is not unique.");
+            }
+
+            foreach (string reference in _checkIdrefs ? _idrefs : new List<string>())
+            {
+                if (!_ids.ContainsKey(reference))
+                {
+                    return ValidationResult.Invalid("The IDREF '" + reference + "' matches no ID.");
+                }
+            }
+
+            return _unknown ? new ValidationResult(ValidationOutcome.Unknown, _unknownReason) : new ValidationResult(ValidationOutcome.Valid);
         }
 
-        if (root.Elements().Any())
+        private static ValidationResult Unknown(string reason) => new(ValidationOutcome.Unknown, reason);
+
+        private static bool HasXsiTypeOrNil(XElement e)
         {
-            return ValidationResult.Invalid("An element of simple type has element children.");
+            foreach (XAttribute a in e.Attributes())
+            {
+                if (a.Name.Namespace == Xsi && (a.Name.LocalName == "type" || a.Name.LocalName == "nil"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        string text = string.Concat(root.Nodes().OfType<XText>().Select(t => t.Value));
-        return new SimpleTypeValidator(version).Validate(declaration.Type, text, new ElementNamespaces(root));
+        private static bool HasXsiAttribute(XElement e)
+        {
+            foreach (XAttribute a in e.Attributes())
+            {
+                if (a.Name.Namespace == Xsi)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsWhitespace(string s)
+        {
+            foreach (char c in s)
+            {
+                if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Starts validating <paramref name="element"/> against <paramref name="declaration"/>; null means no failure yet.</summary>
+        private ValidationResult? Enter(XElement element, ElementDeclaration declaration)
+        {
+            if (!declaration.IsSupported)
+            {
+                return Unknown("The element declaration for " + element.Name.LocalName + " is not modelled yet.");
+            }
+
+            if (HasXsiTypeOrNil(element))
+            {
+                return Unknown("xsi:type and xsi:nil are not modelled yet.");
+            }
+
+            if (declaration.SimpleType is { } simpleType)
+            {
+                ValidationResult? attributeFailure = CheckAttributes(element, null);
+                return attributeFailure ?? ValidateSimpleContent(element, simpleType, declaration.Default, declaration.Fixed);
+            }
+
+            ComplexTypeDefinition type = declaration.ComplexType!;
+            if (type.IsAbstract)
+            {
+                return ValidationResult.Invalid("The type " + type.DisplayName + " is abstract.");
+            }
+
+            ValidationResult? failure = CheckAttributes(element, type);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            switch (type.Content)
+            {
+                case ContentKind.Empty:
+                    for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+                    {
+                        if (n is XElement || n is XText)
+                        {
+                            return ValidationResult.Invalid("An element with empty content has content.");
+                        }
+                    }
+
+                    return null;
+                case ContentKind.Simple:
+                    for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+                    {
+                        if (n is XElement)
+                        {
+                            return ValidationResult.Invalid("An element with simple content has element children.");
+                        }
+                    }
+
+                    return ValidateSimpleContent(element, type.SimpleContent!, declaration.Default, declaration.Fixed);
+                default:
+                    _frames.Push(new Frame(element, type, type.Model ??= ContentModel.Build(type.Particle)));
+                    return null;
+            }
+        }
+
+        private ValidationResult? Advance(Frame frame)
+        {
+            XNode? node = frame.Next;
+            if (node is null)
+            {
+                _frames.Pop();
+                return ContentModel.IsNullable(frame.State)
+                    ? null
+                    : ValidationResult.Invalid("The element " + frame.Element.Name.LocalName + " is missing required content.");
+            }
+
+            frame.Next = node.NextNode;
+            if (node is XElement child)
+            {
+                CmElement? match = ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
+                if (match is null)
+                {
+                    return ValidationResult.Invalid("The element " + child.Name.LocalName + " is not expected in " + frame.Element.Name.LocalName + ".");
+                }
+
+                frame.State = ContentModel.Step(frame.State, match);
+                if (frame.State is CmChoice { Items.Length: > 64 })
+                {
+                    // An ambiguous content model has outgrown the exploration bound (a UPA-violating or pathological model).
+                    return Unknown("The content model of " + frame.Element.Name.LocalName + " is too ambiguous to follow.");
+                }
+
+                return Enter(child, match.Declaration);
+            }
+
+            if (node is XText text && frame.Type.Content == ContentKind.ElementOnly && !IsWhitespace(text.Value))
+            {
+                return ValidationResult.Invalid("Character data is not allowed in element-only content of " + frame.Element.Name.LocalName + ".");
+            }
+
+            return null;
+        }
+
+        private ValidationResult? ValidateSimpleContent(XElement element, SimpleTypeDefinition type, string? defaultValue, string? fixedValue)
+        {
+            foreach (XNode? n in Nodes(element))
+            {
+                if (n is XElement)
+                {
+                    return ValidationResult.Invalid("An element of simple type has element children.");
+                }
+            }
+
+            var text = new StringBuilder();
+            foreach (XNode? n in Nodes(element))
+            {
+                if (n is XText t)
+                {
+                    text.Append(t.Value);
+                }
+            }
+
+            string value = text.ToString();
+            var namespaces = new ElementNamespaces(element);
+            if (value.Length == 0 && (defaultValue is not null || fixedValue is not null))
+            {
+                return null;
+            }
+
+            return CheckValue(type, value, namespaces, fixedValue, element);
+        }
+
+        private static IEnumerable<XNode?> Nodes(XElement element)
+        {
+            for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+            {
+                yield return n;
+            }
+        }
+
+        private ValidationResult? CheckValue(SimpleTypeDefinition type, string value, INamespaceResolver namespaces, string? fixedValue, XElement owner)
+        {
+            ValidationResult r = _simple.Validate(type, value, namespaces);
+            if (r.Outcome == ValidationOutcome.Invalid)
+            {
+                return r;
+            }
+
+            if (r.Outcome == ValidationOutcome.Unknown)
+            {
+                _unknown = true;
+                _unknownReason = r.Message ?? "A constraint the validator does not model yet.";
+            }
+
+            if (fixedValue is not null && !_simple.AreEqual(type, value, fixedValue, namespaces))
+            {
+                return ValidationResult.Invalid("The value '" + value + "' differs from the fixed value '" + fixedValue + "'.");
+            }
+
+            RecordIdentity(type, value, owner);
+            return null;
+        }
+
+        private void RecordIdentity(SimpleTypeDefinition type, string value, XElement owner)
+        {
+            if (type.Variety == TypeVariety.List && type.ItemType is { } item && IdKindOf(item) == TypeCodes.IDREF)
+            {
+                foreach (string token in value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    _idrefs.Add(token);
+                }
+
+                return;
+            }
+
+            int kind = IdKindOf(type);
+            string normalized = Whitespace.Normalize(value, WhitespaceFacet.Collapse);
+            if (kind == TypeCodes.ID)
+            {
+                if (_ids.TryGetValue(normalized, out XElement? existing))
+                {
+                    if (!_multipleIds || !ReferenceEquals(existing, owner))
+                    {
+                        _duplicateId = normalized;
+                    }
+                }
+                else
+                {
+                    _ids[normalized] = owner;
+                }
+            }
+            else if (kind == TypeCodes.IDREF)
+            {
+                _idrefs.Add(normalized);
+            }
+        }
+
+        private string? _duplicateId;
+
+        private static int IdKindOf(SimpleTypeDefinition type)
+        {
+            if (type.Variety != TypeVariety.Atomic)
+            {
+                return 0;
+            }
+
+            int code = type.NearestBuiltIn?.BuiltIn?.Code ?? 0;
+            return code is TypeCodes.ID or TypeCodes.IDREF ? code : 0;
+        }
+
+        private ValidationResult? CheckAttributes(XElement element, ComplexTypeDefinition? type)
+        {
+            List<AttributeUse>? uses = type?.Attributes;
+            int required = 0;
+            if (uses is not null)
+            {
+                foreach (AttributeUse u in uses)
+                {
+                    if (u.Kind == AttributeUseKind.Required)
+                    {
+                        required++;
+                    }
+                }
+            }
+
+            int seenRequired = 0;
+            foreach (XAttribute a in element.Attributes())
+            {
+                if (a.IsNamespaceDeclaration)
+                {
+                    continue;
+                }
+
+                if (a.Name.Namespace == Xsi)
+                {
+                    continue;
+                }
+
+                AttributeUse? use = null;
+                if (uses is not null)
+                {
+                    foreach (AttributeUse u in uses)
+                    {
+                        if (u.Declaration.Name == a.Name.LocalName && u.Declaration.TargetNamespace == a.Name.NamespaceName)
+                        {
+                            use = u;
+                            break;
+                        }
+                    }
+                }
+
+                if (use is null)
+                {
+                    return ValidationResult.Invalid("The attribute " + a.Name + " is not declared.");
+                }
+
+                if (use.Kind == AttributeUseKind.Prohibited)
+                {
+                    return ValidationResult.Invalid("The attribute " + a.Name + " is prohibited.");
+                }
+
+                if (use.Kind == AttributeUseKind.Required)
+                {
+                    seenRequired++;
+                }
+
+                ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element);
+                if (failure is not null)
+                {
+                    return failure;
+                }
+            }
+
+            if (_duplicateId is not null)
+            {
+                return ValidationResult.Invalid("The ID '" + _duplicateId + "' is not unique.");
+            }
+
+            return seenRequired < required ? ValidationResult.Invalid("A required attribute of " + element.Name.LocalName + " is missing.") : null;
+        }
     }
 
     private sealed class ElementNamespaces : INamespaceResolver

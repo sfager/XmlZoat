@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+
+namespace XmlZoat.Schema.Components;
+
+/// <summary>What a complex type allows as content (XSD 1.1 Part 1 §3.4.1, {content type}).</summary>
+internal enum ContentKind : byte
+{
+    /// <summary>No children and no character data.</summary>
+    Empty,
+
+    /// <summary>A simple type (<c>xs:simpleContent</c>).</summary>
+    Simple,
+
+    /// <summary>Element children only; whitespace between them.</summary>
+    ElementOnly,
+
+    /// <summary>Element children and character data.</summary>
+    Mixed,
+}
+
+internal enum Compositor : byte
+{
+    Sequence,
+    Choice,
+    All,
+}
+
+internal enum AttributeUseKind : byte
+{
+    Optional,
+    Required,
+    Prohibited,
+}
+
+/// <summary>The term of a particle: an element declaration or a model group.</summary>
+internal abstract class Term
+{
+}
+
+/// <summary>A particle (XSD 1.1 Part 1 §3.9): a term with an occurrence range.</summary>
+internal sealed class Particle
+{
+    /// <summary>The value of <c>maxOccurs="unbounded"</c>.</summary>
+    public const int Unbounded = int.MaxValue;
+
+    public Particle(int min, int max, Term term)
+    {
+        Min = min;
+        Max = max;
+        Term = term;
+    }
+
+    public int Min { get; }
+
+    public int Max { get; }
+
+    public Term Term { get; }
+}
+
+/// <summary>A model group (XSD 1.1 Part 1 §3.8): a compositor over particles.</summary>
+internal sealed class ModelGroup : Term
+{
+    public ModelGroup(Compositor compositor)
+    {
+        Compositor = compositor;
+    }
+
+    public Compositor Compositor { get; }
+
+    public List<Particle> Particles { get; } = new();
+}
+
+/// <summary>An attribute declaration (XSD 1.1 Part 1 §3.2).</summary>
+internal sealed class AttributeDeclaration
+{
+    public AttributeDeclaration(string name, string targetNamespace, SimpleTypeDefinition type)
+    {
+        Name = name;
+        TargetNamespace = targetNamespace;
+        Type = type;
+    }
+
+    public string Name { get; }
+
+    public string TargetNamespace { get; }
+
+    public SimpleTypeDefinition Type { get; }
+
+    public string? Default { get; set; }
+
+    public string? Fixed { get; set; }
+}
+
+/// <summary>An attribute use (XSD 1.1 Part 1 §3.5).</summary>
+internal sealed class AttributeUse
+{
+    public AttributeUse(AttributeDeclaration declaration, AttributeUseKind kind, string? defaultValue, string? fixedValue)
+    {
+        Declaration = declaration;
+        Kind = kind;
+        Default = defaultValue;
+        Fixed = fixedValue;
+    }
+
+    public AttributeDeclaration Declaration { get; }
+
+    public AttributeUseKind Kind { get; }
+
+    /// <summary>The use's <c>default</c> if it has one, else the declaration's.</summary>
+    public string? Default { get; }
+
+    /// <summary>The use's <c>fixed</c> if it has one, else the declaration's.</summary>
+    public string? Fixed { get; }
+}
+
+/// <summary>A complex type definition (XSD 1.1 Part 1 §3.4).</summary>
+internal sealed class ComplexTypeDefinition
+{
+    public ComplexTypeDefinition(string? name, string? targetNamespace)
+    {
+        Name = name;
+        TargetNamespace = targetNamespace;
+    }
+
+    /// <summary><c>xs:anyType</c>: any content, which the validator does not model yet.</summary>
+    public static ComplexTypeDefinition AnyType { get; } = new("anyType", "http://www.w3.org/2001/XMLSchema") { IsAnyType = true, Content = ContentKind.Mixed };
+
+    public string? Name { get; }
+
+    public string? TargetNamespace { get; }
+
+    public bool IsAnyType { get; private init; }
+
+    public ContentKind Content { get; set; }
+
+    /// <summary>For element-only and mixed content, the content model; null means an empty particle.</summary>
+    public Particle? Particle { get; set; }
+
+    /// <summary>For simple content, the simple type of the text.</summary>
+    public SimpleTypeDefinition? SimpleContent { get; set; }
+
+    public List<AttributeUse> Attributes { get; } = new();
+
+    public bool IsAbstract { get; set; }
+
+    /// <summary>The derivation methods this type forbids (<c>final</c>).</summary>
+    public DerivationSet Final { get; set; }
+
+    /// <summary>The base type when derived by extension.</summary>
+    public ComplexTypeDefinition? Base { get; set; }
+
+    /// <summary>The compiled content model, built on first use.</summary>
+    public ContentModelNode? Model { get; set; }
+
+    /// <summary>For messages.</summary>
+    public string DisplayName => Name is null ? "(anonymous complex type)" : TargetNamespace is { Length: > 0 } ? "{" + TargetNamespace + "}" + Name : Name;
+}
+
+/// <summary>A top-level or local element declaration (XSD 1.1 Part 1 §3.3).</summary>
+internal sealed class ElementDeclaration : Term
+{
+    public ElementDeclaration(string name, string targetNamespace)
+    {
+        Name = name;
+        TargetNamespace = targetNamespace;
+    }
+
+    public string Name { get; }
+
+    /// <summary>The namespace of the element's expanded name (empty for an unqualified local element).</summary>
+    public string TargetNamespace { get; }
+
+    /// <summary>The simple type when the element has simple type; null otherwise.</summary>
+    public SimpleTypeDefinition? SimpleType { get; set; }
+
+    /// <summary>The complex type when the element has complex type; null otherwise.</summary>
+    public ComplexTypeDefinition? ComplexType { get; set; }
+
+    /// <summary>False when the declaration has features the validator does not model yet.</summary>
+    public bool IsSupported { get; set; } = true;
+
+    public string? Default { get; set; }
+
+    public string? Fixed { get; set; }
+
+    public bool IsAbstract { get; set; }
+}

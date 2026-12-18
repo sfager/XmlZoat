@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 23489 | 15921 | 15921 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 23689 | 17925 | 17925 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 33735 | 5675 | 5675 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 34323 | 7291 | 7291 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -652,3 +652,25 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 | `xs:decimal` values beyond 28 digits | The Core caster uses `decimal` (design §5), so a longer value fails the lexical mapping. No suite test hit this. |
 
 **Result.** XSD 1.0: 23,489 of 39,410 applicable tests pass, XSD 1.1: 23,689 of 41,614. The only wrong verdicts are the four already listed in `tests/expected-failures.txt`. The remaining tests need complex types, element features, `xsi:type` or `xs:import`/`xs:include` (slices 4 to 7). The `SuiteTests` floors are now 23,489 and 23,689.
+
+## Phase 7, slice 4: complex types and content models
+
+`SchemaDocumentChecker` now builds elements, attributes, attribute groups, named groups and complex types (XSD 1.1 Part 1 §3.2 to §3.9), and `InstanceValidator` validates whole documents against them.
+
+**Content models.** A model compiles to an immutable tree (`CmElement`, `CmSequence`, `CmChoice`, `CmAll`, `CmRepeat`) and is matched by derivatives: one step per child element, with `minOccurs`/`maxOccurs` carried as counters in `CmRepeat`, so `maxOccurs="100000"` costs no more than `maxOccurs="2"`. Derivatives are nondeterministic (`MakeChoice` flattens and de-duplicates the union), and a state that grows past 64 alternatives gives "not implemented" instead of an answer. Unique Particle Attribution (`cos-nonambig`) is checked by a bounded search over derivative states, treating two particles as ambiguous if they are different particles that accept the same name from one state; a model needing more than 300 states is accepted unchecked. The validator walks the document with an explicit frame stack, so nesting depth cannot overflow the call stack (a 20,000-deep test covers it).
+
+**Supported.** `xs:element` (global, local, `ref`, `default`, `fixed`, `nillable` read but not applied), `xs:attribute` and `use` (`optional`, `required`, `prohibited`), `xs:attributeGroup`, `xs:group`, `xs:sequence`, `xs:choice`, `xs:all`, occurrence ranges, empty, simple, element-only and mixed content, `xs:simpleContent` and `xs:complexContent` extension, `ID` uniqueness and `IDREF` resolution (XSD 1.0 only resolves `IDREF`; XSD 1.1 allows several `ID` attributes and duplicate `ID` values on one element). Circular groups and attribute groups are errors (an attribute group may refer to itself in XSD 1.1), but a group may contain itself through an element's type.
+
+**Still "not implemented" (slices 4b to 7).** `xs:any` and `xs:anyAttribute`, `substitutionGroup`, restriction of complex types and simple content, extension of `xs:anyType` or of an `xs:all` group, elements of type `xs:anyType` (no type given), `xsi:type`, `xsi:nil`, identity constraints, `block` and `final` on use, XSD 1.1 `openContent`, `defaultAttributes`, type alternatives, assertions and `targetNamespace` on a local element or attribute.
+
+**Decisions to review.**
+
+| Decision | Effect |
+| --- | --- |
+| UPA compares particles, not iterations | `(e+){2,}` is accepted, as the suite's `ctZ006` expects. |
+| A complex content extension with no content of its own takes the base type's content type, including simple content | Matches `complex023`, `particlesZ031` and §3.4.2. |
+| `length` with `minLength` or `maxLength` in one XSD 1.0 derivation step is an error | `IDREFS_length006` and `NMTOKENS_length006` expect it valid; both are listed in `tests/expected-failures.txt`. |
+
+**Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered by the wildcard lines. The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
+
+**Result.** XSD 1.0: 33,735 of 39,410 applicable tests pass, XSD 1.1: 34,323 of 41,614. The `SuiteTests` floors are 33,700 and 34,300.
