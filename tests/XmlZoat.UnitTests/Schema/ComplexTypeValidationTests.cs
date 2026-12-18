@@ -159,7 +159,7 @@ public class ComplexTypeValidationTests
     [TestCase("<xs:complexType name='t'><xs:sequence><xs:element ref='missing'/></xs:sequence></xs:complexType>", "Invalid")]
     public void SchemaChecks_ComplexTypeConstraints(string schema, string expected)
     {
-        SchemaCheckOutcome outcome = Check(schema);
+        SchemaCheckOutcome outcome = Check(schema, XsdVersion.Xsd10);
 
         Assert.That(outcome == SchemaCheckOutcome.Valid ? "Valid" : "Invalid", Is.EqualTo(expected));
     }

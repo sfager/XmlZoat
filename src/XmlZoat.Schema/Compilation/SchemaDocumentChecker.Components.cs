@@ -30,6 +30,7 @@ internal sealed partial class SchemaDocumentChecker
     private readonly Dictionary<XElement, ModelGroup> _groupObjects = new();
     private HashSet<XElement> _directGroups = new();
     private readonly Dictionary<XElement, List<AttributeUse>?> _attributeGroupBuilt = new();
+    private readonly Dictionary<XElement, Wildcard?> _attributeGroupWildcard = new();
     private readonly HashSet<XElement> _attributeGroupInProgress = new();
     private readonly Dictionary<XElement, AttributeDeclaration?> _attributeDecls = new();
     private readonly List<Action> _deferred = new();
@@ -267,7 +268,7 @@ internal sealed partial class SchemaDocumentChecker
             decl.ComplexType = ComplexTypeDefinition.AnyType;
         }
 
-        if (decl.ComplexType?.IsAnyType == true || (decl.SimpleType is null && decl.ComplexType is null))
+        if (decl.SimpleType is null && decl.ComplexType is null)
         {
             decl.IsSupported = false;
         }
@@ -403,8 +404,7 @@ internal sealed partial class SchemaDocumentChecker
 
                 return ParseModelGroup(el, ParticleContext.InAll);
             case "any":
-                NotSupported("xs:any wildcards (Phase 7, slice 4b)");
-                return null;
+                return ParseWildcardParticle(el, context);
             default:
                 Error(el, "s4s-elt-invalid-content", "Unexpected " + el.Name.LocalName + " in a content model.");
                 return null;
@@ -683,6 +683,138 @@ internal sealed partial class SchemaDocumentChecker
     // Attributes and attribute groups
     // ------------------------------------------------------------------------------------------------------------
 
+    // ------------------------------------------------------------------------------------------------------------
+    // Wildcards
+    // ------------------------------------------------------------------------------------------------------------
+
+    private Particle? ParseWildcardParticle(XElement el, ParticleContext context)
+    {
+        if (!ParseOccurs(el, out int min, out int max))
+        {
+            return null;
+        }
+
+        if (context == ParticleContext.InAll && !Is11)
+        {
+            Error(el, "cos-all-limited.1.2", "An xs:all group may contain only elements.");
+        }
+
+        Wildcard? wildcard = ParseWildcard(el, isElement: true);
+        return wildcard is null ? null : new Particle(min, max, wildcard);
+    }
+
+    /// <summary>Reads <c>xs:any</c> or <c>xs:anyAttribute</c> (XSD 1.1 Part 1 §3.10.2); null if it is in error or uses a feature not modelled yet.</summary>
+    private Wildcard? ParseWildcard(XElement el, bool isElement)
+    {
+        var allowed = new List<string> { "id", "namespace", "processContents" };
+        if (isElement)
+        {
+            allowed.AddRange(new[] { "minOccurs", "maxOccurs" });
+        }
+
+        if (Is11)
+        {
+            allowed.AddRange(new[] { "notNamespace", "notQName" });
+        }
+
+        CheckAttributes(el, allowed);
+        CheckId(el);
+        bool first = true;
+        foreach (XElement child in el.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && first)
+            {
+                CheckAnnotation(child);
+            }
+            else
+            {
+                Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in " + el.Name.LocalName + ".");
+            }
+
+            first = false;
+        }
+
+        if (Is11 && (el.Attribute("notNamespace") is not null || el.Attribute("notQName") is not null))
+        {
+            NotSupported("wildcard notNamespace and notQName (Phase 7, slice 7)");
+            return null;
+        }
+
+        ProcessContents process = ProcessContents.Strict;
+        if (el.Attribute("processContents") is { } pc)
+        {
+            switch (pc.Value.Trim())
+            {
+                case "strict":
+                    break;
+                case "lax":
+                    process = ProcessContents.Lax;
+                    break;
+                case "skip":
+                    process = ProcessContents.Skip;
+                    break;
+                default:
+                    Error(el, "s4s-att-invalid-value", "'" + pc.Value + "' is not a valid processContents.");
+                    break;
+            }
+        }
+
+        string text = ((string?)el.Attribute("namespace") ?? "##any").Trim();
+        if (text == "##any")
+        {
+            return new Wildcard(NamespaceConstraintKind.Any, Array.Empty<string>(), process);
+        }
+
+        if (text == "##other")
+        {
+            return new Wildcard(NamespaceConstraintKind.Not, new[] { _targetNamespace, string.Empty }, process);
+        }
+
+        var namespaces = new List<string>();
+        foreach (string token in text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            switch (token)
+            {
+                case "##targetNamespace":
+                    namespaces.Add(_targetNamespace);
+                    break;
+                case "##local":
+                    namespaces.Add(string.Empty);
+                    break;
+                case "##any":
+                case "##other":
+                    Error(el, "src-wildcard.1", "'" + token + "' cannot be combined with other namespace tokens.");
+                    break;
+                default:
+                    namespaces.Add(token);
+                    break;
+            }
+        }
+
+        return new Wildcard(NamespaceConstraintKind.Set, namespaces, process);
+    }
+
+    /// <summary>The complete attribute wildcard of a type or group: the intersection of its wildcards (XSD 1.1 Part 1 §3.4.2.5.3), the first one's {process contents} winning.</summary>
+    private static Wildcard? IntersectAll(List<Wildcard> wildcards)
+    {
+        if (wildcards.Count == 0)
+        {
+            return null;
+        }
+
+        Wildcard result = wildcards[0];
+        for (int i = 1; i < wildcards.Count; i++)
+        {
+            result = result.Intersect(wildcards[i]);
+        }
+
+        return result;
+    }
+
+    /// <summary>The wildcard of an extension: the union of the derived type's and its base's (§3.4.2.5.3).</summary>
+    private static Wildcard? ExtendWildcard(Wildcard? own, Wildcard? baseWildcard) =>
+        own is null ? baseWildcard : baseWildcard is null ? own : own.Union(baseWildcard);
+
     private AttributeDeclaration? GetGlobalAttribute(XElement attribute)
     {
         if (_attributeDecls.TryGetValue(attribute, out AttributeDeclaration? done))
@@ -694,6 +826,11 @@ internal sealed partial class SchemaDocumentChecker
         string name = ((string?)attribute.Attribute("name") ?? string.Empty).Trim();
         AttributeDeclaration? decl = ParseAttributeDeclaration(attribute, name, _targetNamespace, isTopLevel: true);
         _attributeDecls[attribute] = decl;
+        if (decl is not null)
+        {
+            Schema.Add(decl);
+        }
+
         return decl;
     }
 
@@ -966,6 +1103,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         var uses = new List<AttributeUse>();
+        var wild = new List<Wildcard>();
         try
         {
             CheckAttributes(declaration, "id", "name");
@@ -977,7 +1115,7 @@ internal sealed partial class SchemaDocumentChecker
                 {
                     CheckAnnotation(child);
                 }
-                else if (!CollectAttributeChild(child, uses))
+                else if (!CollectAttributeChild(child, uses, wild))
                 {
                     Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:attributeGroup.");
                 }
@@ -992,12 +1130,13 @@ internal sealed partial class SchemaDocumentChecker
             _attributeGroupInProgress.Remove(declaration);
         }
 
+        _attributeGroupWildcard[declaration] = IntersectAll(wild);
         _attributeGroupBuilt[declaration] = uses;
         return uses;
     }
 
     /// <summary>Adds the uses an <c>xs:attribute</c>, <c>xs:attributeGroup</c> reference or <c>xs:anyAttribute</c> child contributes. Returns false for any other element.</summary>
-    private bool CollectAttributeChild(XElement child, List<AttributeUse> uses)
+    private bool CollectAttributeChild(XElement child, List<AttributeUse> uses, List<Wildcard> wildcards)
     {
         if (child.Name == XsNs + "attribute")
         {
@@ -1041,6 +1180,11 @@ internal sealed partial class SchemaDocumentChecker
             }
 
             List<AttributeUse>? group = BuildAttributeGroup(declaration);
+            if (group is not null && _attributeGroupWildcard.TryGetValue(declaration, out Wildcard? groupWildcard) && groupWildcard is not null)
+            {
+                wildcards.Add(groupWildcard);
+            }
+
             if (group is not null)
             {
                 uses.AddRange(group);
@@ -1057,7 +1201,12 @@ internal sealed partial class SchemaDocumentChecker
 
         if (child.Name == XsNs + "anyAttribute")
         {
-            NotSupported("xs:anyAttribute wildcards (Phase 7, slice 4b)");
+            Wildcard? attributeWildcard = ParseWildcard(child, isElement: false);
+            if (attributeWildcard is not null)
+            {
+                wildcards.Insert(0, attributeWildcard);
+            }
+
             return true;
         }
 
@@ -1216,10 +1365,11 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         var uses = new List<AttributeUse>();
+        var wild = new List<Wildcard>();
         for (; index < children.Count; index++)
         {
             XElement child = children[index];
-            if (!CollectAttributeChild(child, uses))
+            if (!CollectAttributeChild(child, uses, wild))
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
@@ -1233,6 +1383,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         SetContent(type, particle, mixed);
+        type.AttributeWildcard = IntersectAll(wild);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, element);
     }
@@ -1265,7 +1416,8 @@ internal sealed partial class SchemaDocumentChecker
         _deferred.Add(() =>
         {
             type.Model = ContentModel.Build(particle);
-            string? ambiguous = ContentModel.FindAmbiguity(type.Model);
+            // XSD 1.1 dropped Unique Particle Attribution; only Element Declarations Consistent remains (Part 1 §3.8.6).
+            string? ambiguous = Is11 ? null : ContentModel.FindAmbiguity(type.Model);
             if (ambiguous is not null)
             {
                 Error(at, "cos-nonambig", "The content model of " + type.DisplayName + " is ambiguous on the element '" + ambiguous + "'.");
@@ -1296,7 +1448,12 @@ internal sealed partial class SchemaDocumentChecker
             return;
         }
 
-        foreach (Particle child in ((ModelGroup)particle.Term).Particles)
+        if (particle.Term is not ModelGroup group)
+        {
+            return;
+        }
+
+        foreach (Particle child in group.Particles)
         {
             CheckElementConsistency(child, byName, at);
         }
@@ -1338,6 +1495,7 @@ internal sealed partial class SchemaDocumentChecker
 
         Resolution r = ResolveBase(type, derivation, baseText, out SimpleTypeDefinition? simpleBase, out ComplexTypeDefinition? complexBase, out bool circular);
         var uses = new List<AttributeUse>();
+        var wild = new List<Wildcard>();
         if (r == Resolution.Found && simpleBase is not null)
         {
             type.SimpleContent = simpleBase;
@@ -1390,7 +1548,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 CheckAnnotation(child);
             }
-            else if (!CollectAttributeChild(child, uses))
+            else if (!CollectAttributeChild(child, uses, wild))
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
@@ -1405,6 +1563,7 @@ internal sealed partial class SchemaDocumentChecker
             first = false;
         }
 
+        type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), type.Base?.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);
     }
@@ -1518,10 +1677,11 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         var uses = new List<AttributeUse>(complexBase.Attributes);
+        var wild = new List<Wildcard>();
         for (; i < derivedChildren.Count; i++)
         {
             XElement child = derivedChildren[i];
-            if (!CollectAttributeChild(child, uses))
+            if (!CollectAttributeChild(child, uses, wild))
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
@@ -1546,6 +1706,7 @@ internal sealed partial class SchemaDocumentChecker
 
             type.Content = ContentKind.Simple;
             type.SimpleContent = complexBase.SimpleContent;
+            type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), complexBase.AttributeWildcard);
             type.Attributes.AddRange(uses);
             FinishComplexType(type, content);
             return;
@@ -1580,6 +1741,7 @@ internal sealed partial class SchemaDocumentChecker
             SetContent(type, complexBase.Particle, complexBase.Content == ContentKind.Mixed);
         }
 
+        type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), complexBase.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);
     }

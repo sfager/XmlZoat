@@ -236,6 +236,34 @@ internal static class InstanceValidator
             }
         }
 
+        /// <summary>Validates an element a wildcard matched, as its {process contents} says (XSD 1.1 Part 1 §3.10.4).</summary>
+        private ValidationResult? EnterWildcard(XElement element, Wildcard wildcard)
+        {
+            if (wildcard.ProcessContents == ProcessContents.Skip)
+            {
+                return null;
+            }
+
+            ElementDeclaration? declaration = _schema.FindElement(element.Name.NamespaceName, element.Name.LocalName);
+            if (declaration is not null)
+            {
+                return Enter(element, declaration);
+            }
+
+            if (wildcard.ProcessContents == ProcessContents.Strict)
+            {
+                if (HasXsiTypeOrNil(element) || DocumentHasLocationHints(element))
+                {
+                    return Unknown("xsi:type, xsi:nil or a schema location hint may decide this element.");
+                }
+
+                return ValidationResult.Invalid("No element declaration for " + element.Name + ", which a strict wildcard needs.");
+            }
+
+            // Lax without a declaration: the element and its content are not assessed, unless xsi:type names a type.
+            return HasXsiTypeOrNil(element) ? Unknown("xsi:type and xsi:nil are not modelled yet.") : null;
+        }
+
         private ValidationResult? Advance(Frame frame)
         {
             XNode? node = frame.Next;
@@ -250,20 +278,20 @@ internal static class InstanceValidator
             frame.Next = node.NextNode;
             if (node is XElement child)
             {
-                CmElement? match = ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
+                CmParticle? match = ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
                 if (match is null)
                 {
                     return ValidationResult.Invalid("The element " + child.Name.LocalName + " is not expected in " + frame.Element.Name.LocalName + ".");
                 }
 
-                frame.State = ContentModel.Step(frame.State, match);
+                frame.State = ContentModel.StepByName(frame.State, child.Name.NamespaceName, child.Name.LocalName);
                 if (frame.State is CmChoice { Items.Length: > 64 })
                 {
                     // An ambiguous content model has outgrown the exploration bound (a UPA-violating or pathological model).
                     return Unknown("The content model of " + frame.Element.Name.LocalName + " is too ambiguous to follow.");
                 }
 
-                return Enter(child, match.Declaration);
+                return match is CmElement declared ? Enter(child, declared.Declaration) : EnterWildcard(child, ((CmWildcard)match).Wildcard);
             }
 
             if (node is XText text && frame.Type.Content == ContentKind.ElementOnly && !IsWhitespace(text.Value))
@@ -381,6 +409,44 @@ internal static class InstanceValidator
             return code is TypeCodes.ID or TypeCodes.IDREF ? code : 0;
         }
 
+        private static bool DocumentHasLocationHints(XElement element)
+        {
+            XNamespace xsiNs = Xsi;
+            foreach (XElement e in element.Document!.Root!.DescendantsAndSelf())
+            {
+                if (e.Attribute(xsiNs + "schemaLocation") is not null || e.Attribute(xsiNs + "noNamespaceSchemaLocation") is not null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private ValidationResult? CheckWildcardAttribute(XElement element, XAttribute attribute, Wildcard wildcard)
+        {
+            if (wildcard.ProcessContents == ProcessContents.Skip)
+            {
+                return null;
+            }
+
+            AttributeDeclaration? declaration = _schema.FindAttribute(attribute.Name.NamespaceName, attribute.Name.LocalName);
+            if (declaration is not null)
+            {
+                return CheckValue(declaration.Type, attribute.Value, new ElementNamespaces(element), declaration.Fixed, element);
+            }
+
+            if (wildcard.ProcessContents != ProcessContents.Strict)
+            {
+                return null;
+            }
+
+            // A schema named by xsi:schemaLocation may declare it; hints are not followed yet.
+            return DocumentHasLocationHints(element)
+                ? Unknown("The attribute may be declared by a schema named in xsi:schemaLocation.")
+                : ValidationResult.Invalid("The attribute " + attribute.Name + " has no declaration, which a strict wildcard needs.");
+        }
+
         private ValidationResult? CheckAttributes(XElement element, ComplexTypeDefinition? type)
         {
             List<AttributeUse>? uses = type?.Attributes;
@@ -420,6 +486,23 @@ internal static class InstanceValidator
                             break;
                         }
                     }
+                }
+
+                if (use is { Kind: AttributeUseKind.Prohibited })
+                {
+                    // A prohibited use is not among the type's attribute uses (XSD 1.0 Part 1 §3.4.2), so a wildcard may still match.
+                    use = null;
+                }
+
+                if (use is null && type?.AttributeWildcard is { } attributeWildcard && attributeWildcard.Allows(a.Name.NamespaceName))
+                {
+                    ValidationResult? wildcardFailure = CheckWildcardAttribute(element, a, attributeWildcard);
+                    if (wildcardFailure is not null)
+                    {
+                        return wildcardFailure;
+                    }
+
+                    continue;
                 }
 
                 if (use is null)
