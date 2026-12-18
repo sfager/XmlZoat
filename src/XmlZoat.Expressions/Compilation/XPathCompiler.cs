@@ -51,6 +51,7 @@ internal sealed class CompiledExpression
             StaticBaseUri = Context.BaseUri,
             Collations = Context.Collations,
             CollectionResolver = Context.CollectionResolver,
+            XInclude = Context.XInclude,
         };
         if (Context.ResourceResolver is not null)
         {

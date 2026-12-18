@@ -50,4 +50,9 @@ XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(bool enableDebug
 XmlZoat.Compatibility.XslCompiledTransform.XslCompiledTransform(XmlZoat.Compatibility.CompatibilityProfile profile) -> void
 XmlZoat.XIncludeProcessor
 static XmlZoat.XIncludeProcessor.Process(XmlZoat.XdmNode! document, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!
-static XmlZoat.XIncludeProcessor.Load(string! uri, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Load(string! uri) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Load(string! uri, XmlZoat.XIncludeOptions? options) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Parse(string! xml, string? baseUri = null, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Load(System.IO.Stream! stream, string? baseUri, XmlZoat.XIncludeOptions? options) -> XmlZoat.XdmNode!
+XmlZoat.XdmNodeExtensions
+static XmlZoat.XdmNodeExtensions.ToXml(this XmlZoat.XdmNode! node) -> string!

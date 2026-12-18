@@ -13,6 +13,12 @@ public sealed class XsltOptions
     /// </summary>
     public IResourceResolver? Resolver { get; set; }
 
+    /// <summary>
+    /// If set, a document read by <c>document()</c> or <c>fn:doc</c> has its XInclude 1.0 inclusions expanded first, with these options (the <see cref="Resolver"/> is used when the options name none).
+    /// If null, <c>xi:include</c> elements are ordinary elements.
+    /// </summary>
+    public XIncludeOptions? XInclude { get; set; }
+
     /// <summary>The collections <c>fn:collection</c> can reach.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
 

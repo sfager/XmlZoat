@@ -10,6 +10,7 @@ using XmlZoat.Expressions.Runtime;
 using XmlZoat.Expressions.Runtime.Nodes;
 using XmlZoat.Expressions.Types;
 using XmlZoat.Xml.Parsing;
+using XmlZoat.Xml.XInclude;
 
 namespace XmlZoat.Expressions.Functions;
 
@@ -91,7 +92,21 @@ internal static partial class StandardFunctions
         {
             using (stream)
             {
-                NodeItem document = NodeItem.Root(XmlReaderParser.Load(stream, absolute));
+                TinyTree tree = XmlReaderParser.Load(stream, absolute);
+                if (c.XInclude is { } xinclude)
+                {
+                    // XInclude runs before the document is visible, with the same resolver unless the options name another (design.md Section 6).
+                    var effective = new XIncludeOptions
+                    {
+                        Resolver = xinclude.Resolver ?? c.ResourceResolver,
+                        MaxInclusionDepth = xinclude.MaxInclusionDepth,
+                        FixupBaseUri = xinclude.FixupBaseUri,
+                        FixupLanguage = xinclude.FixupLanguage,
+                    };
+                    tree = XIncludeRunner.Process(tree, effective, XPointerXPathEvaluator.Instance);
+                }
+
+                NodeItem document = NodeItem.Root(tree);
                 c.DocumentPool[absolute] = document;
                 return document;
             }

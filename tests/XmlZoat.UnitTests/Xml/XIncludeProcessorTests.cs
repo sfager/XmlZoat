@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using XmlZoat.Serialization;
+using XmlZoat.XQuery;
+using XmlZoat.Xslt;
 
 namespace XmlZoat.UnitTests.Xml;
 
@@ -490,5 +492,73 @@ public class XIncludeProcessorTests
         string result = ExpandWith("<r " + Xi + " xml:lang='en'><xi:include href='a.xml'/></r>", resolver, new XIncludeOptions { FixupLanguage = false });
 
         Assert.That(result, Does.Not.Contain("xml:lang=\"\""));
+    }
+
+    private const string DocWithInclude = "<r xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='a.xml'/></r>";
+
+    [Test]
+    public void XQueryDoc_ExpandsInclusionsWhenTheOptionIsSet()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("main.xml", DocWithInclude).Add("a.xml", "<a/>");
+
+        string result = XQueryExecutable.Compile("count(doc('file:///d/main.xml')//a)", new XQueryOptions { Resolver = resolver, XInclude = new XIncludeOptions() })
+            .CreateEvaluator().SerializeToString(new Dictionary<string, string> { ["omit-xml-declaration"] = "yes" });
+
+        Assert.That(result, Is.EqualTo("1"));
+    }
+
+    [Test]
+    public void XQueryDoc_LeavesInclusionsAloneByDefault()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("main.xml", DocWithInclude).Add("a.xml", "<a/>");
+
+        string result = XQueryExecutable.Compile("count(doc('file:///d/main.xml')//a)", new XQueryOptions { Resolver = resolver })
+            .CreateEvaluator().SerializeToString(new Dictionary<string, string> { ["omit-xml-declaration"] = "yes" });
+
+        Assert.That(result, Is.EqualTo("0"));
+    }
+
+    [Test]
+    public void XQueryDoc_FatalInclusionError_IsRaised()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("main.xml", "<r xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include/></r>");
+
+        XQueryEvaluator evaluator = XQueryExecutable.Compile("doc('file:///d/main.xml')", new XQueryOptions { Resolver = resolver, XInclude = new XIncludeOptions() }).CreateEvaluator();
+
+        Assert.That(Assert.Catch<XmlZoatException>(() => evaluator.Evaluate())!.ErrorCode.LocalName, Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void XsltDocument_ExpandsInclusionsWhenTheOptionIsSet()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("main.xml", DocWithInclude).Add("a.xml", "<a/>");
+        const string Sheet = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:output method='text'/><xsl:template match='/'><xsl:value-of select=\"count(document('file:///d/main.xml')//a)\"/></xsl:template></xsl:stylesheet>";
+
+        string expanded = XsltExecutable.Compile(Sheet, new XsltOptions { Resolver = resolver, XInclude = new XIncludeOptions() }).CreateTransformer().TransformToString(XdmDocument.Parse("<x/>"));
+        string plain = XsltExecutable.Compile(Sheet, new XsltOptions { Resolver = resolver }).CreateTransformer().TransformToString(XdmDocument.Parse("<x/>"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(expanded, Is.EqualTo("1"));
+            Assert.That(plain, Is.EqualTo("0"));
+        });
+    }
+
+    [Test]
+    public void Parse_ExpandsFromAString()
+    {
+        XdmNode result = XIncludeProcessor.Parse(DocWithInclude, "file:///d/main.xml", new XIncludeOptions { Resolver = new MemoryResolver().Add("a.xml", "<a/>"), FixupBaseUri = false });
+
+        Assert.That(result.ToXml(), Does.Contain("<a/>"));
+    }
+
+    [Test]
+    public void Load_FromAStream_ExpandsAgainstTheBaseUri()
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(DocWithInclude));
+
+        XdmNode result = XIncludeProcessor.Load(stream, "file:///d/main.xml", new XIncludeOptions { Resolver = new MemoryResolver().Add("a.xml", "<a/>") });
+
+        Assert.That(result.ToXml(), Does.Contain("<a xml:base=\"a.xml\"/>"));
     }
 }

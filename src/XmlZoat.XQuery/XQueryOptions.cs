@@ -53,6 +53,12 @@ public sealed class XQueryOptions
     /// <summary>Reads documents for <c>fn:doc</c> and, without a <see cref="ModuleResolver"/>, modules. If null, nothing can be read.</summary>
     public IResourceResolver? Resolver { get; set; }
 
+    /// <summary>
+    /// If set, a document read by <c>fn:doc</c> has its XInclude 1.0 inclusions expanded first, with these options (the <see cref="Resolver"/> is used when the options name none).
+    /// If null, <c>xi:include</c> elements are ordinary elements.
+    /// </summary>
+    public XIncludeOptions? XInclude { get; set; }
+
     /// <summary>Supplies the documents of <c>fn:collection</c>. If null, there are no collections.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
 }

@@ -206,6 +206,9 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The resolver given to each dynamic context created from this static context.</summary>
     public IResourceResolver? ResourceResolver { get; set; }
 
+    /// <summary>When set, documents read by <c>fn:doc</c> have their XInclude inclusions expanded with these options; null leaves them as written.</summary>
+    public XIncludeOptions? XInclude { get; set; }
+
     /// <summary>The collection resolver given to each dynamic context created from this static context.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
 

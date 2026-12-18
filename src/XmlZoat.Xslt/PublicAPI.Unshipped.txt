@@ -37,3 +37,5 @@ XmlZoat.Xslt.XsltTransformer.WithExtensionObject(string! namespaceUri, object! i
 XmlZoat.Xslt.XsltExecutable.OutputProperties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 XmlZoat.Xslt.XsltTransformer.TransformToWriter(XmlZoat.XdmNode? source, System.IO.TextWriter! output) -> void
 XmlZoat.Xslt.XsltTransformer.TransformToStream(XmlZoat.XdmNode? source, System.IO.Stream! output) -> void
+XmlZoat.Xslt.XsltOptions.XInclude.get -> XmlZoat.XIncludeOptions?
+XmlZoat.Xslt.XsltOptions.XInclude.set -> void

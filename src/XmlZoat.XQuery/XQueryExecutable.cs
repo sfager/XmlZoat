@@ -48,6 +48,7 @@ public sealed class XQueryExecutable
             BaseUri = options.BaseUri,
             ResourceResolver = options.Resolver,
             CollectionResolver = options.CollectionResolver,
+            XInclude = options.XInclude,
         };
         foreach (KeyValuePair<string, string> binding in options.Namespaces)
         {

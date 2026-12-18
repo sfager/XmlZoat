@@ -140,6 +140,7 @@ public sealed class XsltTransformer
             StaticBaseUri = program.BaseUri,
             ResourceResolver = _executable.Options.Resolver ?? DenyAllResourceResolver.Instance,
             CollectionResolver = _executable.Options.CollectionResolver,
+            XInclude = _executable.Options.XInclude,
             Shared = state,
         };
 

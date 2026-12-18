@@ -1,10 +1,11 @@
-using System;
 using System.Collections.Generic;
-using System.Xml;
 using XmlZoat.Core.Items;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Parsing;
+using XmlZoat.Expressions.Runtime;
 using XmlZoat.Xml.XInclude;
 
-namespace XmlZoat.XPath;
+namespace XmlZoat.Expressions.Functions;
 
 /// <summary>Runs the XPath 1.0 expression of an XPointer <c>xpointer()</c> part (XInclude 1.0 §4.2), on the XPath 1.0 dialect.</summary>
 internal sealed class XPointerXPathEvaluator : IXPointerXPath
@@ -16,25 +17,28 @@ internal sealed class XPointerXPathEvaluator : IXPointerXPath
     {
         try
         {
-            var resolver = new XmlNamespaceManager(new NameTable());
+            var context = new StaticContext { Level = LanguageLevel.XPath10 };
             foreach (KeyValuePair<string, string> binding in namespaces)
             {
-                resolver.AddNamespace(binding.Key, binding.Value);
+                context.DeclareNamespace(binding.Key, binding.Value);
             }
 
-            object result = new XPathNavigator(root).Evaluate(XPathExpression.Compile(expression, resolver));
-            if (result is not XPathNodeIterator nodes)
+            CompiledExpression compiled = XPathCompiler.Compile(expression, context);
+            DynamicContext dynamic = compiled.CreateDynamicContext();
+            dynamic.SetFocus(root, 1, 1);
+            Item[] items = compiled.Evaluate(dynamic);
+            var nodes = new NodeItem[items.Length];
+            for (int i = 0; i < items.Length; i++)
             {
-                return null;
+                if (items[i] is not NodeItem node)
+                {
+                    return null;
+                }
+
+                nodes[i] = node;
             }
 
-            var list = new List<NodeItem>();
-            while (nodes.MoveNext())
-            {
-                list.Add(nodes.Current.Node);
-            }
-
-            return list.ToArray();
+            return nodes;
         }
         catch (XmlZoatException)
         {

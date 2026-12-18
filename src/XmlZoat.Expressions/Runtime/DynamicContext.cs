@@ -45,6 +45,9 @@ internal sealed class DynamicContext
     /// <summary>Fetches the documents <c>fn:doc</c> and <c>fn:collection</c> read. The default allows nothing.</summary>
     public IResourceResolver ResourceResolver { get; set; } = DenyAllResourceResolver.Instance;
 
+    /// <summary>When set, documents read by <c>fn:doc</c> have their XInclude inclusions expanded with these options.</summary>
+    public XIncludeOptions? XInclude { get; set; }
+
     /// <summary>Supplies the contents of collections for <c>fn:collection</c>; null means no collection exists.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
 
@@ -210,6 +213,7 @@ internal sealed class DynamicContext
             ImplicitTimezoneMinutes = ImplicitTimezoneMinutes,
             StaticBaseUri = StaticBaseUri,
             ResourceResolver = ResourceResolver,
+            XInclude = XInclude,
             CollectionResolver = CollectionResolver,
             DocumentPool = DocumentPool,
             TraceHandler = TraceHandler,
