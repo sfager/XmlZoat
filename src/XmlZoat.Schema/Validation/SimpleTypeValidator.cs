@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using XmlZoat.Core;
+using XmlZoat.Core.Items;
+using XmlZoat.Core.Types;
+using XmlZoat.Core.Types.Casting;
+using XmlZoat.Core.Types.Comparison;
+using XmlZoat.Expressions.Regex;
+using XmlZoat.Schema.Components;
+
+namespace XmlZoat.Schema.Validation;
+
+/// <summary>Whether a value is valid, invalid, or beyond what this slice models.</summary>
+internal enum ValidationOutcome
+{
+    Valid,
+    Invalid,
+
+    /// <summary>The validator does not model a constraint the value meets (for example enumeration of QNames).</summary>
+    Unknown,
+}
+
+/// <summary>The result of validating a lexical value against a simple type.</summary>
+internal readonly struct ValidationResult
+{
+    public ValidationResult(ValidationOutcome outcome, string? message = null, AtomicValue? value = null)
+    {
+        Outcome = outcome;
+        Message = message;
+        Value = value;
+    }
+
+    public ValidationOutcome Outcome { get; }
+
+    public string? Message { get; }
+
+    /// <summary>For an atomic type, the typed value.</summary>
+    public AtomicValue? Value { get; }
+
+    public static ValidationResult Invalid(string message) => new(ValidationOutcome.Invalid, message);
+}
+
+/// <summary>
+/// Validates a lexical value against a simple type: whitespace normalisation, the lexical mapping of the
+/// built-in ancestor, then the constraining facets of every derivation step (XSD 1.1 Part 2 §3 and §4.3;
+/// Part 1 §3.16.4 "string valid").
+/// </summary>
+internal sealed class SimpleTypeValidator
+{
+    private readonly XsdVersion _version;
+
+    public SimpleTypeValidator(XsdVersion version)
+    {
+        _version = version;
+    }
+
+    /// <summary>Validates <paramref name="text"/>; <paramref name="namespaces"/> resolves prefixes for QName values.</summary>
+    public ValidationResult Validate(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
+    {
+        switch (type.Variety)
+        {
+            case TypeVariety.AnySimple:
+                return new ValidationResult(ValidationOutcome.Valid);
+            case TypeVariety.List:
+                return ValidateList(type, text, namespaces);
+            case TypeVariety.Union:
+                return ValidateUnion(type, text, namespaces);
+            default:
+                return ValidateAtomic(type, text, namespaces);
+        }
+    }
+
+    private static WhitespaceFacet EffectiveWhitespace(SimpleTypeDefinition type)
+    {
+        for (SimpleTypeDefinition? t = type; t is not null; t = t.BaseType)
+        {
+            if (t.Facets.WhiteSpace is { } ws)
+            {
+                return ws;
+            }
+        }
+
+        return WhitespaceFacet.Preserve;
+    }
+
+    private ValidationResult ValidateAtomic(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
+    {
+        string s = Whitespace.Normalize(text, EffectiveWhitespace(type));
+        if (type.NearestBuiltIn?.BuiltIn is not AtomicType builtIn || builtIn.Code == TypeCodes.AnyAtomicType)
+        {
+            return new ValidationResult(ValidationOutcome.Unknown, "No built-in ancestor.");
+        }
+
+        int primitive = type.Primitive?.BuiltIn?.Code ?? builtIn.Code;
+        bool isQName = primitive is TypeCodes.QName or TypeCodes.Notation;
+        AtomicType target = primitive == TypeCodes.Notation ? BuiltInTypes.QName : builtIn;
+        AtomicValue? value = null;
+        string? qnameError = isQName ? CheckQName(s, namespaces) : null;
+        if (qnameError is not null)
+        {
+            return ValidationResult.Invalid("'" + text + "' is not a valid " + type.DisplayName + ": " + qnameError);
+        }
+
+        if (!isQName && !AtomicCaster.TryCastString(s, target, fromUntyped: true, new CastContext(_version, namespaces), out value, out CastFailure failure))
+        {
+            return ValidationResult.Invalid("'" + text + "' is not a valid " + type.DisplayName + ": " + failure.Message);
+        }
+
+        var unknown = false;
+        for (SimpleTypeDefinition? step = type; step is not null && !step.IsBuiltIn; step = step.BaseType)
+        {
+            string? error = CheckStep(step.Facets, s, value, primitive, isQName, target, namespaces, ref unknown);
+            if (error is not null)
+            {
+                return ValidationResult.Invalid(error);
+            }
+        }
+
+        return new ValidationResult(unknown ? ValidationOutcome.Unknown : ValidationOutcome.Valid, null, value);
+    }
+
+    private string? CheckStep(FacetSet f, string s, AtomicValue? value, int primitive, bool isQName, AtomicType target, INamespaceResolver? namespaces, ref bool unknown)
+    {
+        if (!isQName && (f.Length is not null || f.MinLength is not null || f.MaxLength is not null))
+        {
+            BigInteger length = LengthOf(s, primitive);
+            if (f.Length is { } l && length != l)
+            {
+                return "Length " + length + " differs from the length facet " + l + ".";
+            }
+
+            if (f.MinLength is { } mn && length < mn)
+            {
+                return "Length " + length + " is below minLength " + mn + ".";
+            }
+
+            if (f.MaxLength is { } mx && length > mx)
+            {
+                return "Length " + length + " is above maxLength " + mx + ".";
+            }
+        }
+
+        string? patternError = CheckPatterns(f, s);
+        if (patternError is not null)
+        {
+            return patternError;
+        }
+
+        if (f.Enumeration.Count > 0)
+        {
+            if (isQName)
+            {
+                unknown = true;
+            }
+            else if (!InEnumeration(f.Enumeration, value!, target, namespaces))
+            {
+                return "'" + s + "' is not one of the enumerated values.";
+            }
+        }
+
+        if (f.MinInclusive is not null && !Satisfies(value!, f.MinInclusive, c => c >= 0))
+        {
+            return "'" + s + "' is below minInclusive.";
+        }
+
+        if (f.MinExclusive is not null && !Satisfies(value!, f.MinExclusive, c => c > 0))
+        {
+            return "'" + s + "' is not above minExclusive.";
+        }
+
+        if (f.MaxInclusive is not null && !Satisfies(value!, f.MaxInclusive, c => c <= 0))
+        {
+            return "'" + s + "' is above maxInclusive.";
+        }
+
+        if (f.MaxExclusive is not null && !Satisfies(value!, f.MaxExclusive, c => c < 0))
+        {
+            return "'" + s + "' is not below maxExclusive.";
+        }
+
+        if ((f.TotalDigits is not null || f.FractionDigits is not null) && primitive == TypeCodes.Decimal)
+        {
+            CountDigits(s, out int total, out int fraction);
+            if (f.TotalDigits is { } td && total > td)
+            {
+                return "'" + s + "' has more than " + td + " digits.";
+            }
+
+            if (f.FractionDigits is { } fd && fraction > fd)
+            {
+                return "'" + s + "' has more than " + fd + " fraction digits.";
+            }
+        }
+
+        if (f.ExplicitTimezone is { } tz)
+        {
+            bool has = HasTimezone(s);
+            if ((tz == "required" && !has) || (tz == "prohibited" && has))
+            {
+                return "'" + s + "' violates explicitTimezone=" + tz + ".";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The lexical rule for xs:QName and xs:NOTATION: an NCName, optionally prefixed by an in-scope prefix. F&amp;O does not allow casting untyped text to xs:QName, so this is not a cast.</summary>
+    private static string? CheckQName(string s, INamespaceResolver? namespaces)
+    {
+        int colon = s.IndexOf(':');
+        string local = colon < 0 ? s : s.Substring(colon + 1);
+        if (!IsNCName(local) || (colon >= 0 && !IsNCName(s.Substring(0, colon))))
+        {
+            return "not a QName.";
+        }
+
+        if (colon >= 0 && namespaces?.LookupNamespace(s.Substring(0, colon)) is null)
+        {
+            return "the prefix is not bound.";
+        }
+
+        return null;
+    }
+
+    private static bool IsNCName(string value)
+    {
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            System.Xml.XmlConvert.VerifyNCName(value);
+            return true;
+        }
+        catch (System.Xml.XmlException)
+        {
+            return false;
+        }
+    }
+
+    private static string? CheckPatterns(FacetSet f, string s)
+    {
+        if (f.Patterns.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (string pattern in f.Patterns)
+        {
+            Match m = XsdRegex.Get("^(" + pattern + ")$", string.Empty).Regex.Match(s);
+            if (m.Success && m.Length == s.Length)
+            {
+                return null;
+            }
+        }
+
+        return "'" + s + "' does not match the pattern facet.";
+    }
+
+    private static bool Satisfies(AtomicValue value, AtomicValue bound, Func<int, bool> test)
+    {
+        try
+        {
+            return XsdOrdering.Compare(value, bound) is { } c && test(c);
+        }
+        catch (XmlZoatException)
+        {
+            return false;
+        }
+    }
+
+    private bool InEnumeration(List<string> literals, AtomicValue value, AtomicType target, INamespaceResolver? namespaces)
+    {
+        foreach (string literal in literals)
+        {
+            string normalized = Whitespace.Normalize(literal, target.Whitespace);
+            if (AtomicCaster.TryCastString(normalized, target, fromUntyped: true, new CastContext(_version, namespaces), out AtomicValue? parsed, out _) && SameValue(value, parsed!))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool SameValue(AtomicValue a, AtomicValue b)
+    {
+        try
+        {
+            if (ValueComparer.Compare(a, ComparisonOperator.Eq, b, ComparisonContext.Default))
+            {
+                return true;
+            }
+        }
+        catch (XmlZoatException)
+        {
+            return false;
+        }
+
+        // NaN is the same value as NaN in the XSD value space.
+        return a.ToString() == "NaN" && b.ToString() == "NaN";
+    }
+
+    private static BigInteger LengthOf(string s, int primitive)
+    {
+        switch (primitive)
+        {
+            case TypeCodes.HexBinary:
+                return s.Length / 2;
+            case TypeCodes.Base64Binary:
+                int digits = 0;
+                int padding = 0;
+                foreach (char c in s)
+                {
+                    if (c == '=')
+                    {
+                        padding++;
+                    }
+                    else if (!char.IsWhiteSpace(c))
+                    {
+                        digits++;
+                    }
+                }
+
+                return ((digits + padding) / 4 * 3) - padding;
+            default:
+                int count = 0;
+                for (int i = 0; i < s.Length; i++)
+                {
+                    if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+                    {
+                        i++;
+                    }
+
+                    count++;
+                }
+
+                return count;
+        }
+    }
+
+    private static void CountDigits(string s, out int total, out int fraction)
+    {
+        string t = s.TrimStart('+', '-');
+        int dot = t.IndexOf('.');
+        string whole = dot < 0 ? t : t.Substring(0, dot);
+        string frac = dot < 0 ? string.Empty : t.Substring(dot + 1).TrimEnd('0');
+        whole = whole.TrimStart('0');
+        fraction = frac.Length;
+        total = whole.Length + frac.Length;
+        if (total == 0)
+        {
+            total = 1;
+        }
+    }
+
+    private static bool HasTimezone(string s) =>
+        s.EndsWith("Z", StringComparison.Ordinal) || Regex.IsMatch(s, @"[+-][0-9]{2}:[0-9]{2}$", RegexOptions.CultureInvariant);
+
+    private ValidationResult ValidateList(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
+    {
+        string s = Whitespace.Normalize(text, WhitespaceFacet.Collapse);
+        string[] items = s.Length == 0 ? Array.Empty<string>() : s.Split(' ');
+        SimpleTypeDefinition item = type.ItemType!;
+        var values = new List<AtomicValue?>();
+        var unknown = false;
+        foreach (string token in items)
+        {
+            ValidationResult r = Validate(item, token, namespaces);
+            if (r.Outcome == ValidationOutcome.Invalid)
+            {
+                return ValidationResult.Invalid("List item '" + token + "': " + r.Message);
+            }
+
+            unknown |= r.Outcome == ValidationOutcome.Unknown;
+            values.Add(r.Value);
+        }
+
+        for (SimpleTypeDefinition? step = type; step is not null && step.Variety == TypeVariety.List; step = step.BaseType)
+        {
+            FacetSet f = step.Facets;
+            if (f.Length is { } l && items.Length != l)
+            {
+                return ValidationResult.Invalid("The list has " + items.Length + " items, not " + l + ".");
+            }
+
+            if (f.MinLength is { } mn && items.Length < mn)
+            {
+                return ValidationResult.Invalid("The list has fewer than " + mn + " items.");
+            }
+
+            if (f.MaxLength is { } mx && items.Length > mx)
+            {
+                return ValidationResult.Invalid("The list has more than " + mx + " items.");
+            }
+
+            string? patternError = CheckPatterns(f, s);
+            if (patternError is not null)
+            {
+                return ValidationResult.Invalid(patternError);
+            }
+
+            if (f.Enumeration.Count > 0 && values.Exists(v => v is null) && items.Length > 0)
+            {
+                // Items without a typed value (QName, NOTATION) cannot be compared yet.
+                unknown = true;
+            }
+            else if (f.Enumeration.Count > 0)
+            {
+                bool any = false;
+                foreach (string literal in f.Enumeration)
+                {
+                    string[] lit = Whitespace.Normalize(literal, WhitespaceFacet.Collapse).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (lit.Length == items.Length && SameItems(item, lit, values, namespaces))
+                    {
+                        any = true;
+                        break;
+                    }
+                }
+
+                if (!any)
+                {
+                    return ValidationResult.Invalid("The list is not one of the enumerated values.");
+                }
+            }
+        }
+
+        return new ValidationResult(unknown ? ValidationOutcome.Unknown : ValidationOutcome.Valid);
+    }
+
+
+    private bool SameItems(SimpleTypeDefinition item, string[] literal, List<AtomicValue?> values, INamespaceResolver? namespaces)
+    {
+        for (int i = 0; i < literal.Length; i++)
+        {
+            ValidationResult r = Validate(item, literal[i], namespaces);
+            if (r.Outcome == ValidationOutcome.Invalid || r.Value is null || values[i] is null || !SameValue(values[i]!, r.Value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private ValidationResult ValidateUnion(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
+    {
+        ValidationResult chosen = default;
+        SimpleTypeDefinition? member = null;
+        var unknown = false;
+        foreach (SimpleTypeDefinition m in type.MemberTypes)
+        {
+            ValidationResult r = Validate(m, text, namespaces);
+            if (r.Outcome == ValidationOutcome.Valid)
+            {
+                chosen = r;
+                member = m;
+                break;
+            }
+
+            unknown |= r.Outcome == ValidationOutcome.Unknown;
+        }
+
+        if (member is null)
+        {
+            return unknown ? new ValidationResult(ValidationOutcome.Unknown) : ValidationResult.Invalid("'" + text + "' matches no member type of the union.");
+        }
+
+        for (SimpleTypeDefinition? step = type; step is not null && step.Variety == TypeVariety.Union; step = step.BaseType)
+        {
+            FacetSet f = step.Facets;
+            string? patternError = CheckPatterns(f, Whitespace.Normalize(text, member.Variety == TypeVariety.List ? WhitespaceFacet.Collapse : EffectiveWhitespace(member)));
+            if (patternError is not null)
+            {
+                return ValidationResult.Invalid(patternError);
+            }
+
+            if (f.Enumeration.Count > 0)
+            {
+                bool any = false;
+                foreach (string literal in f.Enumeration)
+                {
+                    ValidationResult lr = Validate(member, literal, namespaces);
+                    if (lr.Outcome == ValidationOutcome.Valid && lr.Value is not null && chosen.Value is not null && SameValue(chosen.Value, lr.Value))
+                    {
+                        any = true;
+                        break;
+                    }
+                }
+
+                if (!any)
+                {
+                    return ValidationResult.Invalid("'" + text + "' is not one of the enumerated values.");
+                }
+            }
+        }
+
+        return chosen;
+    }
+}
