@@ -38,6 +38,53 @@ public static class CatalogReader
     /// <summary>Reads an XSLT suite catalog. Dependencies are the children of a <c>&lt;dependencies&gt;</c> element.</summary>
     public static LoadedCatalog LoadXslt(string catalogPath) => Load("xslt", catalogPath, ReadXsltDependencies);
 
+    /// <summary>
+    /// Reads the XInclude suite's <c>testdescr.xml</c>: a <c>testsuite</c> of <c>testcases</c> collections, each with a
+    /// <c>basedir</c> that the <c>href</c> of its <c>testcase</c> elements is relative to. The test set is the collection's
+    /// <c>creator</c>; the optional features a test needs become <c>feature</c> dependencies; <c>type="error"</c> expects
+    /// any resource or fatal error and <c>type="success"</c> the document named by <c>output</c>.
+    /// </summary>
+    public static LoadedCatalog LoadXInclude(string catalogPath)
+    {
+        string catalogDirectory = Path.GetDirectoryName(Path.GetFullPath(catalogPath))!;
+        XElement root = LoadXml(catalogPath);
+        var testCases = new List<ConformanceTestCase>();
+        var errors = new List<string>();
+        foreach (XElement collection in root.ElementsNamed("testcases"))
+        {
+            string creator = ((string?)collection.Attribute("creator") ?? "(unnamed)").Replace(' ', '-').Replace(',', '-');
+            string baseDirectory = Path.GetFullPath(Path.Combine(catalogDirectory, (string?)collection.Attribute("basedir") ?? string.Empty));
+            foreach (XElement testCase in collection.ElementsNamed("testcase"))
+            {
+                string id = (string?)testCase.Attribute("id") ?? "(unnamed)";
+                try
+                {
+                    string type = (string?)testCase.Attribute("type") ?? string.Empty;
+                    string? output = testCase.ElementNamed("output")?.Value.Trim();
+                    Assertion success = new XIncludeOutputAssertion(string.IsNullOrEmpty(output) ? null : Path.GetFullPath(Path.Combine(baseDirectory, output)));
+                    Assertion expected = type switch
+                    {
+                        "error" => new ErrorAssertion("*"),
+                        "success" => success,
+                        "optional" => new CompositeAssertion(CompositeKind.AnyOf, new[] { success, new ErrorAssertion("*") }),
+                        _ => throw new InvalidOperationException("Unknown test type '" + type + "'."),
+                    };
+                    var dependencies = ((string?)testCase.Attribute("features") ?? string.Empty)
+                        .Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(f => new Dependency("feature", f, true))
+                        .ToList();
+                    testCases.Add(new ConformanceTestCase("xinclude", creator, id, baseDirectory, testCase, dependencies, null, expected));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    errors.Add("xinclude: test case " + creator + "/" + id + ": " + ex.Message);
+                }
+            }
+        }
+
+        return new LoadedCatalog("xinclude", testCases, errors);
+    }
+
     private static LoadedCatalog Load(string suite, string catalogPath, Func<XElement, IEnumerable<Dependency>> readDependencies)
     {
         string catalogDirectory = Path.GetDirectoryName(Path.GetFullPath(catalogPath))!;

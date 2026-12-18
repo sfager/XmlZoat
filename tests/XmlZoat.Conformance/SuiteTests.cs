@@ -18,6 +18,7 @@ public class SuiteTests
     {
         "xp20" => new Qt3XPathEngine(),
         "xq10" => new Qt3XPathEngine(xquery: true),
+        "xinclude10" => new XIncludeEngine(),
         _ => new XsltEngine(),
     };
 
@@ -32,6 +33,9 @@ public class SuiteTests
 
     [Test]
     public void Xslt_Xslt10() => Run(RunProfile.Xslt("xslt10"), "XSLT test suite", "XSLT 1.0");
+
+    [Test]
+    public void XInclude_XInclude10() => Run(RunProfile.XInclude(), "W3C XInclude", "All");
 
     private static void Run(RunProfile profile, string docSuiteCell, string docFilterCell)
     {

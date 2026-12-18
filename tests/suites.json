@@ -1,5 +1,5 @@
 {
-  "$comment": "W3C conformance suites, pinned by commit (docs/design.md Section 14). Updating a pin is its own PR. Fetch with: pwsh eng/fetch-suites.ps1",
+  "$comment": "W3C conformance suites (docs/design.md Section 14). Git suites are pinned by commit; the XInclude suite is a zip on w3.org, pinned by SHA-256. Updating a pin is its own PR. Fetch with: pwsh eng/fetch-suites.ps1",
   "suites": {
     "qt3": {
       "description": "QT3 test suite: XPath 2.0, XQuery 1.0, F&O 1.0, Serialization 1.0",
@@ -12,6 +12,12 @@
       "repository": "https://github.com/w3c/xslt30-test",
       "commit": "fddf1cf920087e791f13315d68dfbe874d97dc56",
       "catalog": "catalog.xml"
+    },
+    "xinclude": {
+      "description": "W3C XInclude 1.0 conformance test suite (2006-09-27, includes errata tests)",
+      "archive": "https://www.w3.org/XML/Test/XInclude/XIncl20060927.zip",
+      "sha256": "1e5519a7e14a096c70645f1d2bcb1d84d01b5788a9cc5acdb4d007967c5527ce",
+      "catalog": "XIncl20060927/testdescr.xml"
     }
   }
 }

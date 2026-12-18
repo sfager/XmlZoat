@@ -41,8 +41,11 @@ public static class ConformanceRun
     {
         string root = Environment.GetEnvironmentVariable("XMLZOAT_SUITES_DIR") ?? Path.Combine(RepositoryRoot, "tests", "suites");
         string dir = Path.Combine(root, suite);
-        return File.Exists(Path.Combine(dir, "catalog.xml")) ? dir : null;
+        return File.Exists(Path.Combine(dir, CatalogFile(suite))) ? dir : null;
     }
+
+    /// <summary>The catalog file of a suite, relative to its directory; the same as <c>catalog</c> in tests/suites.json.</summary>
+    public static string CatalogFile(string suite) => suite == "xinclude" ? Path.Combine("XIncl20060927", "testdescr.xml") : "catalog.xml";
 
     /// <summary>Runs one suite/run pair and writes its reports.</summary>
     public static RunReport Execute(RunProfile profile, ITestEngine engine, string docSuiteCell, string docFilterCell)
@@ -52,8 +55,13 @@ public static class ConformanceRun
 
         LoadedCatalog catalog = Catalogs.GetOrAdd(profile.Suite, suite => new Lazy<LoadedCatalog>(() =>
         {
-            string catalogPath = Path.Combine(suiteDir, "catalog.xml");
-            return suite == "qt3" ? CatalogReader.LoadQt3(catalogPath) : CatalogReader.LoadXslt(catalogPath);
+            string catalogPath = Path.Combine(suiteDir, CatalogFile(suite));
+            return suite switch
+            {
+                "qt3" => CatalogReader.LoadQt3(catalogPath),
+                "xinclude" => CatalogReader.LoadXInclude(catalogPath),
+                _ => CatalogReader.LoadXslt(catalogPath),
+            };
         })).Value;
 
         string root = RepositoryRoot;

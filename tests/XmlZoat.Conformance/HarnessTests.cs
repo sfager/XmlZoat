@@ -132,6 +132,51 @@ public class HarnessTests
     }
 
     [Test]
+    public void LoadXInclude_ReadsTypesFeaturesAndOutputs()
+    {
+        // Arrange
+        string catalog = Path.Combine(_dir, "testdescr.xml");
+        File.WriteAllText(catalog, """
+            <testsuite>
+              <testcases creator="Some Body" basedir="a/docs">
+                <testcase id="ok" href="ok.xml" type="success"><output>../result/ok.xml</output></testcase>
+                <testcase id="bad" href="bad.xml" type="error" features="xpointer-scheme lang-fixup"/>
+                <testcase id="maybe" href="maybe.xml" type="optional"/>
+                <testcase id="odd" href="odd.xml" type="wrong"/>
+              </testcases>
+            </testsuite>
+            """);
+
+        // Act
+        LoadedCatalog loaded = CatalogReader.LoadXInclude(catalog);
+
+        // Assert
+        ConformanceTestCase ok = loaded.TestCases.Single(t => t.Name == "ok");
+        ConformanceTestCase bad = loaded.TestCases.Single(t => t.Name == "bad");
+        Assert.Multiple(() =>
+        {
+            Assert.That(loaded.TestCases.Select(t => t.IdFor("xinclude10")), Is.EqualTo(new[] { "xinclude/xinclude10/Some-Body/ok", "xinclude/xinclude10/Some-Body/bad", "xinclude/xinclude10/Some-Body/maybe" }));
+            Assert.That(((XIncludeOutputAssertion)ok.Expected!).ExpectedFile, Is.EqualTo(Path.GetFullPath(Path.Combine(_dir, "a", "result", "ok.xml"))));
+            Assert.That(bad.Expected, Is.InstanceOf<ErrorAssertion>());
+            Assert.That(bad.Dependencies.Select(d => d.Value), Is.EqualTo(new[] { "xpointer-scheme", "lang-fixup" }));
+            Assert.That(loaded.TestCases.Single(t => t.Name == "maybe").Expected, Is.InstanceOf<CompositeAssertion>());
+            Assert.That(loaded.LoadErrors, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void XIncludeProfile_SkipsTestsThatNeedUnexpandedEntities()
+    {
+        RunProfile profile = RunProfile.XInclude();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(profile.WhyNotApplicable(new[] { new Dependency("feature", "xpointer-scheme", true) }), Is.Null);
+            Assert.That(profile.WhyNotApplicable(new[] { new Dependency("feature", "unexpanded-entities", true) }), Is.Not.Null);
+        });
+    }
+
+    [Test]
     public void AssertionEvaluator_NotOverError()
     {
         var notError = new CompositeAssertion(CompositeKind.Not, new Assertion[] { new ErrorAssertion("FOAR0001") });

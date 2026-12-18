@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
-| W3C XInclude | All | – | – | – | Not run yet |
+| W3C XInclude | All | 0 | 172 | 172 | 2026-12-17 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -526,3 +526,11 @@ XSLT 2.0 passes 5,328 of 6,298 applicable tests (slice 5: 5,048), with no test t
 ### Slice 5: differential suite, `MatchBcl`, and 1.0 conversions
 
 The differential corpus found three defects in 1.0 mode, fixed here: `xsl:value-of`, attribute value templates and similar places wrote a number with an exponent (`3.6288E6` for 3628800) because they used the XPath 2.0 string form, and now use `string()` of XPath 1.0 §4.2; `system-property('xsl:version')` was `2.0` and is `1` in 1.0 mode; and html output with a 1.0 stylesheet did not default to `indent="yes"` (XSLT 1.0 §16.2). The facade also lost the whitespace-only `xsl:text` in a stylesheet it loaded through a DOM that strips whitespace; it now keeps it. Phase 5b exit: the XSLT 1.0 suite (1,894 of 1,928; the 34 failures are listed by exact id) and the differential suite, whose every difference is in `docs/compatibility.md`.
+
+## Phase 6, slice 1: XInclude suite harness
+
+The W3C XInclude suite (2006-09-27 release, with the errata tests) is a zip on w3.org, not a git repository, so `tests/suites.json` pins it by SHA-256 and `eng/fetch-suites.ps1` checks the hash before unpacking. The harness reads `testdescr.xml`: 174 test cases in five collections. Run id: `xinclude/xinclude10/<creator>/<test id>`.
+
+- `type="error"` expects any error; `type="success"` expects the document named by `output`; `type="optional"` accepts either (the suite has none).
+- 2 tests need the `unexpanded-entities` feature, which the `XmlReader` front end cannot provide (it expands external entities). They are not applicable until the custom parser of Phase 10.
+- The processor does not exist yet, so the 172 applicable tests are covered by one wildcard line in `tests/expected-failures.txt`. Slice 2 replaces it with exact ids.
