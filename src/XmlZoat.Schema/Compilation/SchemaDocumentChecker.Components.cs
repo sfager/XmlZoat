@@ -164,6 +164,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         _elementFilled[element] = true;
+        _elementsInProgress.Add(decl);
         HashSet<XElement> outerGroups = _directGroups;
         _directGroups = new HashSet<XElement>();
         try
@@ -173,6 +174,7 @@ internal sealed partial class SchemaDocumentChecker
         finally
         {
             _directGroups = outerGroups;
+            _elementsInProgress.Remove(decl);
         }
     }
 
@@ -229,13 +231,24 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         CheckDerivationTokens(element, "block", "extension", "restriction", "substitution");
-        CheckDerivationTokens(element, "final", "extension", "restriction");
-        if (element.Attribute("substitutionGroup") is not null)
+        DerivationSet? finalSet = CheckDerivationTokens(element, "final", "extension", "restriction");
+        if (isTopLevel)
         {
-            decl.IsSupported = false;
-            _usesSubstitutionGroups = true;
-            NotSupported("xs:element substitutionGroup (Phase 7, slice 4b)");
+            DerivationSet effectiveFinal = finalSet ?? (element.Attribute("final") is null ? ParseDerivationTokens(Ctx(element).FinalDefault, out _) : DerivationSet.None);
+            if ((effectiveFinal & DerivationSet.Extension) != 0)
+            {
+                decl.Final.Add("extension");
+            }
+
+            if ((effectiveFinal & DerivationSet.Restriction) != 0)
+            {
+                decl.Final.Add("restriction");
+            }
         }
+
+        List<ElementDeclaration> heads = isTopLevel && element.Attribute("substitutionGroup") is { } groupAttribute
+            ? ResolveHeads(decl, element, groupAttribute.Value)
+            : new List<ElementDeclaration>();
 
         XElement? typeChild = null;
         bool first = true;
@@ -289,6 +302,13 @@ internal sealed partial class SchemaDocumentChecker
             {
                 decl.ComplexType = BuildComplexType(typeChild, isTopLevel: false);
             }
+        }
+        else if (heads.Count > 0)
+        {
+            // An element with no type takes the type of the head of its substitution group (XSD 1.1 Part 1 §3.3.2).
+            decl.SimpleType = heads[0].SimpleType;
+            decl.ComplexType = heads[0].ComplexType;
+            decl.IsSupported &= heads[0].IsSupported;
         }
         else
         {

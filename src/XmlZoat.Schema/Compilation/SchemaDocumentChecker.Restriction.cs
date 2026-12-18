@@ -225,9 +225,6 @@ internal sealed partial class SchemaDocumentChecker
         ContentModel.RestrictionResult outcome = ContentModel.CheckRestriction(derivedModel, baseModel, PairRestricts, out string? reason);
         switch (outcome)
         {
-            case ContentModel.RestrictionResult.NotRestriction when _usesSubstitutionGroups:
-                NotSupported("restriction in a schema with substitution groups (Phase 7)");
-                break;
             case ContentModel.RestrictionResult.NotRestriction:
                 Error(at, "rcase-Recurse", "The content model is not a valid restriction of the base type's: " + reason + ".");
                 break;
