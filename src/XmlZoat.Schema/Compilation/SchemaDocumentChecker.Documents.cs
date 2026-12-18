@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
+using XmlZoat.Schema.Components;
 
 namespace XmlZoat.Schema.Compilation;
 
@@ -171,8 +172,15 @@ internal sealed partial class SchemaDocumentChecker
                         Error(child, "s4s-elt-invalid-content", "xs:override is XSD 1.1 only.");
                     }
 
-                    NotSupported("xs:" + kind + " (Phase 7, slice 6)");
-                    _unloaded.Add(ctx.TargetNamespace);
+                    if (kind == "redefine")
+                    {
+                        FollowRedefine(child, ctx);
+                    }
+                    else
+                    {
+                        NotSupported("xs:override (Phase 7, slice 6)");
+                        _unloaded.Add(ctx.TargetNamespace);
+                    }
                     break;
                 case "import":
                     if (seenComponent)
@@ -246,6 +254,173 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         RegisterDocument(root, uri, hasNamespace ? null : ctx.TargetNamespace);
+    }
+
+
+    /// <summary>The redefinition each redefining component replaces, so that its self-reference reaches the original (XSD 1.0 Part 1 §4.2.2).</summary>
+    private readonly Dictionary<XElement, XElement> _originalOf = new();
+
+
+    /// <summary>A reference inside a redefinition to its own name denotes the component it redefines, not the redefinition.</summary>
+    private XElement Original(XElement scope, XElement declaration)
+    {
+        string? name = (string?)declaration.Attribute("name");
+        for (XElement? e = scope; e is not null; e = e.Parent)
+        {
+            if (_originalOf.TryGetValue(e, out XElement? original) && (string?)e.Attribute("name") == name && SameSpace(e, declaration) && Tns(e) == Tns(declaration))
+            {
+                return original;
+            }
+        }
+
+        return declaration;
+    }
+
+    private static bool SameSpace(XElement a, XElement b) =>
+        a.Name == b.Name || (a.Name.LocalName is "simpleType" or "complexType" && b.Name.LocalName is "simpleType" or "complexType");
+
+    private void FollowRedefine(XElement redefine, DocContext ctx)
+    {
+        CheckAttributes(redefine, "id", "schemaLocation");
+        CheckId(redefine);
+        string? location = (string?)redefine.Attribute("schemaLocation");
+        if (location is null)
+        {
+            Error(redefine, "s4s-att-must-appear", "xs:redefine needs a schemaLocation.");
+            return;
+        }
+
+        XDocument? document = Load(redefine, ctx, location, out string? uri);
+        if (document?.Root is not { } root)
+        {
+            NotSupported("xs:redefine whose document could not be read (Phase 7, slice 6)");
+            _unloaded.Add(ctx.TargetNamespace);
+            return;
+        }
+
+        if (root.Name != XsNs + "schema")
+        {
+            Error(redefine, "src-redefine", "The redefined document's element is not xs:schema.");
+            return;
+        }
+
+        bool hasNamespace = root.Attribute("targetNamespace") is not null;
+        string redefinedNamespace = (string?)root.Attribute("targetNamespace") ?? string.Empty;
+        if (hasNamespace && redefinedNamespace != ctx.TargetNamespace)
+        {
+            Error(redefine, "src-redefine.3", "The redefined document's target namespace differs from the redefining document's.");
+            return;
+        }
+
+        if (_loadedKeys.Add(uri + "|" + ctx.TargetNamespace))
+        {
+            RegisterDocument(root, uri, hasNamespace ? null : ctx.TargetNamespace);
+        }
+
+        foreach (XElement child in redefine.Elements())
+        {
+            string kind = child.Name.LocalName;
+            if (child.Name.Namespace != XsNs || kind is not ("annotation" or "simpleType" or "complexType" or "group" or "attributeGroup"))
+            {
+                Error(child, "s4s-elt-invalid-content", "xs:" + kind + " is not allowed in xs:redefine.");
+                continue;
+            }
+
+            if (kind == "annotation")
+            {
+                CheckAnnotation(child);
+                continue;
+            }
+
+            string? name = ((string?)child.Attribute("name"))?.Trim();
+            if (name is null || !IsNCName(name))
+            {
+                Error(child, "s4s-att-must-appear", "A redefinition needs an NCName name.");
+                continue;
+            }
+
+            string key = CompiledSchema.Key(ctx.TargetNamespace, name);
+            Dictionary<string, XElement> index = kind switch
+            {
+                "group" => _groupIndex,
+                "attributeGroup" => _attributeGroupIndex,
+                _ => _typeIndex,
+            };
+            if (!index.TryGetValue(key, out XElement? original))
+            {
+                Error(child, "src-redefine.6", "There is nothing named '" + name + "' to redefine.");
+                continue;
+            }
+
+            bool sameKind = original.Name == child.Name || (kind is "simpleType" or "complexType" && original.Name.LocalName is "simpleType" or "complexType");
+            if (!sameKind)
+            {
+                Error(child, "src-redefine.6", "'" + name + "' is a different kind of component from the one redefined.");
+                continue;
+            }
+
+            CheckRedefinitionShape(child, name);
+            _originalOf[child] = original;
+            index[key] = child;
+            _topLevel.Add(child);
+        }
+    }
+
+    /// <summary>Checks that a redefinition refers to the component it redefines in the way XSD 1.0 Part 1 §4.2.2 requires.</summary>
+    private void CheckRedefinitionShape(XElement redefinition, string name)
+    {
+        string tns = Tns(redefinition);
+        bool IsSelf(string? qname)
+        {
+            if (qname is null)
+            {
+                return false;
+            }
+
+            string text = qname.Trim();
+            int colon = text.IndexOf(':');
+            string local = colon < 0 ? text : text.Substring(colon + 1);
+            string? ns = colon < 0 ? redefinition.GetDefaultNamespace().NamespaceName : redefinition.GetNamespaceOfPrefix(text.Substring(0, colon))?.NamespaceName;
+            return local == name && ns is not null && Adopt(redefinition, ns) == tns;
+        }
+
+        switch (redefinition.Name.LocalName)
+        {
+            case "simpleType":
+                if (!IsSelf((string?)redefinition.Element(XsNs + "restriction")?.Attribute("base")))
+                {
+                    Error(redefinition, "src-redefine.5", "A redefined simple type must restrict itself.");
+                }
+
+                break;
+            case "complexType":
+                XElement? derivation = redefinition.Element(XsNs + "complexContent") ?? redefinition.Element(XsNs + "simpleContent");
+                XElement? step = derivation?.Element(XsNs + "extension") ?? derivation?.Element(XsNs + "restriction");
+                if (!IsSelf((string?)step?.Attribute("base")))
+                {
+                    Error(redefinition, "src-redefine.5", "A redefined complex type must extend or restrict itself.");
+                }
+
+                break;
+            case "group":
+            case "attributeGroup":
+                string reference = redefinition.Name.LocalName;
+                var selves = redefinition.Descendants(XsNs + reference).Where(g => IsSelf((string?)g.Attribute("ref"))).ToList();
+                if (selves.Count > 1)
+                {
+                    Error(redefinition, "src-redefine.6", "A redefined " + reference + " may refer to itself only once.");
+                }
+                else if (selves.Count == 0)
+                {
+                    NotSupported("redefined " + reference + " that does not extend its original (restriction check, Phase 7)");
+                }
+                else if (reference == "group" && ((string?)selves[0].Attribute("minOccurs") ?? "1") + ((string?)selves[0].Attribute("maxOccurs") ?? "1") != "11")
+                {
+                    Error(selves[0], "src-redefine.6.1.2", "The reference to itself in a redefined group must have minOccurs and maxOccurs 1.");
+                }
+
+                break;
+        }
     }
 
     private void FollowImport(XElement import, DocContext ctx)

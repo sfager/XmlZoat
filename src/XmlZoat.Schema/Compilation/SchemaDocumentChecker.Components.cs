@@ -597,7 +597,7 @@ internal sealed partial class SchemaDocumentChecker
             return null;
         }
 
-        ModelGroup? group = BuildGroup(declaration);
+        ModelGroup? group = BuildGroup(Original(el, declaration));
         if (group is null)
         {
             return null;
@@ -1191,7 +1191,7 @@ internal sealed partial class SchemaDocumentChecker
                 return true;
             }
 
-            List<AttributeUse>? group = BuildAttributeGroup(declaration);
+            List<AttributeUse>? group = BuildAttributeGroup(Original(child, declaration));
             if (group is not null && _attributeGroupWildcard.TryGetValue(declaration, out Wildcard? groupWildcard) && groupWildcard is not null)
             {
                 wildcards.Add(groupWildcard);
