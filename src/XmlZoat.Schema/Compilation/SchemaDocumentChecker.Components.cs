@@ -56,9 +56,9 @@ internal sealed partial class SchemaDocumentChecker
         }
     }
 
-    private bool ElementsQualified => (string?)_schemaRoot?.Attribute("elementFormDefault") == "qualified";
+    private bool ElementsQualified(XElement scope) => Ctx(scope).ElementsQualified;
 
-    private bool AttributesQualified => (string?)_schemaRoot?.Attribute("attributeFormDefault") == "qualified";
+    private bool AttributesQualified(XElement scope) => Ctx(scope).AttributesQualified;
 
     private bool TryResolveName(XElement scope, string text, out string ns, out string local)
     {
@@ -75,8 +75,8 @@ internal sealed partial class SchemaDocumentChecker
 
         if (colon < 0)
         {
-            ns = scope.GetDefaultNamespace().NamespaceName;
-            return true;
+            ns = Adopt(scope, scope.GetDefaultNamespace().NamespaceName);
+            return CheckVisible(scope, qname, ns);
         }
 
         string? bound = scope.GetNamespaceOfPrefix(prefix)?.NamespaceName;
@@ -86,8 +86,8 @@ internal sealed partial class SchemaDocumentChecker
             return false;
         }
 
-        ns = bound;
-        return true;
+        ns = Adopt(scope, bound);
+        return CheckVisible(scope, qname, ns);
     }
 
     private static bool TryParseBoolean(string value, out bool result)
@@ -106,6 +106,18 @@ internal sealed partial class SchemaDocumentChecker
                 result = false;
                 return false;
         }
+    }
+
+    /// <summary>A reference may name only the document's own namespace, an imported one, or one of the built-in namespaces (XSD 1.1 Part 1 §3.17.6.2 "src-resolve").</summary>
+    private bool CheckVisible(XElement scope, string qname, string ns)
+    {
+        if (ns == Tns(scope) || Ctx(scope).Imported.Contains(ns) || ns == Xs || ns == "http://www.w3.org/XML/1998/namespace" || ns == "http://www.w3.org/2001/XMLSchema-instance")
+        {
+            return true;
+        }
+
+        Error(scope, "src-resolve", "The namespace '" + ns + "' of '" + qname + "' is neither the target namespace nor imported.");
+        return false;
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -132,7 +144,7 @@ internal sealed partial class SchemaDocumentChecker
             return _elementDecls[declaration];
         }
 
-        if (_hasOtherSources)
+        if (IsUnloaded(ns))
         {
             NotSupported("element reference that another document may declare (Phase 7, slice 6)");
         }
@@ -463,10 +475,10 @@ internal sealed partial class SchemaDocumentChecker
                 Error(el, "s4s-att-invalid-value", "'" + form + "' is not a valid form.");
             }
 
-            bool qualified = form is null ? ElementsQualified : form == "qualified";
+            bool qualified = form is null ? ElementsQualified(el) : form == "qualified";
             if (!_elementDecls.TryGetValue(el, out decl))
             {
-                decl = new ElementDeclaration(name, qualified ? _targetNamespace : string.Empty);
+                decl = new ElementDeclaration(name, qualified ? Tns(el) : string.Empty);
                 _elementDecls[el] = decl;
             }
 
@@ -573,7 +585,7 @@ internal sealed partial class SchemaDocumentChecker
 
         if (!_groupIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
         {
-            if (_hasOtherSources)
+            if (IsUnloaded(ns))
             {
                 NotSupported("group reference that another document may declare (Phase 7, slice 6)");
             }
@@ -767,7 +779,7 @@ internal sealed partial class SchemaDocumentChecker
 
         if (text == "##other")
         {
-            return new Wildcard(NamespaceConstraintKind.Not, new[] { _targetNamespace, string.Empty }, process);
+            return new Wildcard(NamespaceConstraintKind.Not, new[] { Tns(el), string.Empty }, process);
         }
 
         var namespaces = new List<string>();
@@ -776,7 +788,7 @@ internal sealed partial class SchemaDocumentChecker
             switch (token)
             {
                 case "##targetNamespace":
-                    namespaces.Add(_targetNamespace);
+                    namespaces.Add(Tns(el));
                     break;
                 case "##local":
                     namespaces.Add(string.Empty);
@@ -824,7 +836,7 @@ internal sealed partial class SchemaDocumentChecker
 
         _attributeDecls[attribute] = null;
         string name = ((string?)attribute.Attribute("name") ?? string.Empty).Trim();
-        AttributeDeclaration? decl = ParseAttributeDeclaration(attribute, name, _targetNamespace, isTopLevel: true);
+        AttributeDeclaration? decl = ParseAttributeDeclaration(attribute, name, Tns(attribute), isTopLevel: true);
         _attributeDecls[attribute] = decl;
         if (decl is not null)
         {
@@ -1017,7 +1029,7 @@ internal sealed partial class SchemaDocumentChecker
 
             if (!_attributeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
             {
-                if (_hasOtherSources)
+                if (IsUnloaded(ns))
                 {
                     NotSupported("attribute reference that another document may declare (Phase 7, slice 6)");
                 }
@@ -1063,14 +1075,14 @@ internal sealed partial class SchemaDocumentChecker
                 Error(attribute, "s4s-att-invalid-value", "'" + form + "' is not a valid form.");
             }
 
-            bool qualified = form is null ? AttributesQualified : form == "qualified";
+            bool qualified = form is null ? AttributesQualified(attribute) : form == "qualified";
             if (Is11 && attribute.Attribute("targetNamespace") is not null)
             {
                 NotSupported("xs:attribute targetNamespace (Phase 7, slice 7)");
                 return null;
             }
 
-            decl = ParseAttributeDeclaration(attribute, name, qualified ? _targetNamespace : string.Empty, isTopLevel: false);
+            decl = ParseAttributeDeclaration(attribute, name, qualified ? Tns(attribute) : string.Empty, isTopLevel: false);
             if (decl is null)
             {
                 return null;
@@ -1167,7 +1179,7 @@ internal sealed partial class SchemaDocumentChecker
 
             if (!_attributeGroupIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
             {
-                if (_hasOtherSources)
+                if (IsUnloaded(ns))
                 {
                     NotSupported("attribute group reference that another document may declare (Phase 7, slice 6)");
                 }
@@ -1249,7 +1261,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         string? name = isTopLevel ? ((string?)element.Attribute("name") ?? string.Empty).Trim() : null;
-        shell = new ComplexTypeDefinition(name, isTopLevel ? _targetNamespace : null);
+        shell = new ComplexTypeDefinition(name, isTopLevel ? Tns(element) : null);
         _complexBuilt[element] = shell;
         CompleteComplexType(shell, element, isTopLevel);
 
@@ -1317,9 +1329,9 @@ internal sealed partial class SchemaDocumentChecker
             {
                 type.Final = CheckDerivationTokens(element, "final", "extension", "restriction") ?? DerivationSet.None;
             }
-            else if (_finalDefault.Length > 0)
+            else if (Ctx(element).FinalDefault.Length > 0)
             {
-                type.Final = ParseDerivationTokens(_finalDefault, out _) & (DerivationSet.Extension | DerivationSet.Restriction);
+                type.Final = ParseDerivationTokens(Ctx(element).FinalDefault, out _) & (DerivationSet.Extension | DerivationSet.Restriction);
             }
         }
 

@@ -35,14 +35,7 @@ internal sealed partial class SchemaDocumentChecker
     private readonly Dictionary<XElement, SimpleTypeDefinition?> _built = new();
     private readonly HashSet<XElement> _inProgress = new();
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _importedNamespaces = new(StringComparer.Ordinal);
-    private string _targetNamespace = string.Empty;
-    private string _finalDefault = string.Empty;
 
-    private XElement? _schemaRoot;
-
-    /// <summary>Whether the document includes, redefines, overrides or imports another, which may declare what a reference names.</summary>
-    private bool _hasOtherSources;
 
     private bool _usesConditionalInclusion;
 
@@ -51,9 +44,10 @@ internal sealed partial class SchemaDocumentChecker
 
     private readonly HashSet<string> _notationNames = new(StringComparer.Ordinal);
 
-    public SchemaDocumentChecker(XsdVersion version)
+    public SchemaDocumentChecker(XsdVersion version, IResourceResolver? resolver = null)
     {
         _version = version;
+        _resolver = resolver;
     }
 
     private bool Is11 => _version == XsdVersion.Xsd11;
@@ -66,17 +60,11 @@ internal sealed partial class SchemaDocumentChecker
         Unsupported,
     }
 
-    public SchemaCheckResult Check(XDocument document)
+    public SchemaCheckResult Check(XDocument document) => Check(new[] { new SchemaSource(document, null) });
+
+    public SchemaCheckResult Check(IEnumerable<SchemaSource> roots)
     {
-        XElement? root = document.Root;
-        if (root is null || root.Name != XsNs + "schema")
-        {
-            Error("src-schema-root", "The document element is not xs:schema.");
-        }
-        else
-        {
-            CheckSchema(root);
-        }
+        CheckSchemaSet(roots);
 
         SchemaCheckOutcome outcome = _usesConditionalInclusion ? SchemaCheckOutcome.NotSupported : _errors.Count > 0 ? SchemaCheckOutcome.Invalid : _unsupported.Count > 0 ? SchemaCheckOutcome.NotSupported : SchemaCheckOutcome.Valid;
         return new SchemaCheckResult(outcome, _errors, _unsupported, outcome == SchemaCheckOutcome.Valid ? Schema : null);
@@ -91,154 +79,6 @@ internal sealed partial class SchemaDocumentChecker
     // ------------------------------------------------------------------------------------------------------------
     // The schema element and its top-level components
     // ------------------------------------------------------------------------------------------------------------
-
-    private void CheckSchema(XElement schema)
-    {
-        var allowed = new List<string> { "attributeFormDefault", "blockDefault", "elementFormDefault", "finalDefault", "id", "targetNamespace", "version" };
-        if (Is11)
-        {
-            allowed.Add("defaultAttributes");
-            if (schema.Attribute("defaultAttributes") is not null)
-            {
-                NotSupported("xs:schema defaultAttributes (Phase 7, slice 7)");
-            }
-
-            allowed.Add("xpathDefaultNamespace");
-        }
-
-        _schemaRoot = schema;
-        CheckAttributes(schema, allowed);
-        CheckId(schema);
-        _targetNamespace = (string?)schema.Attribute("targetNamespace") ?? string.Empty;
-        if (schema.Attribute("targetNamespace") is not null && _targetNamespace.Length == 0)
-        {
-            Error(schema, "s4s-att-invalid-value", "targetNamespace must not be the empty string.");
-        }
-
-        CheckEnumAttribute(schema, "attributeFormDefault", "qualified", "unqualified");
-        CheckEnumAttribute(schema, "elementFormDefault", "qualified", "unqualified");
-        CheckDerivationTokens(schema, "blockDefault", "extension", "restriction", "substitution");
-        CheckDerivationTokens(schema, "finalDefault", "extension", "restriction", "list", "union");
-        _finalDefault = (string?)schema.Attribute("finalDefault") ?? string.Empty;
-
-        // Pass 1: index every top-level component, whatever its kind, so that references to components this slice
-        // does not model resolve to "known but unsupported" and never to a false "undeclared" error.
-        _hasOtherSources = schema.Elements().Any(e => e.Name.Namespace == XsNs && e.Name.LocalName is "include" or "import" or "redefine" or "override");
-        if (schema.DescendantsAndSelf().Any(e => e.Attributes().Any(a => a.Name.Namespace == VersioningNs)))
-        {
-            // Conditional inclusion removes elements before the schema is read, so errors in the unfiltered text mean nothing.
-            _usesConditionalInclusion = true;
-            NotSupported("conditional inclusion with vc: attributes (Phase 7, slice 7)");
-        }
-
-        foreach (XElement e in schema.DescendantsAndSelf())
-        {
-            if (e.Name.Namespace != XsNs || e.Name.LocalName is "appinfo" or "documentation" || e.Ancestors(XsNs + "annotation").Any())
-            {
-                continue;
-            }
-
-            if (e.Nodes().OfType<XText>().Any(t => t.Value.Trim().Length > 0))
-            {
-                Error(e, "s4s-elt-character", "xs:" + e.Name.LocalName + " must not contain character data.");
-            }
-        }
-
-        var topLevel = new List<XElement>();
-        var symbols = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        bool seenComponent = false;
-        foreach (XElement child in schema.Elements())
-        {
-            if (child.Name.Namespace != XsNs)
-            {
-                Error(child, "s4s-elt-invalid-content", "Unexpected element " + child.Name + " in xs:schema.");
-                continue;
-            }
-
-            string kind = child.Name.LocalName;
-            switch (kind)
-            {
-                case "include":
-                case "redefine":
-                case "override":
-                    if (seenComponent)
-                    {
-                        Error(child, "s4s-elt-invalid-content", "xs:" + kind + " must come before the components.");
-                    }
-
-                    if (kind == "override" && !Is11)
-                    {
-                        Error(child, "s4s-elt-invalid-content", "xs:override is XSD 1.1 only.");
-                    }
-
-                    NotSupported("xs:" + kind + " (Phase 7, slice 6)");
-                    break;
-                case "import":
-                    if (seenComponent)
-                    {
-                        Error(child, "s4s-elt-invalid-content", "xs:import must come before the components.");
-                    }
-
-                    _importedNamespaces.Add((string?)child.Attribute("namespace") ?? string.Empty);
-                    NotSupported("xs:import (Phase 7, slice 6)");
-                    break;
-                case "annotation":
-                    CheckAnnotation(child);
-                    break;
-                case "simpleType":
-                case "complexType":
-                case "element":
-                case "attribute":
-                case "group":
-                case "attributeGroup":
-                case "notation":
-                    seenComponent = true;
-                    topLevel.Add(child);
-                    IndexComponent(child, symbols);
-                    break;
-                case "defaultOpenContent" when Is11:
-                    NotSupported("xs:defaultOpenContent (Phase 7, slice 7)");
-                    break;
-                default:
-                    Error(child, "s4s-elt-invalid-content", "xs:" + kind + " is not allowed in xs:schema.");
-                    break;
-            }
-        }
-
-        // Pass 2: check the components.
-        foreach (XElement component in topLevel)
-        {
-            switch (component.Name.LocalName)
-            {
-                case "simpleType":
-                    BuildGlobalSimpleType(component);
-                    break;
-                case "element":
-                    CompleteGlobalElement(component);
-                    break;
-                case "attribute":
-                    GetGlobalAttribute(component);
-                    break;
-                case "complexType":
-                    BuildComplexType(component, isTopLevel: true);
-                    break;
-                case "group":
-                    BuildGroup(component);
-                    break;
-                case "attributeGroup":
-                    BuildAttributeGroup(component);
-                    break;
-                case "notation":
-                    CheckNotation(component);
-                    break;
-                default:
-                    NotSupported("xs:" + component.Name.LocalName + " (Phase 7, slice 4)");
-                    break;
-            }
-        }
-
-        RunDeferredChecks();
-    }
 
     private void IndexComponent(XElement component, Dictionary<string, HashSet<string>> symbols)
     {
@@ -264,18 +104,19 @@ internal sealed partial class SchemaDocumentChecker
             symbols[space] = names = new HashSet<string>(StringComparer.Ordinal);
         }
 
-        if (!names.Add(name))
+        if (!names.Add(CompiledSchema.Key(Tns(component), name)))
         {
             Error(component, "sch-props-correct.2", "Two " + space + " components are named '" + name + "'.");
             return;
         }
 
-        string indexKey = CompiledSchema.Key(_targetNamespace, name);
+        string targetNamespace = Tns(component);
+        string indexKey = CompiledSchema.Key(targetNamespace, name);
         switch (space)
         {
             case "element":
                 _elementIndex[indexKey] = component;
-                _elementDecls[component] = new ElementDeclaration(name, _targetNamespace);
+                _elementDecls[component] = new ElementDeclaration(name, targetNamespace);
                 Schema.Add(_elementDecls[component]);
                 break;
             case "attribute":
@@ -291,12 +132,12 @@ internal sealed partial class SchemaDocumentChecker
 
         if (space == "notation")
         {
-            _notationNames.Add(name);
+            _notationNames.Add(indexKey);
         }
 
         if (space == "type")
         {
-            _typeIndex[CompiledSchema.Key(_targetNamespace, name)] = component;
+            _typeIndex[indexKey] = component;
         }
     }
 
@@ -367,9 +208,9 @@ internal sealed partial class SchemaDocumentChecker
             {
                 final = CheckDerivationTokens(element, "final", "restriction", "list", "union", "extension") ?? DerivationSet.None;
             }
-            else if (_finalDefault.Length > 0)
+            else if (Ctx(element).FinalDefault.Length > 0)
             {
-                final = ParseDerivationTokens(_finalDefault, out _) & ~DerivationSet.Extension;
+                final = ParseDerivationTokens(Ctx(element).FinalDefault, out _) & ~DerivationSet.Extension;
             }
         }
 
@@ -406,7 +247,7 @@ internal sealed partial class SchemaDocumentChecker
             return null;
         }
 
-        string? targetNamespace = isTopLevel ? _targetNamespace : null;
+        string? targetNamespace = isTopLevel ? Tns(element) : null;
         SimpleTypeDefinition? def = derivation.Name.LocalName switch
         {
             "restriction" => BuildRestriction(derivation, name, targetNamespace),
@@ -699,11 +540,11 @@ internal sealed partial class SchemaDocumentChecker
         {
             Error(facet, "cos-valid-notation", "'" + qname + "' is not a QName in scope.");
         }
-        else if (_hasOtherSources)
+        else if (IsUnloaded(Adopt(facet, ns)))
         {
-            NotSupported("notation declared in another document (Phase 7, slice 6)");
+            NotSupported("notation declared in a document that was not read (Phase 7, slice 6)");
         }
-        else if (ns != _targetNamespace || !_notationNames.Contains(local))
+        else if (!_notationNames.Contains(CompiledSchema.Key(Adopt(facet, ns), local)))
         {
             Error(facet, "cos-valid-notation", "'" + qname + "' is not a declared notation.");
         }
@@ -783,47 +624,41 @@ internal sealed partial class SchemaDocumentChecker
             return Resolution.Failed;
         }
 
-        if (ns == _targetNamespace)
+        ns = Adopt(scope, ns);
+        if (ns != Tns(scope) && !Ctx(scope).Imported.Contains(ns))
         {
-            if (!_typeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+            if (!allowMissing)
             {
-                if (_hasOtherSources)
-                {
-                    NotSupported("reference to a type that an included, redefined or imported document may declare (Phase 7, slice 6)");
-                    return Resolution.Unsupported;
-                }
-
-                if (!allowMissing)
-                {
-                    Error(scope, "src-resolve", "No type named '" + local + "' is declared.");
-                }
-
-                return Resolution.Failed;
+                Error(scope, "src-resolve", "The namespace '" + ns + "' of '" + qname + "' is neither the target namespace nor imported.");
             }
 
-            if (declaration.Name == XsNs + "complexType")
-            if (declaration.Name == XsNs + "complexType")
+            return Resolution.Failed;
+        }
+
+        if (!_typeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+        {
+            if (IsUnloaded(ns))
             {
-                complex = BuildComplexType(declaration, isTopLevel: true);
-                return Resolution.Complex;
+                NotSupported("reference to a type in '" + ns + "', whose document was not read (Phase 7, slice 6)");
+                return Resolution.Unsupported;
             }
 
-            type = BuildGlobalSimpleType(declaration);
-            return type is null ? Resolution.Failed : Resolution.Found;
+            if (!allowMissing)
+            {
+                Error(scope, "src-resolve", "No type named '" + local + "' is declared.");
+            }
+
+            return Resolution.Failed;
         }
 
-        if (_importedNamespaces.Contains(ns) || _hasOtherSources)
+        if (declaration.Name == XsNs + "complexType")
         {
-            NotSupported("reference into the imported namespace '" + ns + "' (Phase 7, slice 6)");
-            return Resolution.Unsupported;
+            complex = BuildComplexType(declaration, isTopLevel: true);
+            return Resolution.Complex;
         }
 
-        if (!allowMissing)
-        {
-            Error(scope, "src-resolve", "The namespace '" + ns + "' of '" + qname + "' is neither the target namespace nor imported.");
-        }
-
-        return Resolution.Failed;
+        type = BuildGlobalSimpleType(declaration);
+        return type is null ? Resolution.Failed : Resolution.Found;
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -868,7 +703,7 @@ internal sealed partial class SchemaDocumentChecker
         {
             Error(element, "s4s-att-invalid-value", "The id '" + id + "' is not an NCName.");
         }
-        else if (!_ids.Add(id))
+        else if (!_ids.Add(Ctx(element).Id.ToString(CultureInfo.InvariantCulture) + "#" + id))
         {
             Error(element, "s4s-att-invalid-value", "The id '" + id + "' is not unique in the document.");
         }
