@@ -549,5 +549,6 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         RunDeferredChecks();
+foreach (KeyValuePair<string, XElement> entry in _typeIndex)        {            int close = entry.Key.IndexOf('}');            string typeNamespace = entry.Key.Substring(1, close - 1);            string typeName = entry.Key.Substring(close + 1);            if (entry.Value.Name == XsNs + "complexType")            {                if (_complexBuilt.TryGetValue(entry.Value, out ComplexTypeDefinition? complex))                {                    Schema.AddType(typeNamespace, typeName, complex);                }            }            else if (_built.TryGetValue(entry.Value, out SimpleTypeDefinition? simple) && simple is not null)            {                Schema.AddType(typeNamespace, typeName, simple);            }        }
     }
 }

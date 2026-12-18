@@ -8,6 +8,8 @@ internal sealed class CompiledSchema
 {
     private readonly Dictionary<string, ElementDeclaration> _elements = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AttributeDeclaration> _attributes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SimpleTypeDefinition> _simpleTypes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ComplexTypeDefinition> _complexTypes = new(StringComparer.Ordinal);
 
     public void Add(AttributeDeclaration attribute) => _attributes[Key(attribute.TargetNamespace, attribute.Name)] = attribute;
 
@@ -16,6 +18,16 @@ internal sealed class CompiledSchema
     public void Add(ElementDeclaration element) => _elements[Key(element.TargetNamespace, element.Name)] = element;
 
     public ElementDeclaration? FindElement(string ns, string local) => _elements.TryGetValue(Key(ns, local), out ElementDeclaration? e) ? e : null;
+
+    /// <summary>Records a named top-level simple type, which <c>xsi:type</c> may name.</summary>
+    public void AddType(string ns, string local, SimpleTypeDefinition type) => _simpleTypes[Key(ns, local)] = type;
+
+    /// <summary>Records a named top-level complex type, which <c>xsi:type</c> may name.</summary>
+    public void AddType(string ns, string local, ComplexTypeDefinition type) => _complexTypes[Key(ns, local)] = type;
+
+    public SimpleTypeDefinition? FindSimpleType(string ns, string local) => _simpleTypes.TryGetValue(Key(ns, local), out SimpleTypeDefinition? t) ? t : null;
+
+    public ComplexTypeDefinition? FindComplexType(string ns, string local) => _complexTypes.TryGetValue(Key(ns, local), out ComplexTypeDefinition? t) ? t : null;
 
     /// <summary>The expanded-name key used by every symbol table: <c>{namespace}local</c>.</summary>
     public static string Key(string ns, string local) => "{" + ns + "}" + local;

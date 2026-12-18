@@ -57,9 +57,9 @@ public class SimpleTypeValidationTests
     }
 
     [Test]
-    public void XsiType_IsNotModelledYet()
+    public void XsiType_NamingAnUnknownType_IsUndecidedWhenALocationHintMayDeclareIt()
     {
-        const string Instance = "<e xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:type='t'>a</e>";
+        const string Instance = "<e xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:type='absent' xsi:schemaLocation='urn:x x.xsd'>a</e>";
 
         Assert.That(Validate("<xs:restriction base='xs:string'/>", Instance), Is.EqualTo(ValidationOutcome.Unknown));
     }

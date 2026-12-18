@@ -89,6 +89,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         type.Base = complexBase;
+        type.DerivedBy = ComplexDerivation.Restriction;
         if (complexBase.Content == ContentKind.Simple)
         {
             Error(derivation, "derivation-ok-restriction.5.1", "A complex content restriction cannot restrict a type with simple content.");
