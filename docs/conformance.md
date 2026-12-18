@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 35877 | 3533 | 3533 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 36498 | 5116 | 5116 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 37052 | 2358 | 2358 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 37724 | 3890 | 3890 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -712,3 +712,20 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 `xs:redefine` (XSD 1.0 Part 1 §4.2.2) loads its document as an include does, then each redefining child replaces the component of that name in the symbol tables. A reference inside a redefinition to its own name denotes the component it replaces (`Original`), found by the nearest enclosing redefinition of that name, so redefinitions chain through several documents (`stZ033`). A redefinition must restrict or extend itself (`src-redefine.5`); a group or attribute group refers to itself at most once, with `minOccurs` and `maxOccurs` 1 for a group. A redefined group or attribute group with no self-reference must be a valid restriction of its original: that check is not written, so such a schema is "not implemented". Redefining something that does not exist is an error. `xs:override` (XSD 1.1) is still "not implemented".
 
 **Result.** XSD 1.0: 35,877 of 39,410 pass (was 35,783); XSD 1.1: 36,498 of 41,614 (was 36,404). Known wrong verdicts: 90 and 214. The `SuiteTests` floors are 35,840 and 36,460.
+
+## Phase 7, slice 7a: complex type restriction
+
+`xs:complexContent` with `xs:restriction` (XSD 1.1 Part 1 §3.4.2.2) is modelled, with the constraints of §3.4.6 "Derivation Valid (Restriction, Complex)":
+
+- **Base.** It must not be `final` for restriction, and must not have simple content. A restriction of `xs:anyType` needs no further check.
+- **Attributes.** Each own use matches a base use (type validly derived, not less required, base `fixed` kept) or is allowed by the base wildcard; a required base use may not be dropped; the wildcard is a subset of the base's with the same or a stronger `processContents`. A base use the restriction does not mention is inherited; a `prohibited` use removes it.
+- **Content.** The content type empty, mixed or element-only must fit the base's (a mixed restriction needs a mixed base). The particles are compared by **language inclusion**: `ContentModel.CheckRestriction` explores the derived and base models together, name by name, and fails if the derived model accepts a sequence the base does not (a wildcard stands for the names the base mentions in its namespaces and one name nothing declares). For each element name both models accept, the derived element's type must derive from the base's (simple types by `IsValidlyDerivedFrom`, which follows unions), `fixed` must be kept, it may not be nillable unless the base's is, and its `block` set must contain the base's. A model whose comparison needs more than 400 states or 200,000 characters of state is "not implemented".
+- **Zero-occurrence particles.** A particle with `maxOccurs="0"` in a choice is dropped, not an empty alternative.
+
+**Differences from XSD 1.0.** XSD 1.0 defines "Particle Valid (Restriction)" structurally (recursion over groups with cardinality rules), which rejects some restrictions whose language is contained in the base's, for example `particlesHb008` and `particlesZ023`. The check here is the language test that XSD 1.1 states. XSD 1.0 tests that expect such schemas to be invalid are wrong verdicts, listed by the wildcard lines in `tests/expected-failures.txt`.
+
+**Substitution groups.** A restriction that fails the check in a schema with any `substitutionGroup` is "not implemented", because a base element may be restricted by a member of its group.
+
+**Still "not implemented".** `xs:simpleContent` restriction, `xs:openContent`, assertions.
+
+**Result.** XSD 1.0: 37,052 of 39,410 pass (was 35,877); XSD 1.1: 37,724 of 41,614 (was 36,498). Known wrong verdicts: 115 in 1.0 and 234 in 1.1 (up from 90 and 214; the increase is the structural-rule cases above). The `SuiteTests` floors are 37,000 and 37,670.

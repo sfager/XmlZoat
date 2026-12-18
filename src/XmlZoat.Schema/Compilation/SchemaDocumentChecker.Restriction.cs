@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Xml.Linq;
+using XmlZoat.Schema.Components;
+using XmlZoat.Schema.Validation;
+
+namespace XmlZoat.Schema.Compilation;
+
+/// <summary>Complex type derivation by restriction (XSD 1.1 Part 1 §3.4.2.2 and §3.4.6 "Derivation Valid (Restriction, Complex)").</summary>
+internal sealed partial class SchemaDocumentChecker
+{
+    private void CompleteComplexRestriction(ComplexTypeDefinition type, XElement content, XElement derivation, bool mixed, int index, List<XElement> children)
+    {
+        CheckAttributes(derivation, "id", "base");
+        CheckId(derivation);
+        string? baseText = (string?)derivation.Attribute("base");
+        if (baseText is null)
+        {
+            Error(derivation, "s4s-att-must-appear", "xs:restriction needs a base.");
+            return;
+        }
+
+        Resolution r = ResolveBase(type, derivation, baseText, out SimpleTypeDefinition? simpleBase, out ComplexTypeDefinition? complexBase, out bool circular);
+        if (r == Resolution.Found && simpleBase is not null)
+        {
+            Error(derivation, "src-ct.1", "The base of a complex content restriction must be a complex type.");
+            return;
+        }
+
+        if (r != Resolution.Complex || complexBase is null)
+        {
+            return;
+        }
+
+        if (circular)
+        {
+            Error(derivation, "ct-props-correct.3", "The type " + type.DisplayName + " is derived from itself.");
+            return;
+        }
+
+        if ((complexBase.Final & DerivationSet.Restriction) != 0)
+        {
+            Error(derivation, "derivation-ok-restriction.1", "The base type " + complexBase.DisplayName + " is final for restriction.");
+        }
+
+        if (index + 1 < children.Count)
+        {
+            Error(children[index + 1], "s4s-elt-invalid-content", "Nothing may follow xs:restriction.");
+        }
+
+        var derivedChildren = derivation.Elements().ToList();
+        int i = 0;
+        if (derivedChildren.Count > 0 && derivedChildren[0].Name == XsNs + "annotation")
+        {
+            CheckAnnotation(derivedChildren[0]);
+            i = 1;
+        }
+
+        if (Is11 && i < derivedChildren.Count && derivedChildren[i].Name == XsNs + "openContent")
+        {
+            NotSupported("xs:openContent (Phase 7, slice 7)");
+            i++;
+        }
+
+        Particle? own = null;
+        if (i < derivedChildren.Count && IsParticleElement(derivedChildren[i]))
+        {
+            own = ParseParticle(derivedChildren[i], ParticleContext.Top);
+            i++;
+        }
+
+        var ownUses = new List<AttributeUse>();
+        var wild = new List<Wildcard>();
+        for (; i < derivedChildren.Count; i++)
+        {
+            XElement child = derivedChildren[i];
+            if (!CollectAttributeChild(child, ownUses, wild))
+            {
+                if (Is11 && child.Name == XsNs + "assert")
+                {
+                    NotSupported("xs:assert (Phase 7, slice 7)");
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:restriction.");
+                }
+            }
+        }
+
+        type.Base = complexBase;
+        if (complexBase.Content == ContentKind.Simple)
+        {
+            Error(derivation, "derivation-ok-restriction.5.1", "A complex content restriction cannot restrict a type with simple content.");
+            return;
+        }
+
+        Wildcard? wildcard = IntersectAll(wild);
+        var uses = new List<AttributeUse>(ownUses);
+        var ownNames = new HashSet<string>(ownUses.Select(u => CompiledSchema.Key(u.Declaration.TargetNamespace, u.Declaration.Name)), StringComparer.Ordinal);
+        foreach (AttributeUse inherited in complexBase.Attributes)
+        {
+            if (!ownNames.Contains(CompiledSchema.Key(inherited.Declaration.TargetNamespace, inherited.Declaration.Name)))
+            {
+                uses.Add(inherited);
+            }
+        }
+
+        SetContent(type, own, mixed);
+        type.AttributeWildcard = wildcard;
+        type.Attributes.AddRange(uses.Where(u => u.Kind != AttributeUseKind.Prohibited));
+        FinishComplexType(type, content);
+        if (complexBase.IsAnyType)
+        {
+            return;
+        }
+
+        CheckAttributeRestriction(derivation, ownUses, wildcard, complexBase);
+        Particle? derivedParticle = type.Particle;
+        ContentKind derivedKind = type.Content;
+        _deferred.Add(() => CheckContentRestriction(derivation, derivedKind, derivedParticle, complexBase));
+    }
+
+    private static string UseName(AttributeUse use) => CompiledSchema.Key(use.Declaration.TargetNamespace, use.Declaration.Name);
+
+    /// <summary>XSD 1.1 Part 1 §3.4.6 clauses 2 and 3: every attribute use of the restriction matches one of the base's.</summary>
+    private void CheckAttributeRestriction(XElement at, List<AttributeUse> ownUses, Wildcard? wildcard, ComplexTypeDefinition baseType)
+    {
+        var baseUses = new Dictionary<string, AttributeUse>(StringComparer.Ordinal);
+        foreach (AttributeUse use in baseType.Attributes)
+        {
+            baseUses[UseName(use)] = use;
+        }
+
+        var ownByName = new Dictionary<string, AttributeUse>(StringComparer.Ordinal);
+        foreach (AttributeUse use in ownUses)
+        {
+            ownByName[UseName(use)] = use;
+            if (use.Kind == AttributeUseKind.Prohibited)
+            {
+                continue;
+            }
+
+            if (baseUses.TryGetValue(UseName(use), out AttributeUse? original))
+            {
+                if (original.Kind == AttributeUseKind.Prohibited)
+                {
+                    Error(at, "derivation-ok-restriction.2.1.1", "The attribute '" + use.Declaration.Name + "' is prohibited in the base type.");
+                }
+                else if (original.Kind == AttributeUseKind.Required && use.Kind != AttributeUseKind.Required)
+                {
+                    Error(at, "derivation-ok-restriction.2.1.1", "The attribute '" + use.Declaration.Name + "' is required in the base type.");
+                }
+
+                if (!use.Declaration.Type.IsValidlyDerivedFrom(original.Declaration.Type))
+                {
+                    Error(at, "derivation-ok-restriction.2.1.3", "The type of the attribute '" + use.Declaration.Name + "' is not derived from the base type's.");
+                }
+
+                if (original.Fixed is not null && (use.Fixed is null || !FixedEqual(use.Declaration.Type, use.Fixed, original.Fixed)))
+                {
+                    Error(at, "derivation-ok-restriction.2.1.3", "The attribute '" + use.Declaration.Name + "' is fixed in the base type.");
+                }
+            }
+            else if (baseType.AttributeWildcard is null || !baseType.AttributeWildcard.Allows(use.Declaration.TargetNamespace))
+            {
+                Error(at, "derivation-ok-restriction.2.2", "The attribute '" + use.Declaration.Name + "' is not allowed by the base type.");
+            }
+        }
+
+        foreach (AttributeUse original in baseType.Attributes)
+        {
+            if (original.Kind == AttributeUseKind.Required && (!ownByName.TryGetValue(UseName(original), out AttributeUse? use) || use.Kind != AttributeUseKind.Required))
+            {
+                // A base use that the restriction does not mention is inherited, so only a mention can lose the requirement.
+                if (use is not null)
+                {
+                    Error(at, "derivation-ok-restriction.3", "The required attribute '" + original.Declaration.Name + "' is not required in the restriction.");
+                }
+            }
+        }
+
+        if (wildcard is not null)
+        {
+            Wildcard? baseWildcard = baseType.AttributeWildcard;
+            if (baseWildcard is null || !wildcard.IsSubsetOf(baseWildcard) || wildcard.ProcessContents > baseWildcard.ProcessContents)
+            {
+                Error(at, "derivation-ok-restriction.4", "The attribute wildcard of the restriction is not a subset of the base type's.");
+            }
+        }
+    }
+
+    /// <summary>XSD 1.1 Part 1 §3.4.6 clause 5: the content type of the restriction restricts the base's.</summary>
+    private void CheckContentRestriction(XElement at, ContentKind derivedKind, Particle? derivedParticle, ComplexTypeDefinition baseType)
+    {
+        if (baseType.Content == ContentKind.Empty)
+        {
+            if (derivedKind != ContentKind.Empty)
+            {
+                Error(at, "derivation-ok-restriction.5.2", "The base type has empty content, so a restriction cannot add content.");
+            }
+
+            return;
+        }
+
+        ContentModelNode baseModel = ContentModel.Build(baseType.Particle);
+        if (derivedKind == ContentKind.Empty)
+        {
+            if (!ContentModel.IsNullable(baseModel))
+            {
+                Error(at, "derivation-ok-restriction.5.3", "The restriction has empty content, but the base type's content is not emptiable.");
+            }
+
+            return;
+        }
+
+        if (derivedKind == ContentKind.Mixed && baseType.Content != ContentKind.Mixed)
+        {
+            Error(at, "derivation-ok-restriction.5.4", "A mixed restriction needs a mixed base type.");
+            return;
+        }
+
+        ContentModelNode derivedModel = ContentModel.Build(derivedParticle);
+        ContentModel.RestrictionResult outcome = ContentModel.CheckRestriction(derivedModel, baseModel, PairRestricts, out string? reason);
+        switch (outcome)
+        {
+            case ContentModel.RestrictionResult.NotRestriction when _usesSubstitutionGroups:
+                NotSupported("restriction in a schema with substitution groups (Phase 7)");
+                break;
+            case ContentModel.RestrictionResult.NotRestriction:
+                Error(at, "rcase-Recurse", "The content model is not a valid restriction of the base type's: " + reason + ".");
+                break;
+            case ContentModel.RestrictionResult.TooComplex:
+                NotSupported("restriction of a content model too large to compare (Phase 7)");
+                break;
+        }
+    }
+
+    private static int Strength(ProcessContents p) => (int)p;
+
+    /// <summary>Whether an element or wildcard of a restriction may stand for the base's particle that accepts the same names.</summary>
+    private string? PairRestricts(CmParticle derived, CmParticle baseParticle)
+    {
+        if (baseParticle is CmWildcard baseWildcard)
+        {
+            return derived is CmWildcard derivedWildcard && Strength(derivedWildcard.Wildcard.ProcessContents) > Strength(baseWildcard.Wildcard.ProcessContents)
+                ? "a wildcard may not process its content less strictly than the base's"
+                : null;
+        }
+
+        if (derived is not CmElement d || baseParticle is not CmElement b)
+        {
+            return "a wildcard cannot restrict an element";
+        }
+
+        ElementDeclaration dd = d.Declaration;
+        ElementDeclaration bd = b.Declaration;
+        if (!dd.IsSupported || !bd.IsSupported)
+        {
+            return null;
+        }
+
+        if (dd.Nillable && !bd.Nillable)
+        {
+            return "the element '" + dd.Name + "' is nillable but the base type's is not";
+        }
+
+        if (!dd.Block.IsSupersetOf(bd.Block))
+        {
+            return "the element '" + dd.Name + "' blocks fewer derivations than the base type's";
+        }
+
+        if (bd.Fixed is not null && (dd.Fixed is null || !FixedEqual(dd.SimpleType, dd.Fixed, bd.Fixed)))
+        {
+            return "the element '" + dd.Name + "' is fixed in the base type";
+        }
+
+        if (bd.ComplexType is { IsAnyType: true })
+        {
+            return null;
+        }
+
+        if (bd.SimpleType is not null)
+        {
+            return dd.SimpleType is not null && dd.SimpleType.IsValidlyDerivedFrom(bd.SimpleType) ? null : "the type of the element '" + dd.Name + "' is not derived from the base type's";
+        }
+
+        if (bd.ComplexType is not null && dd.ComplexType is not null)
+        {
+            for (ComplexTypeDefinition? t = dd.ComplexType; t is not null; t = t.Base)
+            {
+                if (ReferenceEquals(t, bd.ComplexType))
+                {
+                    return null;
+                }
+            }
+
+            return "the type of the element '" + dd.Name + "' is not derived from the base type's";
+        }
+
+        return "the type of the element '" + dd.Name + "' is not derived from the base type's";
+    }
+
+    /// <summary>Whether two fixed values denote the same value of <paramref name="type"/>.</summary>
+    private bool FixedEqual(SimpleTypeDefinition? type, string a, string b)
+    {
+        if (a == b)
+        {
+            return true;
+        }
+
+        if (type is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return new SimpleTypeValidator(_version).AreEqual(type, a, b, null);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+}

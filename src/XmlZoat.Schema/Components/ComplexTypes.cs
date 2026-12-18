@@ -197,4 +197,9 @@ internal sealed class ElementDeclaration : Term
     public string? Fixed { get; set; }
 
     public bool IsAbstract { get; set; }
+
+    public bool Nillable { get; set; }
+
+    /// <summary>The <c>block</c> tokens in effect (<c>extension</c>, <c>restriction</c>, <c>substitution</c>).</summary>
+    public HashSet<string> Block { get; } = new(System.StringComparer.Ordinal);
 }

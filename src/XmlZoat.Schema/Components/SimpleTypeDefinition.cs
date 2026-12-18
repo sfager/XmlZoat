@@ -78,6 +78,31 @@ internal sealed class SimpleTypeDefinition
         ItemType = itemType;
     }
 
+    /// <summary>Whether this type is <paramref name="other"/>, derives from it, or derives from a member of a union that <paramref name="other"/> derives from (XSD 1.1 Part 2 §3.16.6.3 "Type Derivation OK (Simple)").</summary>
+    public bool IsValidlyDerivedFrom(SimpleTypeDefinition other)
+    {
+        if (IsDerivedFrom(other))
+        {
+            return true;
+        }
+
+        for (SimpleTypeDefinition? b = other; b is not null; b = b.BaseType)
+        {
+            if (b.Variety == TypeVariety.Union && b.MemberTypes is not null)
+            {
+                foreach (SimpleTypeDefinition member in b.MemberTypes)
+                {
+                    if (IsValidlyDerivedFrom(member))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether this type is <paramref name="other"/> or is derived from it by restriction.</summary>
     public bool IsDerivedFrom(SimpleTypeDefinition other)
     {
