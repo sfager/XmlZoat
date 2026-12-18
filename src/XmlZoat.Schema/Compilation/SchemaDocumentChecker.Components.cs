@@ -204,6 +204,20 @@ internal sealed partial class SchemaDocumentChecker
             Error(element, "s4s-att-invalid-value", "'" + nillable.Value + "' is not a boolean.");
         }
 
+        decl.Nillable = element.Attribute("nillable") is { } nillableValue && TryParseBoolean(nillableValue.Value, out bool isNillable) && isNillable;
+        string blockText = element.Attribute("block") is { } blockAttribute ? blockAttribute.Value : (string?)Ctx(element).Root.Attribute("blockDefault") ?? string.Empty;
+        foreach (string token in blockText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (token == "#all")
+            {
+                decl.Block.UnionWith(new[] { "extension", "restriction", "substitution" });
+            }
+            else
+            {
+                decl.Block.Add(token);
+            }
+        }
+
         if (element.Attribute("abstract") is { } abstractAttribute)
         {
             if (!TryParseBoolean(abstractAttribute.Value, out bool isAbstract))
@@ -219,6 +233,7 @@ internal sealed partial class SchemaDocumentChecker
         if (element.Attribute("substitutionGroup") is not null)
         {
             decl.IsSupported = false;
+            _usesSubstitutionGroups = true;
             NotSupported("xs:element substitutionGroup (Phase 7, slice 4b)");
         }
 
@@ -1619,7 +1634,7 @@ internal sealed partial class SchemaDocumentChecker
         XElement derivation = children[index];
         if (derivation.Name == XsNs + "restriction")
         {
-            NotSupported("xs:complexContent restriction (Phase 7, slice 4b)");
+            CompleteComplexRestriction(type, content, derivation, mixed, index, children);
             return;
         }
 

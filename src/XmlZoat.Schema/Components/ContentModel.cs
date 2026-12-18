@@ -134,6 +134,12 @@ internal static class ContentModel
             var items = new List<ContentModelNode>(group.Particles.Count);
             foreach (Particle child in group.Particles)
             {
+                if (group.Compositor == Compositor.Choice && child.Max == 0)
+                {
+                    // A zero-occurrence particle is removed (XSD 1.1 Part 1 §3.8.2), so it is no empty alternative of a choice.
+                    continue;
+                }
+
                 items.Add(Build(child, ref id));
             }
 
@@ -571,5 +577,142 @@ internal static class ContentModel
         }
 
         sb.Append(')');
+    }
+
+    /// <summary>The outcome of <see cref="CheckRestriction"/>.</summary>
+    public enum RestrictionResult
+    {
+        Restriction,
+        NotRestriction,
+        TooComplex,
+    }
+
+    /// <summary>
+    /// Whether every sequence of elements <paramref name="derived"/> accepts is also accepted by <paramref name="baseModel"/>
+    /// (XSD 1.1 Part 1 §3.4.6 "Content Type Restricts"). The models are explored together, one element name at a time; a
+    /// wildcard stands for the names the other model mentions in its namespaces and one name nothing declares.
+    /// <paramref name="pair"/> sees the particle each model uses for a name and may return a reason the pair is not a restriction.
+    /// </summary>
+    public static RestrictionResult CheckRestriction(ContentModelNode derived, ContentModelNode baseModel, Func<CmParticle, CmParticle, string?> pair, out string? reason)
+    {
+        const int Limit = 400;
+        const int KeyBudget = 200000;
+        int keyChars = 0;
+        reason = null;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<KeyValuePair<ContentModelNode, ContentModelNode>>();
+        queue.Enqueue(new KeyValuePair<ContentModelNode, ContentModelNode>(derived, baseModel));
+        seen.Add(KeyOf(derived) + "|" + KeyOf(baseModel));
+        var firstDerived = new List<CmParticle>();
+        var firstBase = new List<CmParticle>();
+        var symbols = new List<KeyValuePair<string, string>>();
+        while (queue.Count > 0)
+        {
+            KeyValuePair<ContentModelNode, ContentModelNode> state = queue.Dequeue();
+            if (IsNullable(state.Key) && !IsNullable(state.Value))
+            {
+                reason = "the derived model allows content that the base model requires";
+                return RestrictionResult.NotRestriction;
+            }
+
+            firstDerived.Clear();
+            firstBase.Clear();
+            CollectFirst(state.Key, firstDerived);
+            CollectFirst(state.Value, firstBase);
+            foreach (CmParticle particle in firstDerived)
+            {
+                symbols.Clear();
+                if (particle is CmElement element)
+                {
+                    symbols.Add(new KeyValuePair<string, string>(element.Declaration.TargetNamespace, element.Declaration.Name));
+                }
+                else
+                {
+                    AddRepresentatives(((CmWildcard)particle).Wildcard, firstBase, symbols);
+                }
+
+                foreach (KeyValuePair<string, string> symbol in symbols)
+                {
+                    ContentModelNode nextDerived = StepByName(state.Key, symbol.Key, symbol.Value);
+                    if (nextDerived is CmNull)
+                    {
+                        continue;
+                    }
+
+                    ContentModelNode nextBase = StepByName(state.Value, symbol.Key, symbol.Value);
+                    if (nextBase is CmNull)
+                    {
+                        reason = "the base model does not allow " + (symbol.Value == WildcardName ? "every name the derived wildcard allows" : "'" + symbol.Value + "'");
+                        return RestrictionResult.NotRestriction;
+                    }
+
+                    CmParticle? d = FindFirst(state.Key, symbol.Key, symbol.Value);
+                    CmParticle? b = FindFirst(state.Value, symbol.Key, symbol.Value);
+                    if (d is not null && b is not null)
+                    {
+                        reason = pair(d, b);
+                        if (reason is not null)
+                        {
+                            return RestrictionResult.NotRestriction;
+                        }
+                    }
+
+                    string key = KeyOf(nextDerived) + "|" + KeyOf(nextBase);
+                    keyChars += key.Length;
+                    if (keyChars > KeyBudget)
+                    {
+                        return RestrictionResult.TooComplex;
+                    }
+
+                    if (seen.Add(key))
+                    {
+                        if (seen.Count > Limit)
+                        {
+                            return RestrictionResult.TooComplex;
+                        }
+
+                        queue.Enqueue(new KeyValuePair<ContentModelNode, ContentModelNode>(nextDerived, nextBase));
+                    }
+                }
+            }
+        }
+
+        return RestrictionResult.Restriction;
+    }
+
+    private const string WildcardName = "\u0001any";
+
+    private static void AddRepresentatives(Wildcard wildcard, List<CmParticle> baseFirst, List<KeyValuePair<string, string>> into)
+    {
+        var namespaces = new HashSet<string>(StringComparer.Ordinal) { string.Empty, "urn:xmlzoat:other" };
+        namespaces.UnionWith(wildcard.Namespaces);
+        foreach (CmParticle particle in baseFirst)
+        {
+            if (particle is CmElement element)
+            {
+                namespaces.Add(element.Declaration.TargetNamespace);
+            }
+            else
+            {
+                namespaces.UnionWith(((CmWildcard)particle).Wildcard.Namespaces);
+            }
+        }
+
+        foreach (string ns in namespaces)
+        {
+            if (!wildcard.Allows(ns))
+            {
+                continue;
+            }
+
+            into.Add(new KeyValuePair<string, string>(ns, WildcardName));
+            foreach (CmParticle particle in baseFirst)
+            {
+                if (particle is CmElement element && element.Declaration.TargetNamespace == ns)
+                {
+                    into.Add(new KeyValuePair<string, string>(ns, element.Declaration.Name));
+                }
+            }
+        }
     }
 }

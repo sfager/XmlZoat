@@ -143,4 +143,32 @@ internal sealed class Wildcard : Term
             ? new Wildcard(NamespaceConstraintKind.Any, Array.Empty<string>(), ProcessContents)
             : new Wildcard(NamespaceConstraintKind.Not, excluded, ProcessContents);
     }
+
+    /// <summary>Whether every name this wildcard allows is also allowed by <paramref name="other"/> (§3.10.6 "Wildcard Subset").</summary>
+    public bool IsSubsetOf(Wildcard other)
+    {
+        if (other.Kind == NamespaceConstraintKind.Any)
+        {
+            return true;
+        }
+
+        switch (Kind)
+        {
+            case NamespaceConstraintKind.Any:
+                return false;
+            case NamespaceConstraintKind.Set:
+                foreach (string ns in Namespaces)
+                {
+                    if (!other.Allows(ns))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            default:
+                // Not {N} is a subset of Not {M} exactly when M is contained in N; an infinite set is never inside a finite one.
+                return other.Kind == NamespaceConstraintKind.Not && other.Namespaces.IsSubsetOf(Namespaces);
+        }
+    }
 }
