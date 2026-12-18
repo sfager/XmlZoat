@@ -7,3 +7,13 @@ static XmlZoat.XdmDocument.Load(System.IO.TextReader! reader) -> XmlZoat.XdmNode
 static XmlZoat.XdmDocument.Load(System.IO.TextReader! reader, string? baseUri) -> XmlZoat.XdmNode!
 static XmlZoat.XdmDocument.Load(System.Xml.XmlReader! reader) -> XmlZoat.XdmNode!
 static XmlZoat.XdmDocument.Load(System.Xml.XmlReader! reader, string? baseUri) -> XmlZoat.XdmNode!
+XmlZoat.XIncludeOptions
+XmlZoat.XIncludeOptions.XIncludeOptions() -> void
+static XmlZoat.XIncludeOptions.Default.get -> XmlZoat.XIncludeOptions!
+XmlZoat.XIncludeOptions.Resolver.get -> XmlZoat.IResourceResolver?
+XmlZoat.XIncludeOptions.Resolver.init -> void
+XmlZoat.XIncludeOptions.MaxInclusionDepth.get -> int
+XmlZoat.XIncludeOptions.MaxInclusionDepth.init -> void
+XmlZoat.XIncludeProcessor
+static XmlZoat.XIncludeProcessor.Process(XmlZoat.XdmNode! document, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!
+static XmlZoat.XIncludeProcessor.Load(string! uri, XmlZoat.XIncludeOptions? options = null) -> XmlZoat.XdmNode!

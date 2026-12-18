@@ -1,0 +1,296 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using XmlZoat.Serialization;
+
+namespace XmlZoat.UnitTests.Xml;
+
+/// <summary>XInclude 1.0 (W3C Recommendation, 2nd edition): inclusion, text, fallback, loops and the fatal errors of §3 and §4.</summary>
+[TestFixture]
+public class XIncludeProcessorTests
+{
+    private const string Xi = "xmlns:xi='http://www.w3.org/2001/XInclude'";
+
+    private sealed class MemoryResolver : IResourceResolver
+    {
+        private readonly Dictionary<string, byte[]> _files = new();
+
+        public List<ResourceRequest> Requests { get; } = new();
+
+        public MemoryResolver Add(string uri, string content) => Add(uri, Encoding.UTF8.GetBytes(content));
+
+        public MemoryResolver Add(string uri, byte[] content)
+        {
+            _files["file:///d/" + uri] = content;
+            return this;
+        }
+
+        public Stream? Open(ResourceRequest request)
+        {
+            Requests.Add(request);
+            return _files.TryGetValue(request.AbsoluteUri, out byte[]? bytes) ? new MemoryStream(bytes) : null;
+        }
+    }
+
+    private static string Expand(string source, MemoryResolver? resolver = null) =>
+        Serializer.ToString(
+            XIncludeProcessor.Process(XdmDocument.Parse(source, "file:///d/main.xml"), new XIncludeOptions { Resolver = resolver ?? new MemoryResolver() }).Node,
+            new SerializationOptions { OmitXmlDeclaration = true });
+
+    private static string CodeOf(string source, MemoryResolver? resolver = null) =>
+        Assert.Catch<XmlZoatException>(() => Expand(source, resolver))!.ErrorCode.LocalName;
+
+    [Test]
+    public void Include_Xml_ReplacesTheElementWithTheDocumentElement()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a><b/></a>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='a.xml'/></r>", resolver);
+
+        Assert.That(result, Is.EqualTo("<r xmlns:xi=\"http://www.w3.org/2001/XInclude\"><a><b/></a></r>"));
+    }
+
+    [Test]
+    public void Include_Xml_KeepsCommentsAndProcessingInstructionsOfTheIncludedDocument()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<!--c--><?p d?><a/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<!--c--><?p d?><a/>"));
+    }
+
+    [Test]
+    public void Include_Text_InsertsEscapedCharacters()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("t.txt", "a < b & c");
+
+        string result = Expand("<r " + Xi + "><xi:include href='t.txt' parse='text'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("a &lt; b &amp; c"));
+    }
+
+    [Test]
+    public void Include_Text_UsesTheEncodingAttribute()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("t.txt", new byte[] { 0xE9 });
+
+        string result = Expand("<r " + Xi + "><xi:include href='t.txt' parse='text' encoding='iso-8859-1'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("é"));
+    }
+
+    [Test]
+    public void Include_Text_DropsTheByteOrderMarkOfDetectedEncodingButKeepsItForNamedUtf16Le()
+    {
+        byte[] bytes = { 0xFF, 0xFE, 0x41, 0x00 };
+        MemoryResolver resolver = new MemoryResolver().Add("t.txt", bytes);
+
+        string detected = Expand("<r " + Xi + "><xi:include href='t.txt' parse='text'/></r>", resolver);
+        string named = Expand("<r " + Xi + "><xi:include href='t.txt' parse='text' encoding='UTF-16LE'/></r>", resolver);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detected, Does.Contain(">A<"));
+            Assert.That(named, Does.Contain("﻿A"));
+        });
+    }
+
+    [Test]
+    public void Include_Text_DetectsUtf16WithoutAByteOrderMark()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("t.txt", Encoding.BigEndianUnicode.GetBytes("<?xml version=\"1.0\"?>"));
+
+        string result = Expand("<r " + Xi + "><xi:include href='t.txt' parse='text'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("&lt;?xml"));
+    }
+
+    [Test]
+    public void Include_Text_WithACharacterXmlForbids_IsFatal() =>
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='t.txt' parse='text'/></r>", new MemoryResolver().Add("t.txt", "a\u0001b")), Is.EqualTo("FatalError"));
+
+    [Test]
+    public void MissingResource_UsesTheFallback()
+    {
+        string result = Expand("<r " + Xi + "><xi:include href='none.xml'><xi:fallback><f/></xi:fallback></xi:include></r>");
+
+        Assert.That(result, Does.Contain("<f/>"));
+    }
+
+    [Test]
+    public void MissingResource_WithoutFallback_IsAResourceError() =>
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='none.xml'/></r>"), Is.EqualTo("ResourceError"));
+
+    [Test]
+    public void MalformedResource_IsAResourceErrorThatTheFallbackRecovers()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("bad.xml", "<a>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='bad.xml'><xi:fallback>ok</xi:fallback></xi:include></r>", resolver);
+
+        Assert.That(result, Does.Contain(">ok<"));
+    }
+
+    [Test]
+    public void Fallback_CanContainAnInclude()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("b.xml", "<b/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='none.xml'><xi:fallback><xi:include href='b.xml'/></xi:fallback></xi:include></r>", resolver);
+
+        Assert.That(result, Does.Contain("<b/>"));
+    }
+
+    [Test]
+    public void UnusedFallback_IsNotChecked()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='a.xml'><xi:fallback><xi:fallback/></xi:fallback></xi:include></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a/>"));
+    }
+
+    [Test]
+    public void BrokenFallback_IsFatalWhenItIsNeeded() =>
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='none.xml'><xi:fallback><xi:fallback/></xi:fallback></xi:include></r>"), Is.EqualTo("FatalError"));
+
+    [Test]
+    public void Include_ContentOtherThanFallback_IsIgnored()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='a.xml'><junk/>text</xi:include></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a/>").And.Not.Contain("junk"));
+    }
+
+    [TestCase("<xi:include/>", TestName = "NoHref")]
+    [TestCase("<xi:include href='a.xml#x'/>", TestName = "FragmentInHref")]
+    [TestCase("<xi:include href='a.xml' parse='other'/>", TestName = "UnknownParse")]
+    [TestCase("<xi:include href='a.xml' parse='text' xpointer='x'/>", TestName = "XPointerWithText")]
+    [TestCase("<xi:include href='a.xml'><xi:include href='a.xml'/></xi:include>", TestName = "IncludeInInclude")]
+    [TestCase("<xi:include href='a.xml'><xi:fallback/><xi:fallback/></xi:include>", TestName = "TwoFallbacks")]
+    [TestCase("<xi:fallback/>", TestName = "OrphanFallback")]
+    [TestCase("<xi:include href='a.xml%5'/>", TestName = "BadEscape")]
+    [TestCase("<xi:include href='a.xml' accept='café'/>", TestName = "NonAsciiAccept")]
+    public void Malformed_IsFatal(string element)
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        Assert.That(CodeOf("<r " + Xi + ">" + element + "</r>", resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void Loop_IsFatal()
+    {
+        MemoryResolver resolver = new MemoryResolver()
+            .Add("a.xml", "<a xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='b.xml'/></a>")
+            .Add("b.xml", "<b xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='a.xml'/></b>");
+
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='a.xml'/></r>", resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void IncludingTheDocumentItself_IsFatal() =>
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='main.xml'/></r>", new MemoryResolver().Add("main.xml", "<r/>")), Is.EqualTo("FatalError"));
+
+    [Test]
+    public void SameResourceTwice_IsNotALoop()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='a.xml'/><xi:include href='a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a/><a/>"));
+    }
+
+    [Test]
+    public void LongChainOfDistinctResources_HitsTheDepthGuard()
+    {
+        var resolver = new MemoryResolver();
+        for (int i = 0; i < 200; i++)
+        {
+            resolver.Add("c" + i + ".xml", "<c xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='c" + (i + 1) + ".xml'/></c>");
+        }
+
+        Assert.That(CodeOf("<r " + Xi + "><xi:include href='c0.xml'/></r>", resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void Href_IsResolvedAgainstXmlBase()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<a/>");
+
+        string result = Expand("<r " + Xi + " xml:base='sub/'><xi:include href='a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a/>"));
+    }
+
+    [Test]
+    public void Href_InAnIncludedDocument_IsResolvedAgainstThatDocument()
+    {
+        MemoryResolver resolver = new MemoryResolver()
+            .Add("sub/a.xml", "<a xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='b.xml'/></a>")
+            .Add("sub/b.xml", "<b/>");
+
+        string result = Expand("<r " + Xi + "><xi:include href='sub/a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a><b/></a>"));
+    }
+
+    [Test]
+    public void AcceptAttributes_ArePassedToTheResolver()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        Expand("<r " + Xi + "><xi:include href='a.xml' accept='text/x-special' accept-language='fr'/></r>", resolver);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolver.Requests[0].Accept, Is.EqualTo("text/x-special"));
+            Assert.That(resolver.Requests[0].AcceptLanguage, Is.EqualTo("fr"));
+        });
+    }
+
+    [Test]
+    public void DocumentElementReplacedByTwoElements_IsFatal()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("t.txt", "text");
+
+        Assert.That(CodeOf("<xi:include " + Xi + " href='t.txt' parse='text'/>", resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void DocumentElementReplacedByAnElement_IsAllowed()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        Assert.That(Expand("<xi:include " + Xi + " href='a.xml'/>", resolver), Is.EqualTo("<a/>"));
+    }
+
+    [Test]
+    public void Process_DoesNotChangeTheInput()
+    {
+        XdmNode input = XdmDocument.Parse("<r " + Xi + "><xi:include href='a.xml'/></r>", "file:///d/main.xml");
+
+        XIncludeProcessor.Process(input, new XIncludeOptions { Resolver = new MemoryResolver().Add("a.xml", "<a/>") });
+
+        Assert.That(Serializer.ToString(input.Node, new SerializationOptions { OmitXmlDeclaration = true }), Does.Contain("xi:include"));
+    }
+
+    [Test]
+    public void Load_WithoutAResolver_IsAResourceError() =>
+        Assert.That(Assert.Catch<XmlZoatException>(() => XIncludeProcessor.Load("file:///d/main.xml"))!.ErrorCode.LocalName, Is.EqualTo("ResourceError"));
+
+    [Test]
+    public void Load_ReadsAndExpands()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("main.xml", "<r xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='a.xml'/></r>").Add("a.xml", "<a/>");
+
+        XdmNode result = XIncludeProcessor.Load("file:///d/main.xml", new XIncludeOptions { Resolver = resolver });
+
+        Assert.That(Serializer.ToString(result.Node, new SerializationOptions { OmitXmlDeclaration = true }), Does.Contain("<a/>"));
+    }
+}
