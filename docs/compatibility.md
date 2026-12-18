@@ -16,7 +16,7 @@ The differential suite (`tests/XmlZoat.UnitTests/Differential/XsltDifferentialTe
 | Indentation | the platform newline | a line feed | Reproduced | `indent`, `html-output` |
 | `html` method | a Content-Type `META` element with the writer's encoding | `meta` with the output encoding | Reproduced | `html-method` |
 | Attribute added after element content | error | ignored (XSLT 1.0 §7.1.3) | Reproduced (raises `XsltException`) | `copy-of`, `error-attribute-after-child` |
-| `xsl:sort case-order="upper-first"` | `IndexOutOfRangeException` on some input (net8.0) | sorts as specified | Not reproduced: a crash is not behaviour to keep | `sort-case-order` |
+| `xsl:sort case-order="upper-first"` | throws: `IndexOutOfRangeException` on Windows, `PlatformNotSupportedException` on Linux (net8.0) | sorts as specified | Not reproduced: a crash is not behaviour to keep | `sort-case-order` |
 | `disable-output-escaping` | writes the text unescaped | `NotSupportedException` at load (not implemented, `docs/conformance.md`) | the same | `text-escaping` |
 
 ## System.Xml.XPath differences (XPath 1.0)

@@ -54,7 +54,7 @@ public class XsltDifferentialTests
 
     private static readonly Dictionary<string, (string Expected, string Reason)> KnownDifferences = new()
     {
-        ["sort-case-order"] = ("Alpha;Beta & Co;Gamma;", "The BCL class throws IndexOutOfRangeException for case-order='upper-first' on this input (net8.0); XmlZoat sorts as XSLT 1.0 §10 describes."),
+        ["sort-case-order"] = ("Alpha;Beta & Co;Gamma;", "The BCL class throws for case-order='upper-first' (IndexOutOfRangeException on Windows, PlatformNotSupportedException on Linux); XmlZoat sorts as XSLT 1.0 §10 describes."),
         ["text-escaping"] = ("XsltNotImplementedException", "xsl:text and xsl:value-of with disable-output-escaping are not implemented; the BCL class writes the text unescaped (docs/conformance.md)."),
     };
 
@@ -168,7 +168,7 @@ public class XsltDifferentialTests
             transform.Transform(source, null, output);
             return output.ToString();
         }
-        catch (Exception ex) when (ex is BclXsltException or XmlException or InvalidOperationException or IndexOutOfRangeException)
+        catch (Exception ex) when (ex is BclXsltException or XmlException or InvalidOperationException or IndexOutOfRangeException or PlatformNotSupportedException)
         {
             failed = true;
             return ex.GetType().Name;
