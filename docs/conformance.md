@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
-| W3C XInclude | All | 81 | 91 | 91 | 2026-12-17 |
+| W3C XInclude | All | 94 | 78 | 78 | 2026-12-17 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -552,3 +552,13 @@ Run: 81 of 172 applicable tests pass. The 91 failures are listed by exact id in 
 | `harold-87` to `harold-90`: fetch from www.cafeconleche.org; the run allows only the suite directory | 4 | not planned |
 
 Layering note for slice 3: design.md puts XInclude in `XmlZoat.Xml` but the `xpointer()` scheme runs on the XPath engine in a higher layer, so the processor will take an optional evaluator for the scheme that the facade registers.
+
+## Phase 6, slice 3: XPointer
+
+`xpointer` on `xi:include` now works: the XPointer Framework (shorthand IDs and scheme-based pointers with `^` escaping), the `element()` scheme (an ID, a child sequence, or both), the `xmlns()` scheme (bindings for later parts) and the `xpointer()` scheme on the XPath 1.0 dialect. Parts are tried left to right and the first that selects something wins; unknown schemes, invalid scheme data and an `xpointer()` expression that is not XPath 1.0 (including the XPointer extension functions such as `here()`) are skipped. A pointer that is not well formed, or selects nothing, or selects an attribute or namespace node, is a resource error that a fallback recovers.
+
+- **Acquired infoset.** For another document the pointer is applied after that document's own inclusions are done (XInclude 1.0 §4.2.2; tests `eduni-2`, `harold-95`). With an empty `href` it addresses the document being processed, as the source infoset. A loop is detected through the acquisition too (`harold-33`).
+- **Layering.** The XPath engine is above `XmlZoat.Xml`, so `XPointer` takes an internal `IXPointerXPath`, implemented in `XmlZoat.XPath`. `XIncludeProcessor` moved to the facade assembly (same `XmlZoat` namespace, so no source change for callers) to supply it.
+- **Not provided:** the XPointer extension functions and points and ranges of the `xpointer()` scheme (the XInclude 1.0 spec does not require them).
+
+Run: 94 of 172 applicable tests pass; the 78 failures are 72 for slice 4 (base URI and language fixup), `Nist-include-56` (slice 4), `harold-79` and four `www.cafeconleche.org` tests (not planned), as before.

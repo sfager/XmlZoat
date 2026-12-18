@@ -5,7 +5,14 @@ namespace XmlZoat.Xml.XInclude;
 /// <summary>The state shared by the filters of one processing run: the options and the resources being included right now.</summary>
 internal sealed class XIncludeContext
 {
-    public XIncludeContext(XIncludeOptions options) => Options = options;
+    public XIncludeContext(XIncludeOptions options, IXPointerXPath? xpath)
+    {
+        Options = options;
+        XPath = xpath;
+    }
+
+    /// <summary>Evaluates <c>xpointer()</c> parts, or null if the host supplies no XPath engine (the scheme is then not understood and its part is skipped).</summary>
+    public IXPointerXPath? XPath { get; }
 
     public XIncludeOptions Options { get; }
 

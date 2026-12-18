@@ -36,14 +36,16 @@ internal sealed class XIncludeFilter : IXdmEventSink
     private readonly XIncludeContext _context;
     private readonly IXdmEventSink _out;
     private readonly int _depth;
+    private readonly TinyTree? _sourceTree;
     private readonly List<string?> _bases = new();
     private string? _rootBase;
 
     private TreeBuilder? _capture;
     private int _captureDepth;
 
-    public XIncludeFilter(XIncludeContext context, IXdmEventSink output, string? baseUri, int depth)
+    public XIncludeFilter(XIncludeContext context, IXdmEventSink output, string? baseUri, int depth, TinyTree? sourceTree)
     {
+        _sourceTree = sourceTree;
         _context = context;
         _out = output;
         _rootBase = baseUri;
@@ -282,21 +284,18 @@ internal sealed class XIncludeFilter : IXdmEventSink
             throw Fatal("The accept and accept-language attributes may contain only the characters #x20 to #x7E (XInclude 1.0 errata PEX11).", baseUri);
         }
 
-        if (xpointer is not null)
-        {
-            throw new XmlZoatDynamicException(XIncludeErrors.NotSupported, "The xpointer attribute is not supported yet.", new SourceLocation(baseUri, 0, 0));
-        }
-
         try
         {
-            string absolute = Resolve(baseUri, href!);
+            // An empty href with an xpointer addresses the document being processed (XInclude 1.0 §3.1).
+            bool sameDocument = string.IsNullOrEmpty(href);
+            string absolute = sameDocument ? _sourceTree?.DocumentUri ?? baseUri ?? string.Empty : Resolve(baseUri, href!);
             if (parse == "text")
             {
                 _out.Text(ReadText(absolute, encoding, accept, acceptLanguage).AsSpan());
             }
             else
             {
-                IncludeXml(absolute, accept, acceptLanguage);
+                IncludeXml(absolute, sameDocument ? _sourceTree : null, xpointer, accept, acceptLanguage);
             }
         }
         catch (XIncludeResourceException ex)
@@ -322,7 +321,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
             }
         }
 
-        var nested = new XIncludeFilter(_context, _out, fallbackBase, _depth + 1);
+        var nested = new XIncludeFilter(_context, _out, fallbackBase, _depth + 1, _sourceTree);
         int end = tree.SubtreeEnd(fallback);
         int childDepth = tree.Depth(fallback) + 1;
         for (int i = fallback + 1; i < end; i++)
@@ -334,36 +333,123 @@ internal sealed class XIncludeFilter : IXdmEventSink
         }
     }
 
-    private void IncludeXml(string absolute, string? accept, string? acceptLanguage)
+    private void IncludeXml(string absolute, TinyTree? sameDocument, string? xpointer, string? accept, string? acceptLanguage)
     {
-        string key = XIncludeContext.KeyOf(absolute, null);
+        string key = XIncludeContext.KeyOf(absolute, xpointer);
         if (_context.Active.Contains(key))
         {
-            throw Fatal("The inclusion of '" + absolute + "' is a loop (XInclude 1.0 §4.2.7).", absolute);
+            throw Fatal("The inclusion of '" + key + "' is a loop (XInclude 1.0 §4.2.7).", absolute);
         }
 
         TinyTree included;
-        try
+        if (sameDocument is not null)
         {
-            using Stream stream = Open(absolute, accept ?? "application/xml, text/xml", acceptLanguage);
-            included = XmlReaderParser.Load(stream, absolute);
+            included = sameDocument;
         }
-        catch (XmlZoatDynamicException ex) when (ex.InnerException is XmlException)
+        else
         {
-            throw new XIncludeResourceException("The resource '" + absolute + "' is not well-formed XML: " + ex.Message, ex);
+            try
+            {
+                using Stream stream = Open(absolute, accept ?? "application/xml, text/xml", acceptLanguage);
+                included = XmlReaderParser.Load(stream, absolute);
+            }
+            catch (XmlZoatDynamicException ex) when (ex.InnerException is XmlException)
+            {
+                throw new XIncludeResourceException("The resource '" + absolute + "' is not well-formed XML: " + ex.Message, ex);
+            }
         }
 
-        _context.Active.Add(key);
-        try
+        // An xpointer addresses the acquired infoset: the target document after its own inclusions are done (XInclude 1.0 §4.2.2).
+        if (xpointer is not null && sameDocument is null)
         {
-            var nested = new XIncludeFilter(_context, _out, absolute, _depth + 1);
+            string wholeKey = XIncludeContext.KeyOf(absolute, null);
+            if (_context.Active.Contains(wholeKey))
+            {
+                throw Fatal("The inclusion of '" + absolute + "' is a loop (XInclude 1.0 §4.2.7).", absolute);
+            }
+
+            var acquired = new TreeBuilder();
+            _context.Active.Add(wholeKey);
+            try
+            {
+                TreeReplay.Replay(NodeItem.Root(included), new XIncludeFilter(_context, acquired, absolute, _depth + 1, included));
+            }
+            finally
+            {
+                _context.Active.RemoveAt(_context.Active.Count - 1);
+            }
+
+            included = acquired.Build();
+        }
+
+        var nodes = new List<NodeItem>();
+        if (xpointer is null)
+        {
             int end = included.SubtreeEnd(0);
             for (int i = 1; i < end; i++)
             {
                 if (included.Depth(i) == 1)
                 {
-                    TreeReplay.Replay(NodeItem.ForTreeNode(included, i), nested, inheritNamespaces: true);
+                    nodes.Add(NodeItem.ForTreeNode(included, i));
                 }
+            }
+        }
+        else
+        {
+            IReadOnlyList<NodeItem>? selected;
+            try
+            {
+                selected = XPointer.Resolve(included, xpointer, _context.XPath);
+            }
+            catch (XPointerSyntaxException ex)
+            {
+                throw new XIncludeResourceException(ex.Message, ex);
+            }
+
+            if (selected is null)
+            {
+                throw new XIncludeResourceException("The xpointer '" + xpointer + "' identifies nothing in '" + absolute + "'.");
+            }
+
+            // A selected document node stands for its children; a node inside one already selected is included once, with it (XInclude 1.0 §4.2.2).
+            int coveredEnd = -1;
+            foreach (NodeItem node in selected)
+            {
+                if (node.IsAttribute || node.IsNamespace)
+                {
+                    throw new XIncludeResourceException("The xpointer '" + xpointer + "' selects an attribute or namespace node, which cannot be included (XInclude 1.0 §4.2.2).");
+                }
+
+                if (node.Index < coveredEnd)
+                {
+                    continue;
+                }
+
+                coveredEnd = included.SubtreeEnd(node.Index);
+                if (node.NodeKind == NodeKind.Document)
+                {
+                    for (int i = 1; i < coveredEnd; i++)
+                    {
+                        if (included.Depth(i) == 1)
+                        {
+                            nodes.Add(NodeItem.ForTreeNode(included, i));
+                        }
+                    }
+                }
+                else
+                {
+                    nodes.Add(node);
+                }
+            }
+        }
+
+        _context.Active.Add(key);
+        try
+        {
+            var nested = new XIncludeFilter(_context, _out, absolute, _depth + 1, included);
+            foreach (NodeItem node in nodes)
+            {
+                TreeReplay.Replay(node, nested, inheritNamespaces: true);
             }
         }
         finally
