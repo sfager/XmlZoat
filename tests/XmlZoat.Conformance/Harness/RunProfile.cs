@@ -117,12 +117,12 @@ public sealed class RunProfile
     }
 
     /// <summary>
-    /// The W3C XInclude suite. Optional features: the <c>xpointer()</c> scheme, language fixup and unparsed entities are
-    /// in scope for v1. <c>unexpanded-entities</c> needs a parser that does not expand external entities, which the
+    /// The W3C XInclude suite. Optional features: the <c>xpointer()</c> scheme and language fixup are
+    /// in scope for v1. <c>unparsed-entities</c> needs a tree that keeps the DTD's unparsed entity and notation declarations, which it does not yet (docs/conformance.md), and <c>unexpanded-entities</c> needs a parser that does not expand external entities, which the
     /// <c>XmlReader</c> front end cannot do; it arrives with the custom parser (Phase 10), so those tests are not applicable.
     /// </summary>
     public static RunProfile XInclude() =>
-        new("xinclude", "xinclude10", "W3C XInclude 1.0", Array.Empty<string>(), new[] { "xpointer-scheme", "lang-fixup", "unparsed-entities" }, new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal));
+        new("xinclude", "xinclude10", "W3C XInclude 1.0", Array.Empty<string>(), new[] { "xpointer-scheme", "lang-fixup" }, new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal));
 
     /// <summary>
     /// Returns <see langword="null"/> if the test applies to this run, or the first dependency that

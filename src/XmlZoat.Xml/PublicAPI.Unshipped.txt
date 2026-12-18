@@ -14,3 +14,7 @@ XmlZoat.XIncludeOptions.Resolver.get -> XmlZoat.IResourceResolver?
 XmlZoat.XIncludeOptions.Resolver.init -> void
 XmlZoat.XIncludeOptions.MaxInclusionDepth.get -> int
 XmlZoat.XIncludeOptions.MaxInclusionDepth.init -> void
+XmlZoat.XIncludeOptions.FixupBaseUri.get -> bool
+XmlZoat.XIncludeOptions.FixupBaseUri.init -> void
+XmlZoat.XIncludeOptions.FixupLanguage.get -> bool
+XmlZoat.XIncludeOptions.FixupLanguage.init -> void
