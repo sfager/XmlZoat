@@ -65,8 +65,9 @@ internal sealed class TinyTree
     internal TinyTree(
         int count, byte[] kind, short[] depth, int[] next, int[] name, int[] prefix, int[] alpha, int[] beta, int[] type,
         bool[] whitespace, char[] chars, int attCount, int[] attParent, int[] attName, int[] attPrefix, string[] attValue,
-        int[] attType, int nsCount, int[] nsParent, string[] nsPrefix, string[] nsUri, string[] prefixes, string? documentUri, bool isConstructed = false)
+        int[] attType, int nsCount, int[] nsParent, string[] nsPrefix, string[] nsUri, string[] prefixes, string? documentUri, bool isConstructed = false, DtdInfo? dtd = null)
     {
+        Dtd = dtd;
         Count = count;
         KindArray = kind;
         DepthArray = depth;
@@ -108,6 +109,9 @@ internal sealed class TinyTree
     /// is stable but implementation-dependent (XDM 1.0 §2.4); XmlZoat orders by tree creation.
     /// </summary>
     public int Sequence { get; }
+
+    /// <summary>The unparsed entities and notations the document's DTD declared, or null if it declared none.</summary>
+    public DtdInfo? Dtd { get; }
 
     /// <summary>The document URI or base URI of the document node, if known.</summary>
     public string? DocumentUri { get; }

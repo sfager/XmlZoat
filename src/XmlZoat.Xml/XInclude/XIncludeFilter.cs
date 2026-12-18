@@ -26,7 +26,7 @@ internal sealed class XIncludeResourceException : Exception
 /// <c>xi:include</c> element is captured whole and replaced by the resource it names or by its fallback. Included content is
 /// replayed through a nested filter, so inclusions nest. Recursion is bounded by <see cref="XIncludeOptions.MaxInclusionDepth"/>.
 /// </summary>
-internal sealed class XIncludeFilter : IXdmEventSink
+internal sealed class XIncludeFilter : IXdmEventSink, IXdmDtdSink
 {
     private const string XIncludeUri = "http://www.w3.org/2001/XInclude";
 
@@ -112,6 +112,24 @@ internal sealed class XIncludeFilter : IXdmEventSink
     }
 
     public void EndDocument() => _out.EndDocument();
+
+    /// <inheritdoc />
+    public void UnparsedEntity(UnparsedEntityInfo entity)
+    {
+        if (_out is IXdmDtdSink sink)
+        {
+            sink.UnparsedEntity(entity);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Notation(NotationInfo notation)
+    {
+        if (_out is IXdmDtdSink sink)
+        {
+            sink.Notation(notation);
+        }
+    }
 
     public void StartElement(int nameCode, string prefix, int typeCode)
     {
@@ -460,10 +478,11 @@ internal sealed class XIncludeFilter : IXdmEventSink
             }
 
             var acquired = new TreeBuilder();
+            var acquiredGuard = new DocumentGuard(acquired, absolute, requireDocument: false);
             _context.Active.Add(wholeKey);
             try
             {
-                TreeReplay.Replay(NodeItem.Root(included), new XIncludeFilter(_context, acquired, absolute, _depth + 1, included));
+                TreeReplay.Replay(NodeItem.Root(included), new XIncludeFilter(_context, acquiredGuard, absolute, _depth + 1, included));
             }
             finally
             {
@@ -531,6 +550,20 @@ internal sealed class XIncludeFilter : IXdmEventSink
                 {
                     nodes.Add(node);
                 }
+            }
+        }
+
+        // The unparsed entities and notations of the included document join those of the result (XInclude 1.0 §4.5.7, §4.5.8).
+        if (included.Dtd is { } dtd && _out is IXdmDtdSink dtdSink)
+        {
+            foreach (UnparsedEntityInfo entity in dtd.UnparsedEntities.Values)
+            {
+                dtdSink.UnparsedEntity(entity);
+            }
+
+            foreach (NotationInfo notation in dtd.Notations.Values)
+            {
+                dtdSink.Notation(notation);
             }
         }
 

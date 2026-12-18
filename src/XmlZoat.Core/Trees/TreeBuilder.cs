@@ -16,7 +16,7 @@ namespace XmlZoat.Core.Trees;
 /// text nodes (XDM 1.0 §6.7.1). If the first event is not <see cref="StartDocument"/>, a document node is
 /// created implicitly.
 /// </remarks>
-internal sealed class TreeBuilder : IXdmEventSink
+internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink
 {
     private byte[] _kind = new byte[64];
     private short[] _depth = new short[64];
@@ -51,6 +51,8 @@ internal sealed class TreeBuilder : IXdmEventSink
     private int[] _last = new int[16];
     private int _level = -1;
 
+    private Dictionary<string, UnparsedEntityInfo>? _entities;
+    private Dictionary<string, NotationInfo>? _notations;
     private string? _documentUri;
     private bool _documentStarted;
     private bool _documentEnded;
@@ -77,6 +79,26 @@ internal sealed class TreeBuilder : IXdmEventSink
     {
         _fragment = fragment;
         _documentUri = baseUri;
+    }
+
+    /// <inheritdoc />
+    public void UnparsedEntity(UnparsedEntityInfo entity)
+    {
+        _entities ??= new Dictionary<string, UnparsedEntityInfo>(StringComparer.Ordinal);
+        if (!_entities.ContainsKey(entity.Name))
+        {
+            _entities[entity.Name] = entity;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Notation(NotationInfo notation)
+    {
+        _notations ??= new Dictionary<string, NotationInfo>(StringComparer.Ordinal);
+        if (!_notations.ContainsKey(notation.Name))
+        {
+            _notations[notation.Name] = notation;
+        }
     }
 
     /// <inheritdoc />
@@ -281,7 +303,8 @@ internal sealed class TreeBuilder : IXdmEventSink
             Trim(_alpha, _count), Trim(_beta, _count), Trim(_type, _count), Trim(_whitespace, _count), Trim(_chars, _charCount),
             _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
-            _prefixes.ToArray(), _documentUri, _fragment);
+            _prefixes.ToArray(), _documentUri, _fragment,
+            _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()));
     }
 
     private void BeginContent()

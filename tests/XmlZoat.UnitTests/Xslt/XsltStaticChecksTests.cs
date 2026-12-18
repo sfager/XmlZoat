@@ -17,8 +17,8 @@ public class XsltStaticChecksTests
     private static string CodeOfCompile(string stylesheet) =>
         Assert.Catch<XmlZoatException>(() => XsltExecutable.Compile(stylesheet))!.ErrorCode.LocalName;
 
-    private static string Run(string stylesheet, string source = "<a/>") =>
-        XsltExecutable.Compile(stylesheet).CreateTransformer().TransformToString(XdmDocument.Parse(source));
+    private static string Run(string stylesheet, string source = "<a/>", string? baseUri = null) =>
+        XsltExecutable.Compile(stylesheet).CreateTransformer().TransformToString(XdmDocument.Parse(source, baseUri));
 
     private static string CodeOfRun(string stylesheet, string source = "<a/>") =>
         Assert.Catch<XmlZoatException>(() => Run(stylesheet, source))!.ErrorCode.LocalName;
@@ -136,4 +136,24 @@ public class XsltStaticChecksTests
         Assert.That(
             CodeOfRun(Sheet("xmlns:my='urn:my'", "<xsl:function name='my:f'><xsl:sequence select=\"unparsed-entity-uri('x')\"/></xsl:function><xsl:template match='/'><xsl:sequence select='my:f()'/></xsl:template>")),
             Is.EqualTo("XTDE1370"));
+
+    private const string Dtd = "<!DOCTYPE d [<!NOTATION n SYSTEM 'viewer'><!ENTITY pic SYSTEM 'img/p.gif' NDATA n><!ENTITY logo PUBLIC '-//A  B//EN' 'logo.gif' NDATA n>]><d/>";
+
+    [Test]
+    public void UnparsedEntityUri_ReturnsTheAbsoluteSystemId() =>
+        Assert.That(
+            Run(Sheet(string.Empty, "<xsl:output method='text'/><xsl:template match='/'><xsl:value-of select=\"unparsed-entity-uri('pic')\"/></xsl:template>"), Dtd.Replace("<!DOCTYPE", "<!DOCTYPE"), "file:///dir/src.xml"),
+            Is.EqualTo("file:///dir/img/p.gif"));
+
+    [Test]
+    public void UnparsedEntityPublicId_ReturnsTheNormalizedPublicId() =>
+        Assert.That(
+            Run(Sheet(string.Empty, "<xsl:output method='text'/><xsl:template match='/'><xsl:value-of select=\"unparsed-entity-public-id('logo')\"/></xsl:template>"), Dtd),
+            Is.EqualTo("-//A B//EN"));
+
+    [Test]
+    public void UnparsedEntityFunctions_ForAnUndeclaredName_ReturnTheEmptyString() =>
+        Assert.That(
+            Run(Sheet(string.Empty, "<xsl:output method='text'/><xsl:template match='/'>[<xsl:value-of select=\"unparsed-entity-uri('none')\"/>][<xsl:value-of select=\"unparsed-entity-public-id('pic')\"/>]</xsl:template>"), Dtd),
+            Is.EqualTo("[][]"));
 }

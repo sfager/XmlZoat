@@ -521,19 +521,21 @@ internal sealed class StylesheetDocExpression : Expression
 }
 
 /// <summary>
-/// <c>unparsed-entity-uri</c> and <c>unparsed-entity-public-id</c> (XSLT 2.0 §16.6.3, §16.6.4). The parser does not keep the unparsed
-/// entities of a DTD (docs/conformance.md), so no name is declared as one and the result is the zero-length string; the context
-/// is still checked, because it is an error to call them with no context node or outside a document (XTDE1370, XTDE1380).
+/// <c>unparsed-entity-uri</c> and <c>unparsed-entity-public-id</c> (XSLT 2.0 §16.6.3, §16.6.4; XSLT 1.0 §12.4): the system or public identifier of
+/// the unparsed entity the DTD of the context node's document declared with that name, or the zero-length string if there is none. The
+/// context is checked, because it is an error to call them with no context node or outside a document (XTDE1370, XTDE1380).
 /// </summary>
 internal sealed class UnparsedEntityExpression : Expression
 {
     private readonly Expression _name;
     private readonly string _errorCode;
+    private readonly bool _publicId;
 
     public UnparsedEntityExpression(Expression name, string errorCode)
     {
         _name = name;
         _errorCode = errorCode;
+        _publicId = errorCode == "XTDE1380";
     }
 
     public override SequenceType StaticType => Sig.String;
@@ -549,6 +551,13 @@ internal sealed class UnparsedEntityExpression : Expression
             throw XsltErrors.Error(_errorCode, "The function was called with no context node, or the root of the context node's tree is not a document node.");
         }
 
-        return SequenceIterator.Of(new Item[] { StringValue.Of(string.Empty) });
+        string name = _name.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
+        string result = string.Empty;
+        if (node.Tree.Dtd is { } dtd && dtd.UnparsedEntities.TryGetValue(name, out UnparsedEntityInfo? entity))
+        {
+            result = (_publicId ? entity.PublicId : entity.SystemId) ?? string.Empty;
+        }
+
+        return SequenceIterator.Of(new Item[] { StringValue.Of(result) });
     }
 }

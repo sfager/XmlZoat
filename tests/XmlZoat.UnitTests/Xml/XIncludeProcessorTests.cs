@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using XmlZoat.Core.Items;
 using XmlZoat.Serialization;
 using XmlZoat.XQuery;
 using XmlZoat.Xslt;
@@ -560,5 +561,49 @@ public class XIncludeProcessorTests
         XdmNode result = XIncludeProcessor.Load(stream, "file:///d/main.xml", new XIncludeOptions { Resolver = new MemoryResolver().Add("a.xml", "<a/>") });
 
         Assert.That(result.ToXml(), Does.Contain("<a xml:base=\"a.xml\"/>"));
+    }
+
+    private static string Unparsed(string entity, string notation = "<!NOTATION n SYSTEM 'viewer'>") =>
+        "<!DOCTYPE r [" + notation + "<!ENTITY " + entity + ">]><r xmlns:xi='http://www.w3.org/2001/XInclude'><xi:include href='a.xml'/></r>";
+
+    [Test]
+    public void UnparsedEntity_OfTheIncludedDocument_JoinsTheResult()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<!DOCTYPE a [<!NOTATION m SYSTEM 'player'><!ENTITY clip SYSTEM 'c.mpg' NDATA m>]><a/>");
+
+        XdmNode result = XIncludeProcessor.Parse(Unparsed("pic SYSTEM 'p.gif' NDATA n"), "file:///d/main.xml", new XIncludeOptions { Resolver = resolver });
+
+        var dtd = ((NodeItem)result.Node).Tree.Dtd!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(dtd.UnparsedEntities.Keys, Is.EquivalentTo(new[] { "pic", "clip" }));
+            Assert.That(dtd.Notations.Keys, Is.EquivalentTo(new[] { "n", "m" }));
+        });
+    }
+
+    [Test]
+    public void UnparsedEntity_DeclaredTheSameInBothDocuments_IsNotAConflict()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<!DOCTYPE a [<!NOTATION n SYSTEM 'viewer'><!ENTITY pic SYSTEM 'p.gif' NDATA n>]><a/>");
+
+        Assert.DoesNotThrow(() => XIncludeProcessor.Parse(Unparsed("pic SYSTEM 'p.gif' NDATA n").Replace("href='a.xml'", "href='sub/a.xml'"), "file:///d/main.xml", new XIncludeOptions { Resolver = resolver }));
+    }
+
+    [TestCase("pic SYSTEM 'other.gif' NDATA n", TestName = "DifferentSystemId")]
+    [TestCase("pic PUBLIC 'pub' 'p.gif' NDATA n", TestName = "DifferentPublicId")]
+    [TestCase("pic SYSTEM 'p.gif' NDATA m", TestName = "DifferentNotation")]
+    public void UnparsedEntity_DeclaredDifferently_IsFatal(string includer)
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<!DOCTYPE a [<!NOTATION n SYSTEM 'viewer'><!NOTATION m SYSTEM 'viewer'><!ENTITY pic SYSTEM 'p.gif' NDATA n>]><a/>");
+
+        Assert.That(CodeOf(Unparsed(includer, "<!NOTATION n SYSTEM 'viewer'><!NOTATION m SYSTEM 'viewer'>"), resolver), Is.EqualTo("FatalError"));
+    }
+
+    [Test]
+    public void Notation_DeclaredDifferently_IsFatal()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<!DOCTYPE a [<!NOTATION n SYSTEM 'another'>]><a/>");
+
+        Assert.That(CodeOf(Unparsed("pic SYSTEM 'p.gif' NDATA n"), resolver), Is.EqualTo("FatalError"));
     }
 }
