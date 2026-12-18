@@ -34,7 +34,7 @@ public class XIncludeProcessorTests
 
     private static string Expand(string source, MemoryResolver? resolver = null) =>
         Serializer.ToString(
-            XIncludeProcessor.Process(XdmDocument.Parse(source, "file:///d/main.xml"), new XIncludeOptions { Resolver = resolver ?? new MemoryResolver() }).Node,
+            XIncludeProcessor.Process(XdmDocument.Parse(source, "file:///d/main.xml"), new XIncludeOptions { Resolver = resolver ?? new MemoryResolver(), FixupBaseUri = false, FixupLanguage = false }).Node,
             new SerializationOptions { OmitXmlDeclaration = true });
 
     private static string CodeOf(string source, MemoryResolver? resolver = null) =>
@@ -291,7 +291,7 @@ public class XIncludeProcessorTests
 
         XdmNode result = XIncludeProcessor.Load("file:///d/main.xml", new XIncludeOptions { Resolver = resolver });
 
-        Assert.That(Serializer.ToString(result.Node, new SerializationOptions { OmitXmlDeclaration = true }), Does.Contain("<a/>"));
+        Assert.That(Serializer.ToString(result.Node, new SerializationOptions { OmitXmlDeclaration = true }), Does.Contain("<a xml:base=\"a.xml\"/>"));
     }
 
     private const string Book = "<!DOCTYPE b [<!ATTLIST p id ID #IMPLIED>]><b><p id='one'>1</p><x:p xmlns:x='urn:x' xml:id='two'>2</x:p><q><r/><r k='v'/></q></b>";
@@ -390,4 +390,105 @@ public class XIncludeProcessorTests
     [Test]
     public void XPointer_SelectedNodeInsideASelectedNode_IsIncludedOnce() =>
         Assert.That(Pointer("xpointer(//q | //r)"), Does.Contain("<q><r/><r k=\"v\"/></q></r>"));
+
+    private static string ExpandFixed(string source, MemoryResolver? resolver = null) => ExpandWith(source, resolver ?? new MemoryResolver(), new XIncludeOptions());
+
+    private static string ExpandWith(string source, MemoryResolver resolver, XIncludeOptions options) =>
+        Serializer.ToString(
+            XIncludeProcessor.Process(
+                XdmDocument.Parse(source, "file:///d/main.xml"),
+                new XIncludeOptions { Resolver = resolver, FixupBaseUri = options.FixupBaseUri, FixupLanguage = options.FixupLanguage }).Node,
+            new SerializationOptions { OmitXmlDeclaration = true });
+
+    [Test]
+    public void BaseFixup_AddsARelativeXmlBaseToTheIncludedElement()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<a/>");
+
+        string result = ExpandFixed("<r " + Xi + "><xi:include href='sub/a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a xml:base=\"sub/a.xml\"/>"));
+    }
+
+    [Test]
+    public void BaseFixup_ReplacesTheXmlBaseThatTheIncludedElementHad()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<a xml:base='http://example.com/x/'/>");
+
+        string result = ExpandFixed("<r " + Xi + "><xi:include href='sub/a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a xml:base=\"http://example.com/x/\"/>"));
+    }
+
+    [Test]
+    public void BaseFixup_IsRelativeToTheBaseOfTheIncludingPosition_NotTheIncludeElementsOwnXmlBase()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<a/>");
+
+        string result = ExpandFixed("<r " + Xi + "><xi:include href='a.xml' xml:base='sub/'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a xml:base=\"sub/a.xml\"/>"));
+    }
+
+    [Test]
+    public void BaseFixup_NotNeededForTheSameDocument() =>
+        Assert.That(ExpandFixed("<r " + Xi + "><a/><xi:include xpointer='element(/1/1)'/></r>"), Does.Contain("<a/><a/>"));
+
+    [Test]
+    public void BaseFixup_CanBeSwitchedOff()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("sub/a.xml", "<a/>");
+
+        string result = ExpandWith("<r " + Xi + "><xi:include href='sub/a.xml'/></r>", resolver, new XIncludeOptions { FixupBaseUri = false });
+
+        Assert.That(result, Does.Contain("<a/>").And.Not.Contain("xml:base"));
+    }
+
+    [Test]
+    public void BaseFixup_DoesNotApplyToFallbackContent()
+    {
+        string result = ExpandFixed("<r " + Xi + "><xi:include href='none.xml'><xi:fallback><f/></xi:fallback></xi:include></r>");
+
+        Assert.That(result, Does.Contain("<f/>"));
+    }
+
+    [Test]
+    public void LangFixup_AddsTheLanguageWhenItDiffers()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a xml:lang='fr'/>").Add("b.xml", "<b/>");
+
+        string result = ExpandFixed("<r " + Xi + " xml:lang='en'><xi:include href='a.xml'/><xi:include href='b.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("xml:lang=\"fr\"").And.Contain("<b xml:base=\"b.xml\" xml:lang=\"\"/>"));
+    }
+
+    [Test]
+    public void LangFixup_KeepsAnXmlLangThatMatchesTheIncludingLanguage()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a xml:lang='en'/>");
+
+        string result = ExpandFixed("<r " + Xi + " xml:lang='en'><xi:include href='a.xml'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<a xml:lang=\"en\" xml:base=\"a.xml\"/>").Or.Contain("<a xml:base=\"a.xml\" xml:lang=\"en\"/>"));
+    }
+
+    [Test]
+    public void LangFixup_UsesTheLanguageInheritedFromTheIncludedDocument()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<d xml:lang='de'><p/></d>");
+
+        string result = ExpandFixed("<r " + Xi + "><xi:include href='a.xml' xpointer='element(/1/1)'/></r>", resolver);
+
+        Assert.That(result, Does.Contain("<p xml:base=\"a.xml\" xml:lang=\"de\"/>"));
+    }
+
+    [Test]
+    public void LangFixup_CanBeSwitchedOff()
+    {
+        MemoryResolver resolver = new MemoryResolver().Add("a.xml", "<a/>");
+
+        string result = ExpandWith("<r " + Xi + " xml:lang='en'><xi:include href='a.xml'/></r>", resolver, new XIncludeOptions { FixupLanguage = false });
+
+        Assert.That(result, Does.Not.Contain("xml:lang=\"\""));
+    }
 }

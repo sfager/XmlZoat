@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5530 | 768 | 768 | 2026-12-16 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 and 1.1 | – | – | – | Not run yet |
-| W3C XInclude | All | 94 | 78 | 78 | 2026-12-17 |
+| W3C XInclude | All | 165 | 5 | 5 | 2026-12-17 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -562,3 +562,12 @@ Layering note for slice 3: design.md puts XInclude in `XmlZoat.Xml` but the `xpo
 - **Not provided:** the XPointer extension functions and points and ranges of the `xpointer()` scheme (the XInclude 1.0 spec does not require them).
 
 Run: 94 of 172 applicable tests pass; the 78 failures are 72 for slice 4 (base URI and language fixup), `Nist-include-56` (slice 4), `harold-79` and four `www.cafeconleche.org` tests (not planned), as before.
+
+## Phase 6, slice 4: fixups
+
+- **Base URI fixup** (XInclude 1.0 §4.5.5). Each included top-level element gets an `xml:base` holding its base URI relative to the base URI of the position it is included at (the in-scope base of the parent of the `xi:include`, not counting an `xml:base` on the `xi:include` itself), unless the two are equal. An `xml:base` the element already had is replaced. The base URI of an element chosen by an `xpointer` includes the `xml:base` of its ancestors in the source document. Fallback content is not fixed up. `XIncludeOptions.FixupBaseUri` switches it off.
+- **Language fixup** (XInclude 1.0 §4.5.6). Each included top-level element whose language differs from the language at the include position gets `xml:lang` (the empty string if it has none). An `xml:lang` that already equals the including language is kept as written. `XIncludeOptions.FixupLanguage` switches it off.
+
+**Unparsed entities and notations are not checked.** XInclude 1.0 §4.5.7 and §4.5.8 need the DTD's unparsed entity and notation declarations, and the tree does not keep them (the same gap as `unparsed-entity-uri()` in XSLT, above). The harness therefore does not declare the `unparsed-entities` feature, and the 2 tests that need it (`Nist-include-56` among them) are not applicable. Keeping those declarations in `TinyTree` needs a change to the parser, the event interface and the tree, so it is its own slice.
+
+Run: 165 of 170 applicable tests pass (2 more tests than before are not applicable: the `unparsed-entities` ones). The 5 failures are `harold-79` (EBCDIC needs a code page encoding, which net8.0 lacks without a dependency the design forbids) and four tests that fetch from `www.cafeconleche.org` (the run allows only the suite directory). None will be fixed in Phase 6, so the Phase 6 exit criterion "W3C XInclude suite" is met with those five listed, and the `unparsed-entities` tests not run.

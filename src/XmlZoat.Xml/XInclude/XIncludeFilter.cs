@@ -7,6 +7,7 @@ using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
 using XmlZoat.Xml.Parsing;
 
 namespace XmlZoat.Xml.XInclude;
@@ -32,19 +33,30 @@ internal sealed class XIncludeFilter : IXdmEventSink
     private static readonly int IncludeName = NamePool.Shared.Allocate(XIncludeUri, "include");
     private static readonly int FallbackName = NamePool.Shared.Allocate(XIncludeUri, "fallback");
     private static readonly int XmlBaseName = NamePool.Shared.Allocate(NamespaceUris.Xml, "base");
+    private static readonly int XmlLangName = NamePool.Shared.Allocate(NamespaceUris.Xml, "lang");
 
     private readonly XIncludeContext _context;
     private readonly IXdmEventSink _out;
     private readonly int _depth;
     private readonly TinyTree? _sourceTree;
     private readonly List<string?> _bases = new();
+    private readonly List<string> _langs = new();
     private string? _rootBase;
+    private readonly string _rootLang;
+
+    // Fixup of the top-level element this filter is replaying (XInclude 1.0 §4.5.5 and §4.5.6).
+    private string? _fixupBase;
+    private string? _fixupLang;
+    private string? _fixupNodeBase;
+    private string _fixupNodeLang = string.Empty;
+    private bool _fixupPending;
 
     private TreeBuilder? _capture;
     private int _captureDepth;
 
-    public XIncludeFilter(XIncludeContext context, IXdmEventSink output, string? baseUri, int depth, TinyTree? sourceTree)
+    public XIncludeFilter(XIncludeContext context, IXdmEventSink output, string? baseUri, int depth, TinyTree? sourceTree, string rootLang = "")
     {
+        _rootLang = rootLang;
         _sourceTree = sourceTree;
         _context = context;
         _out = output;
@@ -57,6 +69,41 @@ internal sealed class XIncludeFilter : IXdmEventSink
     }
 
     private string? CurrentBase => _bases.Count == 0 ? _rootBase : _bases[_bases.Count - 1];
+
+    private string CurrentLang => _langs.Count == 0 ? _rootLang : _langs[_langs.Count - 1];
+
+    /// <summary>
+    /// Asks for the next top-level element to get an <c>xml:base</c> (relative to <paramref name="includerBase"/>) and an
+    /// <c>xml:lang</c> when they differ from the including element's, and for its own attributes of those names to be replaced.
+    /// </summary>
+    private void FixupNextElement(string? includerBase, string includerLang, string? nodeBase, string nodeLang)
+    {
+        _fixupNodeBase = nodeBase;
+        _fixupNodeLang = nodeLang;
+        _fixupBase = _context.Options.FixupBaseUri && nodeBase is not null && !string.Equals(nodeBase, includerBase, StringComparison.Ordinal)
+            ? Relativize(includerBase, nodeBase)
+            : null;
+        _fixupLang = _context.Options.FixupLanguage && !string.Equals(nodeLang, includerLang, StringComparison.OrdinalIgnoreCase) ? nodeLang : null;
+    }
+
+    private void FlushFixup()
+    {
+        if (!_fixupPending)
+        {
+            return;
+        }
+
+        _fixupPending = false;
+        if (_fixupBase is not null)
+        {
+            _out.Attribute(XmlBaseName, "xml", _fixupBase, TypeCodes.UntypedAtomic);
+        }
+
+        if (_fixupLang is not null)
+        {
+            _out.Attribute(XmlLangName, "xml", _fixupLang, TypeCodes.UntypedAtomic);
+        }
+    }
 
     public void StartDocument(string? baseUri)
     {
@@ -77,6 +124,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
 
         if (nameCode == IncludeName)
         {
+            FlushFixup();
             _capture = new TreeBuilder();
             _capture.StartDocument(CurrentBase);
             _captureDepth = 1;
@@ -89,8 +137,18 @@ internal sealed class XIncludeFilter : IXdmEventSink
             throw Fatal("An xi:fallback element must be a child of an xi:include element (XInclude 1.0 §3.2).", CurrentBase);
         }
 
+        FlushFixup();
+        bool topLevel = _bases.Count == 0 && _fixupNodeBase is not null;
         _bases.Add(CurrentBase);
+        _langs.Add(CurrentLang);
         _out.StartElement(nameCode, prefix, typeCode);
+        if (topLevel)
+        {
+            // The included element's own base and language are those of its source document, whatever its attributes say.
+            _bases[0] = _fixupNodeBase;
+            _langs[0] = _fixupNodeLang;
+            _fixupPending = true;
+        }
     }
 
     public void Namespace(string prefix, string uri)
@@ -111,6 +169,20 @@ internal sealed class XIncludeFilter : IXdmEventSink
         {
             _capture.Attribute(nameCode, prefix, value, typeCode);
             return;
+        }
+
+        if (_fixupPending && _bases.Count == 1)
+        {
+            // Replaced by the fixup. An xml:lang that already equals the including element's language is kept as written.
+            if ((nameCode == XmlBaseName && _context.Options.FixupBaseUri) || (nameCode == XmlLangName && _fixupLang is not null))
+            {
+                return;
+            }
+        }
+
+        if (nameCode == XmlLangName)
+        {
+            _langs[_langs.Count - 1] = value;
         }
 
         if (nameCode == XmlBaseName)
@@ -137,7 +209,9 @@ internal sealed class XIncludeFilter : IXdmEventSink
             return;
         }
 
+        FlushFixup();
         _bases.RemoveAt(_bases.Count - 1);
+        _langs.RemoveAt(_langs.Count - 1);
         _out.EndElement();
     }
 
@@ -149,6 +223,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
         }
         else
         {
+            FlushFixup();
             _out.Text(text);
         }
     }
@@ -161,6 +236,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
         }
         else
         {
+            FlushFixup();
             _out.Comment(text);
         }
     }
@@ -173,6 +249,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
         }
         else
         {
+            FlushFixup();
             _out.ProcessingInstruction(target, data);
         }
     }
@@ -181,6 +258,9 @@ internal sealed class XIncludeFilter : IXdmEventSink
     private void Include(TinyTree tree)
     {
         string? baseUri = CurrentBase;
+        string? outerBase = baseUri;
+        string outerLang = CurrentLang;
+        string includerLang = outerLang;
         string? href = null;
         string parse = "xml";
         string? xpointer = null;
@@ -195,6 +275,12 @@ internal sealed class XIncludeFilter : IXdmEventSink
             if (name == XmlBaseName)
             {
                 baseUri = ResolveBase(baseUri, value);
+                continue;
+            }
+
+            if (name == XmlLangName)
+            {
+                includerLang = value;
                 continue;
             }
 
@@ -295,7 +381,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
             }
             else
             {
-                IncludeXml(absolute, sameDocument ? _sourceTree : null, xpointer, accept, acceptLanguage);
+                IncludeXml(absolute, sameDocument ? _sourceTree : null, xpointer, accept, acceptLanguage, outerBase, outerLang);
             }
         }
         catch (XIncludeResourceException ex)
@@ -305,13 +391,14 @@ internal sealed class XIncludeFilter : IXdmEventSink
                 throw new XmlZoatDynamicException(XIncludeErrors.Resource, ex.Message, new SourceLocation(baseUri, 0, 0), ex);
             }
 
-            ReplayFallback(tree, fallback, baseUri);
+            ReplayFallback(tree, fallback, baseUri, includerLang);
         }
     }
 
-    private void ReplayFallback(TinyTree tree, int fallback, string? includeBase)
+    private void ReplayFallback(TinyTree tree, int fallback, string? includeBase, string includeLang)
     {
         string? fallbackBase = includeBase;
+        string fallbackLang = includeLang;
         IndexRange atts = tree.Attributes(fallback);
         for (int a = atts.First; a < atts.End; a++)
         {
@@ -319,9 +406,13 @@ internal sealed class XIncludeFilter : IXdmEventSink
             {
                 fallbackBase = ResolveBase(fallbackBase, tree.AttValue[a]);
             }
+            else if (tree.AttName[a] == XmlLangName)
+            {
+                fallbackLang = tree.AttValue[a];
+            }
         }
 
-        var nested = new XIncludeFilter(_context, _out, fallbackBase, _depth + 1, _sourceTree);
+        var nested = new XIncludeFilter(_context, _out, fallbackBase, _depth + 1, _sourceTree, fallbackLang);
         int end = tree.SubtreeEnd(fallback);
         int childDepth = tree.Depth(fallback) + 1;
         for (int i = fallback + 1; i < end; i++)
@@ -333,7 +424,7 @@ internal sealed class XIncludeFilter : IXdmEventSink
         }
     }
 
-    private void IncludeXml(string absolute, TinyTree? sameDocument, string? xpointer, string? accept, string? acceptLanguage)
+    private void IncludeXml(string absolute, TinyTree? sameDocument, string? xpointer, string? accept, string? acceptLanguage, string? includerBase, string includerLang)
     {
         string key = XIncludeContext.KeyOf(absolute, xpointer);
         if (_context.Active.Contains(key))
@@ -446,9 +537,15 @@ internal sealed class XIncludeFilter : IXdmEventSink
         _context.Active.Add(key);
         try
         {
-            var nested = new XIncludeFilter(_context, _out, absolute, _depth + 1, included);
             foreach (NodeItem node in nodes)
             {
+                NodeItem? parent = node.Parent;
+                var nested = new XIncludeFilter(_context, _out, parent is null ? absolute : BaseOf(parent) ?? absolute, _depth + 1, included, parent is null ? string.Empty : LangOf(parent));
+                if (node.NodeKind == NodeKind.Element)
+                {
+                    nested.FixupNextElement(includerBase, includerLang, BaseOf(node), LangOf(node));
+                }
+
                 TreeReplay.Replay(node, nested, inheritNamespaces: true);
             }
         }
@@ -624,6 +721,70 @@ internal sealed class XIncludeFilter : IXdmEventSink
         {
             throw new XIncludeResourceException("The href '" + href + "' is not a valid URI.", ex);
         }
+    }
+
+    /// <summary>The base URI of a node in its source tree: the document URI refined by the <c>xml:base</c> of its ancestors and itself (XML Base §4.2).</summary>
+    private static string? BaseOf(NodeItem node)
+    {
+        var chain = new List<NodeItem>();
+        for (NodeItem? n = node; n is not null; n = n.Parent)
+        {
+            if (n.NodeKind == NodeKind.Element)
+            {
+                chain.Add(n);
+            }
+        }
+
+        string? result = node.Tree.DocumentUri;
+        for (int i = chain.Count - 1; i >= 0; i--)
+        {
+            string? value = AttributeValue(chain[i], XmlBaseName);
+            if (value is not null)
+            {
+                result = ResolveBase(result, value);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The language of a node: the nearest <c>xml:lang</c> of itself or an ancestor, or empty (XML 1.0 §2.12).</summary>
+    private static string LangOf(NodeItem node)
+    {
+        for (NodeItem? n = node; n is not null; n = n.Parent)
+        {
+            if (n.NodeKind == NodeKind.Element && AttributeValue(n, XmlLangName) is { } value)
+            {
+                return value;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static string? AttributeValue(NodeItem element, int nameCode)
+    {
+        IndexRange atts = element.Tree.Attributes(element.Index);
+        for (int a = atts.First; a < atts.End; a++)
+        {
+            if (element.Tree.AttName[a] == nameCode)
+            {
+                return element.Tree.AttValue[a];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The reference that resolves to <paramref name="target"/> against <paramref name="from"/>, or the target itself if they share no base.</summary>
+    private static string Relativize(string? from, string target)
+    {
+        if (from is not null && Uri.TryCreate(from, UriKind.Absolute, out Uri? fromUri) && Uri.TryCreate(target, UriKind.Absolute, out Uri? targetUri))
+        {
+            return fromUri.MakeRelativeUri(targetUri).ToString();
+        }
+
+        return target;
     }
 
     private static string? ResolveBase(string? parent, string value)
