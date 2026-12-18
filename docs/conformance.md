@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 35433 | 3977 | 3977 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 36049 | 5565 | 5565 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 35783 | 3627 | 3627 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 36404 | 5210 | 5210 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -694,3 +694,15 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 **Still "not implemented".** `notNamespace` and `notQName` (XSD 1.1), `xsi:type`, `xsi:nil`, restriction of complex types, identity constraints, substitution groups, `xs:import`, `xs:include`, `xs:redefine`.
 
 **Result.** XSD 1.0: 35,433 of 39,410 pass (was 33,817); XSD 1.1: 36,049 of 41,614 (was 34,390). Known wrong verdicts: 86 in 1.0 and 207 in 1.1, nearly all of them "expected invalid" for derivation checks and identity constraints that come later. The `SuiteTests` floors are 35,400 and 36,040.
+
+## Phase 7, slice 6a: xs:include and xs:import
+
+A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `SchemaChecker.Check` reads every document, including those named by `schemaLocation`, through an `IResourceResolver`; the conformance harness allows only the suite's `xsd` directory, and without a resolver the checker allows only the directories of the documents it was given. It no longer opens files itself.
+
+**Per-document context.** Each document has a `DocContext` holding its target namespace, `finalDefault`, `elementFormDefault`, `attributeFormDefault` and the namespaces it imports. A reference may name only the document's own namespace, an imported namespace or a built-in one (`src-resolve`). `xs:id` values are unique per document, not per schema.
+
+**include.** The included document must have the includer's target namespace, or none: a document with none takes the includer's (a chameleon include, §4.2.3), and its unprefixed references follow. A document reached twice (include cycles) is read once. **import.** The document's namespace must equal the import's `namespace` (`src-import.3`) and may not be the importer's own (`src-import.1.1`). An import with no readable document leaves its namespace "unloaded": a reference into it is "not implemented", not an error, because an instance's `xsi:schemaLocation` may supply the schema.
+
+**Still "not implemented".** `xs:redefine` and `xs:override` (the next slice), which also leave their namespace unloaded; `xsi:schemaLocation` hints.
+
+**Result.** XSD 1.0: 35,783 of 39,410 pass (was 35,433); XSD 1.1: 36,404 of 41,614 (was 36,049). Known wrong verdicts: 90 in 1.0 and 213 in 1.1. The `SuiteTests` floors are 35,750 and 36,370.

@@ -82,6 +82,20 @@ public sealed class XsdTestFiles
 /// </summary>
 public sealed class XsdEngine : ITestEngine
 {
+    /// <summary>The directory of the XML Schema test suite that holds <paramref name="schemaPath"/>, so a test's <c>schemaLocation</c> may reach its sibling directories but nothing outside the suite.</summary>
+    private static string SuiteRoot(string schemaPath)
+    {
+        for (DirectoryInfo? d = new FileInfo(schemaPath).Directory; d is not null; d = d.Parent)
+        {
+            if (d.Name == "xsd")
+            {
+                return d.FullName;
+            }
+        }
+
+        return Path.GetDirectoryName(Path.GetFullPath(schemaPath))!;
+    }
+
     public EngineResult Execute(ConformanceTestCase testCase, RunProfile profile, CancellationToken cancellationToken)
     {
         XsdTestFiles files = XsdTestFiles.Of(testCase);
@@ -92,7 +106,7 @@ public sealed class XsdEngine : ITestEngine
         }
 
         XsdVersion version = profile.Run == "xsd10" ? XsdVersion.Xsd10 : XsdVersion.Xsd11;
-        SchemaCheckResult check = SchemaChecker.Check(files.SchemaDocuments, version);
+        SchemaCheckResult check = SchemaChecker.Check(files.SchemaDocuments, version, new FileSystemResourceResolver(files.SchemaDocuments.Count == 0 ? Path.GetDirectoryName(files.InstanceDocument!)! : SuiteRoot(files.SchemaDocuments[0])));
         if (!files.IsSchemaTest)
         {
             if (check.Outcome != SchemaCheckOutcome.Valid || check.Schema is null)
