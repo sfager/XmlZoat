@@ -1342,4 +1342,6 @@ xsd/xsd11/* | Phase 7: not every schema construct or instance validation is buil
 xsd/xsd10/MS-DataTypes2006-07-15/anyURI_a003_1338/anyURI_a003_1338 | XSD 1.0 rejects an anyURI that starts or ends with a colon; the Core caster accepts every string as XSD 1.1 does (F&O 1.0 §17.1.1 leaves anyURI checking implementation-defined)
 xsd/xsd11/Simple/simple041/simple041.bad.xsd | The pattern translator is the F&O one, which accepts the hyphen range [--z]; the XSD 1.1 pattern facet rejects it
 xsd/xsd11/Simple/simple042/simple042.bad.xsd | The pattern translator is the F&O one, which accepts a hyphen range the XSD 1.1 pattern facet rejects
-xsd/xsd11/Simple/simple093/simple093.xsd | A union that has xs:NOTATION as a member is invalid here, yet the same shape in particlesZ007 is valid; not resolved, to be settled against Part 2 §3.3.19 in slice 3
+xsd/xsd11/Simple/simple093/simple093.xsd | A union that has xs:NOTATION as a member is invalid here, yet the same shape in particlesZ007 is valid; not resolved, to be settled against Part 2 §3.3.19; slice 3 left it unresolved
+xsd/xsd10/MS-DataTypes2006-07-15/IDREFS_length006_395/IDREFS_length006_395 | Expected valid: length with minLength in one derivation step; XSD 1.0 Part 2 §4.3.1.4 forbids it, and the checker follows the rule
+xsd/xsd10/MS-DataTypes2006-07-15/NMTOKENS_length006_438/NMTOKENS_length006_438 | Same as IDREFS_length006_395

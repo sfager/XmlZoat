@@ -1,0 +1,1586 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using XmlZoat.Core.Types;
+using XmlZoat.Core.Types.Casting;
+using XmlZoat.Schema.Components;
+using XmlZoat.Schema.Validation;
+
+namespace XmlZoat.Schema.Compilation;
+
+/// <summary>Element and attribute declarations, complex types, model groups and attribute groups (XSD 1.1 Part 1 §3.2 to §3.9).</summary>
+internal sealed partial class SchemaDocumentChecker
+{
+    private static readonly Regex OccursLexical = new(@"^\+?[0-9]+$", RegexOptions.CultureInvariant);
+
+    private readonly Dictionary<string, XElement> _elementIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, XElement> _attributeIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, XElement> _groupIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, XElement> _attributeGroupIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<XElement, ElementDeclaration> _elementDecls = new();
+    private readonly Dictionary<XElement, bool> _elementFilled = new();
+    private readonly Dictionary<XElement, ComplexTypeDefinition> _complexBuilt = new();
+    private readonly HashSet<ComplexTypeDefinition> _completing = new();
+    private readonly Dictionary<XElement, ModelGroup?> _groupBuilt = new();
+    private readonly HashSet<XElement> _groupInProgress = new();
+    private readonly Dictionary<XElement, ModelGroup> _groupObjects = new();
+    private HashSet<XElement> _directGroups = new();
+    private readonly Dictionary<XElement, List<AttributeUse>?> _attributeGroupBuilt = new();
+    private readonly HashSet<XElement> _attributeGroupInProgress = new();
+    private readonly Dictionary<XElement, AttributeDeclaration?> _attributeDecls = new();
+    private readonly List<Action> _deferred = new();
+
+    private enum ParticleContext
+    {
+        /// <summary>The top particle of a complex type or group definition.</summary>
+        Top,
+
+        /// <summary>Inside a sequence or choice.</summary>
+        Nested,
+
+        /// <summary>Inside an <c>xs:all</c>.</summary>
+        InAll,
+    }
+
+    private void RunDeferredChecks()
+    {
+        // Checks may add further checks while they run.
+        for (int i = 0; i < _deferred.Count; i++)
+        {
+            _deferred[i]();
+        }
+    }
+
+    private bool ElementsQualified => (string?)_schemaRoot?.Attribute("elementFormDefault") == "qualified";
+
+    private bool AttributesQualified => (string?)_schemaRoot?.Attribute("attributeFormDefault") == "qualified";
+
+    private bool TryResolveName(XElement scope, string text, out string ns, out string local)
+    {
+        string qname = text.Trim();
+        int colon = qname.IndexOf(':');
+        string prefix = colon < 0 ? string.Empty : qname.Substring(0, colon);
+        local = colon < 0 ? qname : qname.Substring(colon + 1);
+        ns = string.Empty;
+        if (!IsNCName(local) || (colon >= 0 && !IsNCName(prefix)))
+        {
+            Error(scope, "s4s-att-invalid-value", "'" + qname + "' is not a QName.");
+            return false;
+        }
+
+        if (colon < 0)
+        {
+            ns = scope.GetDefaultNamespace().NamespaceName;
+            return true;
+        }
+
+        string? bound = scope.GetNamespaceOfPrefix(prefix)?.NamespaceName;
+        if (bound is null)
+        {
+            Error(scope, "src-resolve", "The prefix '" + prefix + "' of '" + qname + "' is not bound.");
+            return false;
+        }
+
+        ns = bound;
+        return true;
+    }
+
+    private static bool TryParseBoolean(string value, out bool result)
+    {
+        switch (value.Trim())
+        {
+            case "true":
+            case "1":
+                result = true;
+                return true;
+            case "false":
+            case "0":
+                result = false;
+                return true;
+            default:
+                result = false;
+                return false;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Element declarations
+    // ------------------------------------------------------------------------------------------------------------
+
+    private void CompleteGlobalElement(XElement element)
+    {
+        if (_elementDecls.TryGetValue(element, out ElementDeclaration? decl))
+        {
+            FillElement(decl, element, isTopLevel: true);
+        }
+    }
+
+    private ElementDeclaration? ResolveElementRef(XElement scope, string text)
+    {
+        if (!TryResolveName(scope, text, out string ns, out string local))
+        {
+            return null;
+        }
+
+        if (_elementIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+        {
+            return _elementDecls[declaration];
+        }
+
+        if (_hasOtherSources)
+        {
+            NotSupported("element reference that another document may declare (Phase 7, slice 6)");
+        }
+        else
+        {
+            Error(scope, "src-resolve", "No element named '" + text.Trim() + "' is declared.");
+        }
+
+        return null;
+    }
+
+    private void FillElement(ElementDeclaration decl, XElement element, bool isTopLevel)
+    {
+        if (_elementFilled.ContainsKey(element))
+        {
+            return;
+        }
+
+        _elementFilled[element] = true;
+        HashSet<XElement> outerGroups = _directGroups;
+        _directGroups = new HashSet<XElement>();
+        try
+        {
+            FillElementCore(decl, element, isTopLevel);
+        }
+        finally
+        {
+            _directGroups = outerGroups;
+        }
+    }
+
+    private void FillElementCore(ElementDeclaration decl, XElement element, bool isTopLevel)
+    {
+        var allowed = new List<string> { "id", "name", "type", "default", "fixed", "nillable", "block" };
+        if (isTopLevel)
+        {
+            allowed.AddRange(new[] { "abstract", "final", "substitutionGroup" });
+        }
+        else
+        {
+            allowed.AddRange(new[] { "form", "minOccurs", "maxOccurs" });
+            if (Is11)
+            {
+                allowed.Add("targetNamespace");
+                if (element.Attribute("targetNamespace") is not null)
+                {
+                    decl.IsSupported = false;
+                    NotSupported("xs:element targetNamespace (Phase 7, slice 7)");
+                }
+            }
+        }
+
+        CheckAttributes(element, allowed);
+        CheckId(element);
+        if (element.Attribute("nillable") is { } nillable && !TryParseBoolean(nillable.Value, out _))
+        {
+            Error(element, "s4s-att-invalid-value", "'" + nillable.Value + "' is not a boolean.");
+        }
+
+        if (element.Attribute("abstract") is { } abstractAttribute)
+        {
+            if (!TryParseBoolean(abstractAttribute.Value, out bool isAbstract))
+            {
+                Error(element, "s4s-att-invalid-value", "'" + abstractAttribute.Value + "' is not a boolean.");
+            }
+
+            decl.IsAbstract = isAbstract;
+        }
+
+        CheckDerivationTokens(element, "block", "extension", "restriction", "substitution");
+        CheckDerivationTokens(element, "final", "extension", "restriction");
+        if (element.Attribute("substitutionGroup") is not null)
+        {
+            decl.IsSupported = false;
+            NotSupported("xs:element substitutionGroup (Phase 7, slice 4b)");
+        }
+
+        XElement? typeChild = null;
+        bool first = true;
+        foreach (XElement child in element.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && first)
+            {
+                CheckAnnotation(child);
+            }
+            else if ((child.Name == XsNs + "simpleType" || child.Name == XsNs + "complexType") && typeChild is null)
+            {
+                typeChild = child;
+            }
+            else if (child.Name == XsNs + "unique" || child.Name == XsNs + "key" || child.Name == XsNs + "keyref" || (Is11 && child.Name == XsNs + "alternative"))
+            {
+                decl.IsSupported = false;
+                NotSupported("identity constraints and type alternatives (Phase 7, slice 7)");
+            }
+            else
+            {
+                Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:element.");
+            }
+
+            first = false;
+        }
+
+        string? typeText = (string?)element.Attribute("type");
+        if (typeText is not null)
+        {
+            if (typeChild is not null)
+            {
+                Error(element, "src-element.3", "An element has a type attribute and a type child.");
+            }
+
+            Resolution r = Resolve(element, typeText, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, allowMissing: true);
+            RejectDirectNotation(element, simple);
+            decl.SimpleType = simple;
+            decl.ComplexType = complex;
+            if (r is Resolution.Failed or Resolution.Unsupported)
+            {
+                decl.IsSupported = false;
+            }
+        }
+        else if (typeChild is not null)
+        {
+            if (typeChild.Name == XsNs + "simpleType")
+            {
+                decl.SimpleType = BuildLocalSimpleType(typeChild);
+            }
+            else
+            {
+                decl.ComplexType = BuildComplexType(typeChild, isTopLevel: false);
+            }
+        }
+        else
+        {
+            decl.ComplexType = ComplexTypeDefinition.AnyType;
+        }
+
+        if (decl.ComplexType?.IsAnyType == true || (decl.SimpleType is null && decl.ComplexType is null))
+        {
+            decl.IsSupported = false;
+        }
+
+        string? defaultValue = (string?)element.Attribute("default");
+        string? fixedValue = (string?)element.Attribute("fixed");
+        if (defaultValue is not null && fixedValue is not null)
+        {
+            Error(element, "src-element.1", "An element declaration has both default and fixed.");
+        }
+
+        decl.Default = defaultValue;
+        decl.Fixed = fixedValue;
+        if (defaultValue is not null || fixedValue is not null)
+        {
+            string value = defaultValue ?? fixedValue!;
+            _deferred.Add(() => CheckElementValueConstraint(decl, element, value));
+        }
+    }
+
+    private void CheckElementValueConstraint(ElementDeclaration decl, XElement element, string value)
+    {
+        SimpleTypeDefinition? type = decl.SimpleType;
+        if (type is null && decl.ComplexType is { } complex)
+        {
+            if (complex.Content == ContentKind.Simple)
+            {
+                type = complex.SimpleContent;
+            }
+            else if (complex.Content != ContentKind.Mixed)
+            {
+                Error(element, "cos-valid-default.2.1", "A default or fixed value needs simple or mixed content.");
+                return;
+            }
+        }
+
+        if (type is not null)
+        {
+            CheckValueAgainstType(element, type, value, "e-props-correct.2");
+        }
+    }
+
+    private void CheckValueAgainstType(XElement scope, SimpleTypeDefinition type, string value, string code)
+    {
+        ValidationResult r = new SimpleTypeValidator(_version).Validate(type, value, new ScopeNamespaces(scope));
+        if (r.Outcome == ValidationOutcome.Invalid)
+        {
+            Error(scope, code, "The value '" + value + "' is not valid for " + type.DisplayName + ": " + r.Message);
+        }
+    }
+
+    private sealed class ScopeNamespaces : INamespaceResolver
+    {
+        private readonly XElement _scope;
+
+        public ScopeNamespaces(XElement scope)
+        {
+            _scope = scope;
+        }
+
+        public string? LookupNamespace(string prefix) =>
+            prefix.Length == 0 ? _scope.GetDefaultNamespace().NamespaceName : _scope.GetNamespaceOfPrefix(prefix)?.NamespaceName;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Particles
+    // ------------------------------------------------------------------------------------------------------------
+
+    private bool ParseOccurs(XElement element, out int min, out int max)
+    {
+        min = 1;
+        max = 1;
+        bool ok = true;
+        if (element.Attribute("minOccurs") is { } minAttribute)
+        {
+            string text = minAttribute.Value.Trim();
+            if (!OccursLexical.IsMatch(text))
+            {
+                Error(element, "s4s-att-invalid-value", "'" + text + "' is not a valid minOccurs.");
+                ok = false;
+            }
+            else
+            {
+                min = Clamp(BigInteger.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (element.Attribute("maxOccurs") is { } maxAttribute)
+        {
+            string text = maxAttribute.Value.Trim();
+            if (text == "unbounded")
+            {
+                max = Particle.Unbounded;
+            }
+            else if (!OccursLexical.IsMatch(text))
+            {
+                Error(element, "s4s-att-invalid-value", "'" + text + "' is not a valid maxOccurs.");
+                ok = false;
+            }
+            else
+            {
+                max = Clamp(BigInteger.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (ok && max != Particle.Unbounded && min > max)
+        {
+            Error(element, "p-props-correct.2.1", "minOccurs " + min + " exceeds maxOccurs " + max + ".");
+            ok = false;
+        }
+
+        return ok;
+    }
+
+    private static int Clamp(BigInteger value) => value >= Particle.Unbounded - 1 ? Particle.Unbounded - 1 : (int)value;
+
+    private Particle? ParseParticle(XElement el, ParticleContext context)
+    {
+        switch (el.Name.LocalName)
+        {
+            case "element":
+                return ParseElementParticle(el, context);
+            case "group":
+                return ParseGroupReference(el, context);
+            case "sequence":
+            case "choice":
+                return ParseModelGroup(el, context == ParticleContext.InAll ? ParticleContext.InAll : ParticleContext.Nested);
+            case "all":
+                if (context != ParticleContext.Top && !Is11)
+                {
+                    Error(el, "cos-all-limited.1.2", "xs:all is only allowed as the whole content model.");
+                }
+
+                return ParseModelGroup(el, ParticleContext.InAll);
+            case "any":
+                NotSupported("xs:any wildcards (Phase 7, slice 4b)");
+                return null;
+            default:
+                Error(el, "s4s-elt-invalid-content", "Unexpected " + el.Name.LocalName + " in a content model.");
+                return null;
+        }
+    }
+
+    private Particle? ParseElementParticle(XElement el, ParticleContext context)
+    {
+        if (!ParseOccurs(el, out int min, out int max))
+        {
+            return null;
+        }
+
+        ElementDeclaration? decl;
+        if (el.Attribute("ref") is { } reference)
+        {
+            CheckAttributes(el, "id", "ref", "minOccurs", "maxOccurs");
+            CheckId(el);
+            foreach (XElement child in el.Elements())
+            {
+                if (child.Name == XsNs + "annotation" && !child.ElementsBeforeSelf().Any())
+                {
+                    CheckAnnotation(child);
+                }
+                else
+                {
+                    Error(child, "src-element.2.2", "An element reference must be empty.");
+                }
+            }
+
+            if (el.Attribute("name") is not null)
+            {
+                Error(el, "src-element.2.1", "An element has both ref and name.");
+            }
+
+            decl = ResolveElementRef(el, reference.Value);
+        }
+        else
+        {
+            string? name = ((string?)el.Attribute("name"))?.Trim();
+            if (name is null)
+            {
+                Error(el, "src-element.2.1", "A local element needs a name or a ref.");
+                return null;
+            }
+
+            if (!IsNCName(name))
+            {
+                Error(el, "s4s-att-invalid-value", "'" + name + "' is not an NCName.");
+                return null;
+            }
+
+            string? form = ((string?)el.Attribute("form"))?.Trim();
+            if (form is not null && form is not ("qualified" or "unqualified"))
+            {
+                Error(el, "s4s-att-invalid-value", "'" + form + "' is not a valid form.");
+            }
+
+            bool qualified = form is null ? ElementsQualified : form == "qualified";
+            if (!_elementDecls.TryGetValue(el, out decl))
+            {
+                decl = new ElementDeclaration(name, qualified ? _targetNamespace : string.Empty);
+                _elementDecls[el] = decl;
+            }
+
+            FillElement(decl, el, isTopLevel: false);
+        }
+
+        if (decl is null)
+        {
+            return null;
+        }
+
+        if (context == ParticleContext.InAll && !Is11 && max > 1)
+        {
+            Error(el, "cos-all-limited.2", "An element in xs:all must have maxOccurs of 0 or 1.");
+        }
+
+        return new Particle(min, max, decl);
+    }
+
+    private Particle? ParseModelGroup(XElement el, ParticleContext context)
+    {
+        CheckAttributes(el, "id", "minOccurs", "maxOccurs");
+        CheckId(el);
+        if (!ParseOccurs(el, out int min, out int max))
+        {
+            return null;
+        }
+
+        Compositor compositor = el.Name.LocalName switch
+        {
+            "sequence" => Compositor.Sequence,
+            "choice" => Compositor.Choice,
+            _ => Compositor.All,
+        };
+        if (compositor == Compositor.All && !Is11 && (min > 1 || max != 1))
+        {
+            Error(el, "cos-all-limited.1.2", "An xs:all group must have minOccurs 0 or 1 and maxOccurs 1.");
+        }
+
+        var group = new ModelGroup(compositor);
+        FillModelGroup(group, el, context);
+        return new Particle(min, max, group);
+    }
+
+    private void FillModelGroup(ModelGroup group, XElement el, ParticleContext context)
+    {
+        bool first = true;
+        foreach (XElement child in el.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && first)
+            {
+                CheckAnnotation(child);
+            }
+            else
+            {
+                if (group.Compositor == Compositor.All && !Is11 && child.Name != XsNs + "element")
+                {
+                    Error(child, "cos-all-limited.1.2", "An xs:all group may contain only elements.");
+                }
+
+                Particle? p = ParseParticle(child, group.Compositor == Compositor.All ? ParticleContext.InAll : context == ParticleContext.InAll ? ParticleContext.InAll : ParticleContext.Nested);
+                if (p is not null)
+                {
+                    group.Particles.Add(p);
+                }
+            }
+
+            first = false;
+        }
+    }
+
+    private Particle? ParseGroupReference(XElement el, ParticleContext context)
+    {
+        CheckAttributes(el, "id", "ref", "minOccurs", "maxOccurs");
+        CheckId(el);
+        if (!ParseOccurs(el, out int min, out int max))
+        {
+            return null;
+        }
+
+        foreach (XElement child in el.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && !child.ElementsBeforeSelf().Any())
+            {
+                CheckAnnotation(child);
+            }
+            else
+            {
+                Error(child, "s4s-elt-invalid-content", "A group reference must be empty.");
+            }
+        }
+
+        string? reference = (string?)el.Attribute("ref");
+        if (reference is null)
+        {
+            Error(el, "s4s-att-must-appear", "A group reference needs a ref.");
+            return null;
+        }
+
+        if (!TryResolveName(el, reference, out string ns, out string local))
+        {
+            return null;
+        }
+
+        if (!_groupIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+        {
+            if (_hasOtherSources)
+            {
+                NotSupported("group reference that another document may declare (Phase 7, slice 6)");
+            }
+            else
+            {
+                Error(el, "src-resolve", "No group named '" + reference.Trim() + "' is declared.");
+            }
+
+            return null;
+        }
+
+        ModelGroup? group = BuildGroup(declaration);
+        if (group is null)
+        {
+            return null;
+        }
+
+        if (group.Compositor == Compositor.All && context != ParticleContext.Top && !Is11)
+        {
+            Error(el, "cos-all-limited.1.2", "A reference to an xs:all group is only allowed as the whole content model.");
+        }
+
+        return new Particle(min, max, group);
+    }
+
+    private ModelGroup? BuildGroup(XElement declaration)
+    {
+        if (_groupBuilt.TryGetValue(declaration, out ModelGroup? done))
+        {
+            return done;
+        }
+
+        if (!_groupInProgress.Add(declaration))
+        {
+            // A group may contain itself through an element's type; only a chain of direct references is circular.
+            if (_directGroups.Contains(declaration))
+            {
+                Error(declaration, "mg-props-correct.2", "The group '" + ((string?)declaration.Attribute("name")) + "' refers to itself.");
+                return null;
+            }
+
+            return _groupObjects.TryGetValue(declaration, out ModelGroup? partial) ? partial : null;
+        }
+
+        _directGroups.Add(declaration);
+
+        ModelGroup? result = null;
+        try
+        {
+            CheckAttributes(declaration, "id", "name");
+            CheckId(declaration);
+            XElement? body = null;
+            bool first = true;
+            foreach (XElement child in declaration.Elements())
+            {
+                if (child.Name == XsNs + "annotation" && first)
+                {
+                    CheckAnnotation(child);
+                }
+                else if ((child.Name == XsNs + "sequence" || child.Name == XsNs + "choice" || child.Name == XsNs + "all") && body is null)
+                {
+                    body = child;
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:group.");
+                }
+
+                first = false;
+            }
+
+            if (body is null)
+            {
+                Error(declaration, "s4s-elt-must-match", "xs:group needs a sequence, choice or all.");
+            }
+            else
+            {
+                CheckAttributes(body, "id");
+                CheckId(body);
+                if (body.Attribute("minOccurs") is not null || body.Attribute("maxOccurs") is not null)
+                {
+                    Error(body, "s4s-att-not-allowed", "The model group of a group definition has no occurrence range.");
+                }
+
+                Compositor compositor = body.Name.LocalName switch
+                {
+                    "sequence" => Compositor.Sequence,
+                    "choice" => Compositor.Choice,
+                    _ => Compositor.All,
+                };
+                result = new ModelGroup(compositor);
+                _groupObjects[declaration] = result;
+                FillModelGroup(result, body, compositor == Compositor.All ? ParticleContext.InAll : ParticleContext.Nested);
+            }
+        }
+        finally
+        {
+            _groupInProgress.Remove(declaration);
+            _directGroups.Remove(declaration);
+        }
+
+        _groupBuilt[declaration] = result;
+        return result;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Attributes and attribute groups
+    // ------------------------------------------------------------------------------------------------------------
+
+    private AttributeDeclaration? GetGlobalAttribute(XElement attribute)
+    {
+        if (_attributeDecls.TryGetValue(attribute, out AttributeDeclaration? done))
+        {
+            return done;
+        }
+
+        _attributeDecls[attribute] = null;
+        string name = ((string?)attribute.Attribute("name") ?? string.Empty).Trim();
+        AttributeDeclaration? decl = ParseAttributeDeclaration(attribute, name, _targetNamespace, isTopLevel: true);
+        _attributeDecls[attribute] = decl;
+        return decl;
+    }
+
+    private AttributeDeclaration? ParseAttributeDeclaration(XElement attribute, string name, string ns, bool isTopLevel)
+    {
+        var allowed = new List<string> { "id", "name", "type", "default", "fixed" };
+        if (!isTopLevel)
+        {
+            allowed.AddRange(new[] { "form", "use" });
+        }
+
+        if (Is11)
+        {
+            allowed.Add("inheritable");
+            if (!isTopLevel)
+            {
+                allowed.Add("targetNamespace");
+            }
+        }
+
+        CheckAttributes(attribute, allowed);
+        CheckId(attribute);
+        if (ns == "http://www.w3.org/2001/XMLSchema-instance")
+        {
+            Error(attribute, "no-xsi", "An attribute declaration must not be in the xsi namespace.");
+        }
+
+        if (name == "xmlns")
+        {
+            Error(attribute, "no-xmlns", "An attribute must not be named 'xmlns'.");
+        }
+
+        XElement? local = null;
+        bool first = true;
+        foreach (XElement child in attribute.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && first)
+            {
+                CheckAnnotation(child);
+            }
+            else if (child.Name == XsNs + "simpleType" && local is null)
+            {
+                local = child;
+            }
+            else
+            {
+                Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:attribute.");
+            }
+
+            first = false;
+        }
+
+        SimpleTypeDefinition? type = null;
+        string? typeText = (string?)attribute.Attribute("type");
+        if (typeText is not null)
+        {
+            if (local is not null)
+            {
+                Error(attribute, "src-attribute.4", "An attribute has a type attribute and a simpleType child.");
+            }
+
+            Resolution r = Resolve(attribute, typeText, out type, allowMissing: true);
+            RejectDirectNotation(attribute, type);
+            if (r == Resolution.Complex)
+            {
+                Error(attribute, "src-resolve", "The type of an attribute must be a simple type.");
+            }
+        }
+        else if (local is not null)
+        {
+            type = BuildLocalSimpleType(local);
+        }
+        else
+        {
+            type = BuiltInSimpleTypes.AnySimpleType;
+        }
+
+        if (type is null)
+        {
+            return null;
+        }
+
+        var decl = new AttributeDeclaration(name, ns, type)
+        {
+            Default = (string?)attribute.Attribute("default"),
+            Fixed = (string?)attribute.Attribute("fixed"),
+        };
+        CheckAttributeValueConstraints(attribute, decl.Type, decl.Default, decl.Fixed);
+        return decl;
+    }
+
+    private void CheckAttributeValueConstraints(XElement attribute, SimpleTypeDefinition type, string? defaultValue, string? fixedValue)
+    {
+        if (defaultValue is not null && fixedValue is not null)
+        {
+            Error(attribute, "src-attribute.1", "An attribute declaration has both default and fixed.");
+            return;
+        }
+
+        string? value = defaultValue ?? fixedValue;
+        if (value is null)
+        {
+            return;
+        }
+
+        _deferred.Add(() =>
+        {
+            if (!Is11 && IsIdType(type))
+            {
+                Error(attribute, "a-props-correct.3", "An attribute of type ID cannot have a default or fixed value.");
+            }
+            else
+            {
+                CheckValueAgainstType(attribute, type, value, "a-props-correct.2");
+            }
+        });
+    }
+
+    private static bool IsIdType(SimpleTypeDefinition type)
+    {
+        SimpleTypeDefinition? builtIn = type.NearestBuiltIn;
+        return type.Variety == TypeVariety.Atomic && builtIn?.BuiltIn?.Code == TypeCodes.ID;
+    }
+
+    private AttributeUse? ParseAttributeUse(XElement attribute)
+    {
+        string? use = ((string?)attribute.Attribute("use"))?.Trim();
+        AttributeUseKind kind = AttributeUseKind.Optional;
+        if (use is not null)
+        {
+            switch (use)
+            {
+                case "optional":
+                    break;
+                case "required":
+                    kind = AttributeUseKind.Required;
+                    break;
+                case "prohibited":
+                    kind = AttributeUseKind.Prohibited;
+                    break;
+                default:
+                    Error(attribute, "s4s-att-invalid-value", "'" + use + "' is not a valid use.");
+                    break;
+            }
+        }
+
+        AttributeDeclaration? decl;
+        string? defaultValue = (string?)attribute.Attribute("default");
+        string? fixedValue = (string?)attribute.Attribute("fixed");
+        if (attribute.Attribute("ref") is { } reference)
+        {
+            CheckAttributes(attribute, "id", "ref", "use", "default", "fixed", "inheritable");
+            CheckId(attribute);
+            foreach (string forbidden in new[] { "name", "type", "form" })
+            {
+                if (attribute.Attribute(forbidden) is not null)
+                {
+                    Error(attribute, "src-attribute.3.1", "An attribute reference has a " + forbidden + ".");
+                }
+            }
+
+            foreach (XElement child in attribute.Elements())
+            {
+                if (child.Name == XsNs + "annotation" && !child.ElementsBeforeSelf().Any())
+                {
+                    CheckAnnotation(child);
+                }
+                else
+                {
+                    Error(child, "src-attribute.3.2", "An attribute reference must be empty.");
+                }
+            }
+
+            if (!TryResolveName(attribute, reference.Value, out string ns, out string local))
+            {
+                return null;
+            }
+
+            if (ns == "http://www.w3.org/XML/1998/namespace" || ns == "http://www.w3.org/2001/XMLSchema-instance")
+            {
+                NotSupported("reference to an attribute of the xml or xsi namespace (Phase 7, slice 4b)");
+                return null;
+            }
+
+            if (!_attributeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+            {
+                if (_hasOtherSources)
+                {
+                    NotSupported("attribute reference that another document may declare (Phase 7, slice 6)");
+                }
+                else
+                {
+                    Error(attribute, "src-resolve", "No attribute named '" + reference.Value.Trim() + "' is declared.");
+                }
+
+                return null;
+            }
+
+            decl = GetGlobalAttribute(declaration);
+            if (decl is null)
+            {
+                return null;
+            }
+
+            if (decl.Fixed is not null && fixedValue is not null && decl.Fixed != fixedValue)
+            {
+                Error(attribute, "au-props-correct.2", "The fixed value of an attribute use differs from its declaration.");
+            }
+
+            CheckAttributeValueConstraints(attribute, decl.Type, defaultValue, fixedValue);
+        }
+        else
+        {
+            string? name = ((string?)attribute.Attribute("name"))?.Trim();
+            if (name is null)
+            {
+                Error(attribute, "src-attribute.3.1", "A local attribute needs a name or a ref.");
+                return null;
+            }
+
+            if (!IsNCName(name))
+            {
+                Error(attribute, "s4s-att-invalid-value", "'" + name + "' is not an NCName.");
+                return null;
+            }
+
+            string? form = ((string?)attribute.Attribute("form"))?.Trim();
+            if (form is not null && form is not ("qualified" or "unqualified"))
+            {
+                Error(attribute, "s4s-att-invalid-value", "'" + form + "' is not a valid form.");
+            }
+
+            bool qualified = form is null ? AttributesQualified : form == "qualified";
+            if (Is11 && attribute.Attribute("targetNamespace") is not null)
+            {
+                NotSupported("xs:attribute targetNamespace (Phase 7, slice 7)");
+                return null;
+            }
+
+            decl = ParseAttributeDeclaration(attribute, name, qualified ? _targetNamespace : string.Empty, isTopLevel: false);
+            if (decl is null)
+            {
+                return null;
+            }
+        }
+
+        if (defaultValue is not null && kind != AttributeUseKind.Optional)
+        {
+            Error(attribute, "src-attribute.2", "An attribute with a default must have use 'optional'.");
+        }
+
+        return new AttributeUse(decl, kind, defaultValue ?? decl.Default, fixedValue ?? decl.Fixed);
+    }
+
+    private List<AttributeUse>? BuildAttributeGroup(XElement declaration)
+    {
+        if (_attributeGroupBuilt.TryGetValue(declaration, out List<AttributeUse>? done))
+        {
+            return done;
+        }
+
+        if (!_attributeGroupInProgress.Add(declaration))
+        {
+            if (!Is11)
+            {
+                Error(declaration, "ag-props-correct.3", "The attribute group '" + ((string?)declaration.Attribute("name")) + "' refers to itself.");
+            }
+
+            return null;
+        }
+
+        var uses = new List<AttributeUse>();
+        try
+        {
+            CheckAttributes(declaration, "id", "name");
+            CheckId(declaration);
+            bool first = true;
+            foreach (XElement child in declaration.Elements())
+            {
+                if (child.Name == XsNs + "annotation" && first)
+                {
+                    CheckAnnotation(child);
+                }
+                else if (!CollectAttributeChild(child, uses))
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:attributeGroup.");
+                }
+
+                first = false;
+            }
+
+            CheckAttributeUses(declaration, uses, "ag-props-correct.2");
+        }
+        finally
+        {
+            _attributeGroupInProgress.Remove(declaration);
+        }
+
+        _attributeGroupBuilt[declaration] = uses;
+        return uses;
+    }
+
+    /// <summary>Adds the uses an <c>xs:attribute</c>, <c>xs:attributeGroup</c> reference or <c>xs:anyAttribute</c> child contributes. Returns false for any other element.</summary>
+    private bool CollectAttributeChild(XElement child, List<AttributeUse> uses)
+    {
+        if (child.Name == XsNs + "attribute")
+        {
+            AttributeUse? use = ParseAttributeUse(child);
+            if (use is not null)
+            {
+                uses.Add(use);
+            }
+
+            return true;
+        }
+
+        if (child.Name == XsNs + "attributeGroup")
+        {
+            CheckAttributes(child, "id", "ref");
+            CheckId(child);
+            string? reference = (string?)child.Attribute("ref");
+            if (reference is null)
+            {
+                Error(child, "s4s-att-must-appear", "An attribute group reference needs a ref.");
+                return true;
+            }
+
+            if (!TryResolveName(child, reference, out string ns, out string local))
+            {
+                return true;
+            }
+
+            if (!_attributeGroupIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+            {
+                if (_hasOtherSources)
+                {
+                    NotSupported("attribute group reference that another document may declare (Phase 7, slice 6)");
+                }
+                else
+                {
+                    Error(child, "src-resolve", "No attribute group named '" + reference.Trim() + "' is declared.");
+                }
+
+                return true;
+            }
+
+            List<AttributeUse>? group = BuildAttributeGroup(declaration);
+            if (group is not null)
+            {
+                uses.AddRange(group);
+            }
+
+            return true;
+        }
+
+        if (Is11 && child.Name == XsNs + "openContent")
+        {
+            NotSupported("xs:openContent (Phase 7, slice 7)");
+            return true;
+        }
+
+        if (child.Name == XsNs + "anyAttribute")
+        {
+            NotSupported("xs:anyAttribute wildcards (Phase 7, slice 4b)");
+            return true;
+        }
+
+        return false;
+    }
+
+    private void CheckAttributeUses(XElement at, List<AttributeUse> uses, string code)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        bool seenId = false;
+        foreach (AttributeUse use in uses)
+        {
+            AttributeDeclaration d = use.Declaration;
+            if (!seen.Add(CompiledSchema.Key(d.TargetNamespace, d.Name)))
+            {
+                Error(at, code, "Two attribute uses have the name '" + d.Name + "'.");
+            }
+
+            if (!Is11 && IsIdType(d.Type))
+            {
+                if (seenId && use.Kind != AttributeUseKind.Prohibited)
+                {
+                    Error(at, "ct-props-correct.5", "A type has more than one attribute of type ID.");
+                }
+
+                seenId = use.Kind != AttributeUseKind.Prohibited || seenId;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Complex types
+    // ------------------------------------------------------------------------------------------------------------
+
+    private ComplexTypeDefinition BuildComplexType(XElement element, bool isTopLevel)
+    {
+        if (_complexBuilt.TryGetValue(element, out ComplexTypeDefinition? shell))
+        {
+            return shell;
+        }
+
+        string? name = isTopLevel ? ((string?)element.Attribute("name") ?? string.Empty).Trim() : null;
+        shell = new ComplexTypeDefinition(name, isTopLevel ? _targetNamespace : null);
+        _complexBuilt[element] = shell;
+        CompleteComplexType(shell, element, isTopLevel);
+
+        return shell;
+    }
+
+    private Resolution ResolveBase(ComplexTypeDefinition type, XElement scope, string text, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, out bool circular)
+    {
+        _completing.Add(type);
+        try
+        {
+            Resolution r = Resolve(scope, text, out simple, out complex, allowMissing: false);
+            circular = complex is not null && _completing.Contains(complex);
+            return r;
+        }
+        finally
+        {
+            _completing.Remove(type);
+        }
+    }
+
+
+    private void CompleteComplexType(ComplexTypeDefinition type, XElement element, bool isTopLevel)
+    {
+        var allowed = new List<string> { "id", "mixed" };
+        if (isTopLevel)
+        {
+            allowed.AddRange(new[] { "name", "abstract", "final", "block" });
+        }
+
+        if (Is11)
+        {
+            allowed.Add("defaultAttributesApply");
+        }
+
+        CheckAttributes(element, allowed);
+        CheckId(element);
+        if (!isTopLevel && element.Attribute("name") is not null)
+        {
+            Error(element, "s4s-att-not-allowed", "A local complex type must not have a name.");
+        }
+
+        bool mixed = false;
+        if (element.Attribute("mixed") is { } mixedAttribute && !TryParseBoolean(mixedAttribute.Value, out mixed))
+        {
+            Error(element, "s4s-att-invalid-value", "'" + mixedAttribute.Value + "' is not a boolean.");
+        }
+
+        if (element.Attribute("abstract") is { } abstractAttribute)
+        {
+            if (TryParseBoolean(abstractAttribute.Value, out bool isAbstract))
+            {
+                type.IsAbstract = isAbstract;
+            }
+            else
+            {
+                Error(element, "s4s-att-invalid-value", "'" + abstractAttribute.Value + "' is not a boolean.");
+            }
+        }
+
+        CheckDerivationTokens(element, "block", "extension", "restriction");
+        if (isTopLevel)
+        {
+            if (element.Attribute("final") is not null)
+            {
+                type.Final = CheckDerivationTokens(element, "final", "extension", "restriction") ?? DerivationSet.None;
+            }
+            else if (_finalDefault.Length > 0)
+            {
+                type.Final = ParseDerivationTokens(_finalDefault, out _) & (DerivationSet.Extension | DerivationSet.Restriction);
+            }
+        }
+
+        // Content: annotation?, then simpleContent | complexContent | (particle?, attributes*, anyAttribute?, assert*).
+        var children = element.Elements().ToList();
+        int index = 0;
+        if (children.Count > 0 && children[0].Name == XsNs + "annotation")
+        {
+            CheckAnnotation(children[0]);
+            index = 1;
+        }
+
+        if (index < children.Count && (children[index].Name == XsNs + "simpleContent" || children[index].Name == XsNs + "complexContent"))
+        {
+            if (index + 1 < children.Count)
+            {
+                Error(children[index + 1], "s4s-elt-invalid-content", "Nothing may follow xs:" + children[index].Name.LocalName + ".");
+            }
+
+            if (children[index].Name == XsNs + "simpleContent")
+            {
+                CompleteSimpleContent(type, children[index]);
+            }
+            else
+            {
+                CompleteComplexContent(type, children[index], mixed, element);
+            }
+
+            return;
+        }
+
+        Particle? particle = null;
+        if (Is11 && index < children.Count && children[index].Name == XsNs + "openContent")
+        {
+            NotSupported("xs:openContent (Phase 7, slice 7)");
+            index++;
+        }
+
+        if (index < children.Count && IsParticleElement(children[index]))
+        {
+            particle = ParseParticle(children[index], ParticleContext.Top);
+            index++;
+        }
+
+        var uses = new List<AttributeUse>();
+        for (; index < children.Count; index++)
+        {
+            XElement child = children[index];
+            if (!CollectAttributeChild(child, uses))
+            {
+                if (Is11 && child.Name == XsNs + "assert")
+                {
+                    NotSupported("xs:assert (Phase 7, slice 7)");
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:complexType.");
+                }
+            }
+        }
+
+        SetContent(type, particle, mixed);
+        type.Attributes.AddRange(uses);
+        FinishComplexType(type, element);
+    }
+
+    private static bool IsParticleElement(XElement e) =>
+        e.Name.Namespace == XsNs && e.Name.LocalName is "group" or "all" or "choice" or "sequence";
+
+    private void SetContent(ComplexTypeDefinition type, Particle? particle, bool mixed)
+    {
+        type.Particle = particle;
+        // While a group is being built it is incomplete, so an apparently empty model proves nothing.
+        bool empty = _groupInProgress.Count == 0 && ContentModel.Build(particle) is CmEmpty;
+        type.Content = mixed ? ContentKind.Mixed : empty ? ContentKind.Empty : ContentKind.ElementOnly;
+        if (empty)
+        {
+            type.Particle = null;
+        }
+    }
+
+    /// <summary>Checks the constraints that need the finished content model and attribute uses.</summary>
+    private void FinishComplexType(ComplexTypeDefinition type, XElement at)
+    {
+        CheckAttributeUses(at, type.Attributes, "ct-props-correct.4");
+        if (type.Particle is null)
+        {
+            return;
+        }
+
+        Particle particle = type.Particle;
+        _deferred.Add(() =>
+        {
+            type.Model = ContentModel.Build(particle);
+            string? ambiguous = ContentModel.FindAmbiguity(type.Model);
+            if (ambiguous is not null)
+            {
+                Error(at, "cos-nonambig", "The content model of " + type.DisplayName + " is ambiguous on the element '" + ambiguous + "'.");
+            }
+
+            var byName = new Dictionary<string, ElementDeclaration>(StringComparer.Ordinal);
+            CheckElementConsistency(particle, byName, at);
+        });
+    }
+
+    private void CheckElementConsistency(Particle particle, Dictionary<string, ElementDeclaration> byName, XElement at)
+    {
+        if (particle.Term is ElementDeclaration decl)
+        {
+            string key = CompiledSchema.Key(decl.TargetNamespace, decl.Name);
+            if (byName.TryGetValue(key, out ElementDeclaration? other))
+            {
+                if (!ReferenceEquals(other, decl) && (!ReferenceEquals(other.SimpleType, decl.SimpleType) || !ReferenceEquals(other.ComplexType, decl.ComplexType)))
+                {
+                    Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different types.");
+                }
+            }
+            else
+            {
+                byName[key] = decl;
+            }
+
+            return;
+        }
+
+        foreach (Particle child in ((ModelGroup)particle.Term).Particles)
+        {
+            CheckElementConsistency(child, byName, at);
+        }
+    }
+
+    private void CompleteSimpleContent(ComplexTypeDefinition type, XElement content)
+    {
+        CheckAttributes(content, "id");
+        CheckId(content);
+        var children = content.Elements().ToList();
+        int index = 0;
+        if (children.Count > 0 && children[0].Name == XsNs + "annotation")
+        {
+            CheckAnnotation(children[0]);
+            index = 1;
+        }
+
+        if (index >= children.Count || (children[index].Name != XsNs + "extension" && children[index].Name != XsNs + "restriction"))
+        {
+            Error(content, "s4s-elt-must-match", "xs:simpleContent needs an extension or a restriction.");
+            return;
+        }
+
+        XElement derivation = children[index];
+        if (derivation.Name == XsNs + "restriction")
+        {
+            NotSupported("xs:simpleContent restriction (Phase 7, slice 4b)");
+            return;
+        }
+
+        CheckAttributes(derivation, "id", "base");
+        CheckId(derivation);
+        string? baseText = (string?)derivation.Attribute("base");
+        if (baseText is null)
+        {
+            Error(derivation, "s4s-att-must-appear", "xs:extension needs a base.");
+            return;
+        }
+
+        Resolution r = ResolveBase(type, derivation, baseText, out SimpleTypeDefinition? simpleBase, out ComplexTypeDefinition? complexBase, out bool circular);
+        var uses = new List<AttributeUse>();
+        if (r == Resolution.Found && simpleBase is not null)
+        {
+            type.SimpleContent = simpleBase;
+            if ((simpleBase.Final & DerivationSet.Extension) != 0)
+            {
+                Error(derivation, "cos-ct-extends.1.1", "The base type is final for extension.");
+            }
+        }
+        else if (r == Resolution.Complex && complexBase is not null)
+        {
+            if (complexBase.IsAnyType || circular)
+            {
+                if (circular)
+                {
+                    Error(derivation, "ct-props-correct.3", "The type " + type.DisplayName + " is derived from itself.");
+                }
+                else
+                {
+                    Error(derivation, "cos-ct-extends.1.4.3.1", "The base of a simple content extension must have simple content.");
+                }
+
+                return;
+            }
+
+            if (complexBase.Content != ContentKind.Simple)
+            {
+                Error(derivation, "cos-ct-extends.1.4.3.2.1", "The base of a simple content extension must have simple content.");
+                return;
+            }
+
+            if ((complexBase.Final & DerivationSet.Extension) != 0)
+            {
+                Error(derivation, "cos-ct-extends.1.1", "The base type is final for extension.");
+            }
+
+            type.SimpleContent = complexBase.SimpleContent;
+            type.Base = complexBase;
+            uses.AddRange(complexBase.Attributes);
+        }
+        else
+        {
+            return;
+        }
+
+        type.Content = ContentKind.Simple;
+        bool first = true;
+        foreach (XElement child in derivation.Elements())
+        {
+            if (child.Name == XsNs + "annotation" && first)
+            {
+                CheckAnnotation(child);
+            }
+            else if (!CollectAttributeChild(child, uses))
+            {
+                if (Is11 && child.Name == XsNs + "assert")
+                {
+                    NotSupported("xs:assert (Phase 7, slice 7)");
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:extension.");
+                }
+            }
+
+            first = false;
+        }
+
+        type.Attributes.AddRange(uses);
+        FinishComplexType(type, content);
+    }
+
+    private void CompleteComplexContent(ComplexTypeDefinition type, XElement content, bool typeMixed, XElement typeElement)
+    {
+        CheckAttributes(content, "id", "mixed");
+        CheckId(content);
+        bool mixed = typeMixed;
+        if (content.Attribute("mixed") is { } mixedAttribute)
+        {
+            if (!TryParseBoolean(mixedAttribute.Value, out bool contentMixed))
+            {
+                Error(content, "s4s-att-invalid-value", "'" + mixedAttribute.Value + "' is not a boolean.");
+            }
+            else
+            {
+                if (typeElement.Attribute("mixed") is not null && contentMixed != typeMixed)
+                {
+                    Error(content, "src-ct.4", "The mixed attributes of xs:complexType and xs:complexContent differ.");
+                }
+
+                mixed = contentMixed;
+            }
+        }
+
+        var children = content.Elements().ToList();
+        int index = 0;
+        if (children.Count > 0 && children[0].Name == XsNs + "annotation")
+        {
+            CheckAnnotation(children[0]);
+            index = 1;
+        }
+
+        if (index >= children.Count || (children[index].Name != XsNs + "extension" && children[index].Name != XsNs + "restriction"))
+        {
+            Error(content, "s4s-elt-must-match", "xs:complexContent needs an extension or a restriction.");
+            return;
+        }
+
+        XElement derivation = children[index];
+        if (derivation.Name == XsNs + "restriction")
+        {
+            NotSupported("xs:complexContent restriction (Phase 7, slice 4b)");
+            return;
+        }
+
+        CheckAttributes(derivation, "id", "base");
+        CheckId(derivation);
+        string? baseText = (string?)derivation.Attribute("base");
+        if (baseText is null)
+        {
+            Error(derivation, "s4s-att-must-appear", "xs:extension needs a base.");
+            return;
+        }
+
+        Resolution r = ResolveBase(type, derivation, baseText, out SimpleTypeDefinition? simpleBase, out ComplexTypeDefinition? complexBase, out bool circular);
+        if (r == Resolution.Found && simpleBase is not null)
+        {
+            Error(derivation, "src-ct.1", "The base of a complex content extension must be a complex type.");
+            return;
+        }
+
+        if (r != Resolution.Complex || complexBase is null)
+        {
+            return;
+        }
+
+        if (complexBase.IsAnyType)
+        {
+            NotSupported("extension of xs:anyType (Phase 7, slice 4b)");
+            return;
+        }
+
+        if (circular)
+        {
+            Error(derivation, "ct-props-correct.3", "The type " + type.DisplayName + " is derived from itself.");
+            return;
+        }
+
+        if ((complexBase.Final & DerivationSet.Extension) != 0)
+        {
+            Error(derivation, "cos-ct-extends.1.1", "The base type " + complexBase.DisplayName + " is final for extension.");
+        }
+
+        int next = index + 1;
+        if (next < children.Count)
+        {
+            Error(children[next], "s4s-elt-invalid-content", "Nothing may follow xs:extension.");
+        }
+
+        var derivedChildren = derivation.Elements().ToList();
+        int i = 0;
+        if (derivedChildren.Count > 0 && derivedChildren[0].Name == XsNs + "annotation")
+        {
+            CheckAnnotation(derivedChildren[0]);
+            i = 1;
+        }
+
+        Particle? own = null;
+        if (Is11 && i < derivedChildren.Count && derivedChildren[i].Name == XsNs + "openContent")
+        {
+            NotSupported("xs:openContent (Phase 7, slice 7)");
+            i++;
+        }
+
+        if (i < derivedChildren.Count && IsParticleElement(derivedChildren[i]))
+        {
+            own = ParseParticle(derivedChildren[i], ParticleContext.Top);
+            i++;
+        }
+
+        var uses = new List<AttributeUse>(complexBase.Attributes);
+        for (; i < derivedChildren.Count; i++)
+        {
+            XElement child = derivedChildren[i];
+            if (!CollectAttributeChild(child, uses))
+            {
+                if (Is11 && child.Name == XsNs + "assert")
+                {
+                    NotSupported("xs:assert (Phase 7, slice 7)");
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:extension.");
+                }
+            }
+        }
+
+        type.Base = complexBase;
+        bool ownEmpty = ContentModel.Build(own) is CmEmpty;
+        if (complexBase.Content == ContentKind.Simple)
+        {
+            if (!ownEmpty)
+            {
+                Error(derivation, "cos-ct-extends.1.4.3.2", "A complex content extension cannot add element content to a type with simple content.");
+                return;
+            }
+
+            type.Content = ContentKind.Simple;
+            type.SimpleContent = complexBase.SimpleContent;
+            type.Attributes.AddRange(uses);
+            FinishComplexType(type, content);
+            return;
+        }
+
+        bool baseHasParticle = complexBase.Particle is not null;
+        if (!ownEmpty && baseHasParticle)
+        {
+            if (complexBase.Particle!.Term is ModelGroup { Compositor: Compositor.All } || own!.Term is ModelGroup { Compositor: Compositor.All })
+            {
+                NotSupported("extension involving an xs:all group (Phase 7, slice 4b)");
+                return;
+            }
+
+            if ((complexBase.Content == ContentKind.Mixed) != mixed)
+            {
+                Error(derivation, "cos-ct-extends.1.4.3.2.2.1", "A type and its extension must both be mixed or both element-only.");
+            }
+
+            var sequence = new ModelGroup(Compositor.Sequence);
+            sequence.Particles.Add(complexBase.Particle);
+            sequence.Particles.Add(own!);
+            SetContent(type, new Particle(1, 1, sequence), mixed);
+        }
+        else if (!ownEmpty)
+        {
+            SetContent(type, own, mixed);
+        }
+        else
+        {
+            // No own content: the content type is the base type's (XSD 1.1 Part 1 §3.4.2).
+            SetContent(type, complexBase.Particle, complexBase.Content == ContentKind.Mixed);
+        }
+
+        type.Attributes.AddRange(uses);
+        FinishComplexType(type, content);
+    }
+}

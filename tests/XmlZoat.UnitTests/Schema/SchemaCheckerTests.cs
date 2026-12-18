@@ -51,9 +51,9 @@ public class SchemaCheckerTests
     }
 
     [Test]
-    public void ComplexTypes_AreNotSupportedYet_NotGuessed()
+    public void ComplexContentRestriction_IsNotSupportedYet_NotGuessed()
     {
-        SchemaCheckResult result = Check("<xs:complexType name='c'/>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:complexContent><xs:restriction base='xs:anyType'/></xs:complexContent></xs:complexType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
     }
@@ -61,7 +61,7 @@ public class SchemaCheckerTests
     [Test]
     public void AnErrorInASupportedComponent_WinsOverAnUnsupportedOne()
     {
-        SchemaCheckResult result = Check("<xs:complexType name='c'/><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:complexContent><xs:restriction base='xs:anyType'/></xs:complexContent></xs:complexType><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
     }
