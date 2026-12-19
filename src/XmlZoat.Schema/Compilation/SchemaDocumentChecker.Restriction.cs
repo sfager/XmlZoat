@@ -163,7 +163,7 @@ internal sealed partial class SchemaDocumentChecker
                     Error(at, "derivation-ok-restriction.2.1.3", "The attribute '" + use.Declaration.Name + "' is fixed in the base type.");
                 }
             }
-            else if (baseType.AttributeWildcard is null || !baseType.AttributeWildcard.Allows(use.Declaration.TargetNamespace))
+            else if (baseType.AttributeWildcard is null || !baseType.AttributeWildcard.Allows(use.Declaration.TargetNamespace, use.Declaration.Name))
             {
                 Error(at, "derivation-ok-restriction.2.2", "The attribute '" + use.Declaration.Name + "' is not allowed by the base type.");
             }

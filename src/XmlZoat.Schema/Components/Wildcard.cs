@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace XmlZoat.Schema.Components;
 
@@ -30,11 +31,12 @@ internal enum NamespaceConstraintKind : byte
 /// </summary>
 internal sealed class Wildcard : Term
 {
-    public Wildcard(NamespaceConstraintKind kind, IEnumerable<string> namespaces, ProcessContents processContents)
+    public Wildcard(NamespaceConstraintKind kind, IEnumerable<string> namespaces, ProcessContents processContents, IEnumerable<string>? disallowedNames = null)
     {
         Kind = kind;
         Namespaces = new HashSet<string>(namespaces, StringComparer.Ordinal);
         ProcessContents = processContents;
+        DisallowedNames = new HashSet<string>(disallowedNames ?? Array.Empty<string>(), StringComparer.Ordinal);
     }
 
     public NamespaceConstraintKind Kind { get; }
@@ -42,6 +44,21 @@ internal sealed class Wildcard : Term
     public HashSet<string> Namespaces { get; }
 
     public ProcessContents ProcessContents { get; }
+
+    /// <summary>The names <c>notQName</c> lists, as <c>{namespace}local</c> keys (XSD 1.1 Part 1 §3.10.1 {disallowed names}).</summary>
+    public HashSet<string> DisallowedNames { get; }
+
+    /// <summary>The key of a name in <see cref="DisallowedNames"/>.</summary>
+    public static string NameKey(string ns, string local) => "{" + ns + "}" + local;
+
+    /// <summary>Whether the name satisfies the namespace constraint and is not disallowed (§3.10.4 "Wildcard allows Expanded Name").</summary>
+    public bool Allows(string ns, string local) => Allows(ns) && !DisallowedNames.Contains(NameKey(ns, local));
+
+    private bool AllowsKey(string key)
+    {
+        int end = key.IndexOf((char)125);
+        return Allows(key.Substring(1, end - 1), key.Substring(end + 1));
+    }
 
     /// <summary>Whether a name in <paramref name="ns"/> (empty for none) satisfies the constraint (§3.10.4 "Wildcard allows Namespace Name").</summary>
     public bool Allows(string ns) => Kind switch
@@ -78,7 +95,7 @@ internal sealed class Wildcard : Term
     }
 
     /// <summary>The wildcard that allows exactly the names both allow (§3.10.6 "Attribute Wildcard Intersection"); keeps this wildcard's {process contents}.</summary>
-    public Wildcard Intersect(Wildcard other)
+    private Wildcard IntersectNamespaces(Wildcard other)
     {
         if (Kind == NamespaceConstraintKind.Any)
         {
@@ -112,7 +129,7 @@ internal sealed class Wildcard : Term
     }
 
     /// <summary>The wildcard that allows every name either allows (§3.10.6 "Attribute Wildcard Union"); keeps this wildcard's {process contents}.</summary>
-    public Wildcard Union(Wildcard other)
+    private Wildcard UnionNamespaces(Wildcard other)
     {
         if (Kind == NamespaceConstraintKind.Any || other.Kind == NamespaceConstraintKind.Any)
         {
@@ -145,7 +162,7 @@ internal sealed class Wildcard : Term
     }
 
     /// <summary>Whether every name this wildcard allows is also allowed by <paramref name="other"/> (§3.10.6 "Wildcard Subset").</summary>
-    public bool IsSubsetOf(Wildcard other)
+    private bool NamespacesSubsetOf(Wildcard other)
     {
         if (other.Kind == NamespaceConstraintKind.Any)
         {
@@ -170,5 +187,56 @@ internal sealed class Wildcard : Term
                 // Not {N} is a subset of Not {M} exactly when M is contained in N; an infinite set is never inside a finite one.
                 return other.Kind == NamespaceConstraintKind.Not && other.Namespaces.IsSubsetOf(Namespaces);
         }
+    }
+
+    /// <summary>The wildcard that allows exactly the names both allow (§3.10.6 "Attribute Wildcard Intersection"); keeps this wildcard's {process contents}.</summary>
+    public Wildcard Intersect(Wildcard other)
+    {
+        Wildcard result = IntersectNamespaces(other);
+        return DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0
+            ? result
+            : new Wildcard(result.Kind, result.Namespaces, ProcessContents, DisallowedNames.Concat(other.DisallowedNames));
+    }
+
+    /// <summary>The wildcard that allows every name either allows (§3.10.6 "Attribute Wildcard Union"); keeps this wildcard's {process contents}.</summary>
+    public Wildcard Union(Wildcard other)
+    {
+        Wildcard result = UnionNamespaces(other);
+        if (DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0)
+        {
+            return result;
+        }
+
+        // A name stays disallowed only when neither wildcard allows it.
+        var kept = new List<string>();
+        foreach (string key in DisallowedNames.Concat(other.DisallowedNames))
+        {
+            if (!AllowsKey(key) && !other.AllowsKey(key))
+            {
+                kept.Add(key);
+            }
+        }
+
+        return new Wildcard(result.Kind, result.Namespaces, ProcessContents, kept);
+    }
+
+    /// <summary>Whether every name this wildcard allows is also allowed by <paramref name="other"/> (§3.10.6 "Wildcard Subset").</summary>
+    public bool IsSubsetOf(Wildcard other)
+    {
+        if (!NamespacesSubsetOf(other))
+        {
+            return false;
+        }
+
+        // Every name the other disallows must be disallowed here too.
+        foreach (string key in other.DisallowedNames)
+        {
+            if (AllowsKey(key))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

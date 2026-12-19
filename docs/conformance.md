@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 | 38855 | 555 | 555 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 39690 | 1924 | 1924 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 39850 | 1764 | 1764 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -771,3 +771,11 @@ A global element may name a head in `substitutionGroup` (XSD 1.0 one name, XSD 1
 Instance side: each constraint is evaluated when its element ends (keyrefs after keys and uniques). Selected elements are those that were assessed; elements inside a skip wildcard are ignored, and any other selected element that was not assessed makes the instance undecided. A field with several nodes is invalid (duplicate nodes from a union count once). Defaulted attributes contribute their default. Values are compared by value in the same primitive type (QNames by expanded name; in XSD 1.1 a one-item list equals its item). Differences from the specification: descent into undeclared lax content is not modelled, and a keyref only sees keys of scopes that enclose or equal its own.
 
 **Result.** XSD 1.0: 38,855 of 39,410 pass (was 37,684); XSD 1.1: 39,690 of 41,614 (was 38,439). Known wrong verdicts: 130 and 273. Floors: 38,800 and 39,640.
+
+## Phase 7, slice 12: wildcard notNamespace and notQName
+
+XSD 1.1 `notNamespace` is a "not" namespace constraint; `notQName` is a set of disallowed expanded names kept on `Wildcard.DisallowedNames`. `Allows(ns, local)` applies both. Union keeps a name disallowed only when neither wildcard allows it, intersection keeps both sets, and subset needs every name the other disallows to be disallowed here (§3.10.6). The restriction check tests each disallowed name as its own symbol. `namespace` with `notNamespace`, `##other` in `notNamespace`, and a `notQName` name the namespace constraint excludes anyway (§3.10.6.1 rule 4) are errors. `##defined` and `##definedSibling` are still "not implemented".
+
+**Known wrong verdicts.** `wild047`, `wild049` and `wild050` (a sequence restricting an `xs:all` that has an element and a wildcard) are called invalid: the restriction check pairs a derived wildcard with the base's element when a name matches both.
+
+**Result.** XSD 1.1: 39,850 of 41,614 pass (was 39,690); XSD 1.0 is unchanged at 38,855. Known wrong verdicts: 130 and 275. The XSD 1.1 floor is 39,800.
