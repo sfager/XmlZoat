@@ -263,7 +263,7 @@ internal sealed partial class SchemaDocumentChecker
         return def;
     }
 
-    private SimpleTypeDefinition? BuildRestriction(XElement restriction, string? name, string? targetNamespace)
+    private SimpleTypeDefinition? BuildRestriction(XElement restriction, string? name, string? targetNamespace, SimpleTypeDefinition? contentBase = null)
     {
         CheckAttributes(restriction, "id", "base");
         CheckId(restriction);
@@ -285,6 +285,10 @@ internal sealed partial class SchemaDocumentChecker
             {
                 facetElements.Add(child);
             }
+            else if (contentBase is not null && child.Name.Namespace == XsNs && child.Name.LocalName is "attribute" or "attributeGroup" or "anyAttribute" or "assert")
+            {
+                // The attributes of a simple content restriction are read by the caller.
+            }
             else
             {
                 Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:restriction.");
@@ -293,7 +297,11 @@ internal sealed partial class SchemaDocumentChecker
             first = false;
         }
 
-        if (baseText is not null && inner is not null)
+        if (contentBase is not null)
+        {
+            // xs:simpleContent restriction: the base is the simple content of a complex type.
+        }
+        else if (baseText is not null && inner is not null)
         {
             Error(restriction, "src-simple-type.2", "xs:restriction has both a base attribute and a simpleType child.");
         }
@@ -304,7 +312,15 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         SimpleTypeDefinition? baseDef;
-        if (baseText is not null)
+        if (contentBase is not null)
+        {
+            baseDef = inner is not null ? BuildLocalSimpleType(inner) : contentBase;
+            if (baseDef is null)
+            {
+                return null;
+            }
+        }
+        else if (baseText is not null)
         {
             Resolution r = Resolve(restriction, baseText, out baseDef);
             if (r == Resolution.Complex)

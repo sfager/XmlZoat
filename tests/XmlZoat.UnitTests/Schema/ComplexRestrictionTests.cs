@@ -110,4 +110,50 @@ public class ComplexRestrictionTests
 
         Assert.That(Check(schema), Is.EqualTo(SchemaCheckOutcome.Valid));
     }
+
+    private const string SimpleBase =
+        "<xs:complexType name='b'><xs:simpleContent><xs:extension base='xs:integer'><xs:attribute name='x'/></xs:extension></xs:simpleContent></xs:complexType>";
+
+    private static string SimpleRestrict(string facets, string attributes = "") =>
+        SimpleBase + "<xs:complexType name='d'><xs:simpleContent><xs:restriction base='b'>" + facets + attributes + "</xs:restriction></xs:simpleContent></xs:complexType>";
+
+    [Test]
+    public void SimpleContentRestriction_WithAFacet_IsValid()
+    {
+        Assert.That(Check(SimpleRestrict("<xs:maxInclusive value='9'/>")), Is.EqualTo(SchemaCheckOutcome.Valid));
+    }
+
+    [Test]
+    public void SimpleContentRestriction_WithAFacetThatDoesNotFit_IsInvalid()
+    {
+        Assert.That(Check(SimpleRestrict("<xs:pattern value='[a-z'/>")), Is.EqualTo(SchemaCheckOutcome.Invalid));
+    }
+
+    [Test]
+    public void SimpleContentRestriction_WithASimpleTypeChild_NarrowsTheContent()
+    {
+        string schema = SimpleRestrict("<xs:simpleType><xs:restriction base='xs:short'/></xs:simpleType>");
+
+        Assert.That(Check(schema), Is.EqualTo(SchemaCheckOutcome.Valid));
+    }
+
+    [Test]
+    public void SimpleContentRestriction_ProhibitingAnAttribute_IsValid()
+    {
+        Assert.That(Check(SimpleRestrict(string.Empty, "<xs:attribute name='x' use='prohibited'/>")), Is.EqualTo(SchemaCheckOutcome.Valid));
+    }
+
+    [Test]
+    public void SimpleContentRestriction_AddingAnAttribute_IsInvalid()
+    {
+        Assert.That(Check(SimpleRestrict(string.Empty, "<xs:attribute name='extra'/>")), Is.EqualTo(SchemaCheckOutcome.Invalid));
+    }
+
+    [Test]
+    public void SimpleContentRestriction_OfASimpleType_IsInvalid()
+    {
+        string schema = "<xs:complexType name='d'><xs:simpleContent><xs:restriction base='xs:integer'/></xs:simpleContent></xs:complexType>";
+
+        Assert.That(Check(schema), Is.EqualTo(SchemaCheckOutcome.Invalid));
+    }
 }

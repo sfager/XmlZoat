@@ -321,4 +321,93 @@ internal sealed partial class SchemaDocumentChecker
             return false;
         }
     }
+
+    /// <summary><c>xs:simpleContent</c> with <c>xs:restriction</c> (XSD 1.1 Part 1 §3.4.2.2): the simple content is restricted with facets, and the attributes as in a complex content restriction.</summary>
+    private void CompleteSimpleRestriction(ComplexTypeDefinition type, XElement content, XElement derivation)
+    {
+        string? baseText = (string?)derivation.Attribute("base");
+        if (baseText is null)
+        {
+            Error(derivation, "s4s-att-must-appear", "xs:restriction needs a base.");
+            return;
+        }
+
+        Resolution r = ResolveBase(type, derivation, baseText, out SimpleTypeDefinition? simpleBase, out ComplexTypeDefinition? complexBase, out bool circular);
+        if (r == Resolution.Found && simpleBase is not null)
+        {
+            Error(derivation, "src-ct.2.1", "The base of a simple content restriction must be a complex type.");
+            return;
+        }
+
+        if (r != Resolution.Complex || complexBase is null)
+        {
+            return;
+        }
+
+        if (circular)
+        {
+            Error(derivation, "ct-props-correct.3", "The type " + type.DisplayName + " is derived from itself.");
+            return;
+        }
+
+        if (complexBase.IsAnyType || complexBase.Content == ContentKind.Empty || complexBase.Content == ContentKind.ElementOnly)
+        {
+            Error(derivation, "src-ct.2.1", "The base of a simple content restriction must have simple content or be mixed with emptiable content.");
+            return;
+        }
+
+        if (complexBase.Content != ContentKind.Simple)
+        {
+            NotSupported("xs:simpleContent restriction of a mixed type (Phase 7)");
+            return;
+        }
+
+        if ((complexBase.Final & DerivationSet.Restriction) != 0)
+        {
+            Error(derivation, "derivation-ok-restriction.1", "The base type " + complexBase.DisplayName + " is final for restriction.");
+        }
+
+        SimpleTypeDefinition? simpleContent = BuildRestriction(derivation, null, null, complexBase.SimpleContent);
+        var ownUses = new List<AttributeUse>();
+        var wild = new List<Wildcard>();
+        foreach (XElement child in derivation.Elements())
+        {
+            if (child.Name == XsNs + "annotation" || child.Name == XsNs + "simpleType" || (child.Name.Namespace == XsNs && IsFacetName(child.Name.LocalName)))
+            {
+                continue;
+            }
+
+            if (!CollectAttributeChild(child, ownUses, wild))
+            {
+                if (Is11 && child.Name == XsNs + "assert")
+                {
+                    NotSupported("xs:assert (Phase 7, slice 7)");
+                }
+                else
+                {
+                    Error(child, "s4s-elt-invalid-content", "Unexpected " + child.Name.LocalName + " in xs:restriction.");
+                }
+            }
+        }
+
+        type.Base = complexBase;
+        type.Content = ContentKind.Simple;
+        if (simpleContent is null)
+        {
+            // The restricted simple type was an error or not modelled; the type still has simple content.
+            return;
+        }
+
+        type.DerivedBy = ComplexDerivation.Restriction;
+        type.Content = ContentKind.Simple;
+        type.SimpleContent = simpleContent;
+        Wildcard? wildcard = IntersectAll(wild);
+        var ownNames = new HashSet<string>(ownUses.Select(UseName), StringComparer.Ordinal);
+        var uses = new List<AttributeUse>(ownUses);
+        uses.AddRange(complexBase.Attributes.Where(u => !ownNames.Contains(UseName(u))));
+        type.AttributeWildcard = wildcard;
+        type.Attributes.AddRange(uses.Where(u => u.Kind != AttributeUseKind.Prohibited));
+        FinishComplexType(type, content);
+        CheckAttributeRestriction(derivation, ownUses, wildcard, complexBase);
+    }
 }
