@@ -178,8 +178,7 @@ internal sealed partial class SchemaDocumentChecker
                     }
                     else
                     {
-                        NotSupported("xs:override (Phase 7, slice 6)");
-                        _unloaded.Add(ctx.TargetNamespace);
+                        FollowOverride(child, ctx);
                     }
                     break;
                 case "import":
@@ -201,6 +200,12 @@ internal sealed partial class SchemaDocumentChecker
                 case "attributeGroup":
                 case "notation":
                     seenComponent = true;
+                    if (_overridden is not null && _overridden.Contains(OverrideKey(child, ctx.TargetNamespace)))
+                    {
+                        _overrideMatched?.Add(OverrideKey(child, ctx.TargetNamespace));
+                        break;
+                    }
+
                     _topLevel.Add(child);
                     IndexComponent(child, _symbols);
                     break;
@@ -278,6 +283,115 @@ internal sealed partial class SchemaDocumentChecker
 
     private static bool SameSpace(XElement a, XElement b) =>
         a.Name == b.Name || (a.Name.LocalName is "simpleType" or "complexType" && b.Name.LocalName is "simpleType" or "complexType");
+
+    /// <summary>The components an enclosing <c>xs:override</c> replaces, keyed by symbol space, namespace and name (XSD 1.1 Part 1 §4.2.5).</summary>
+    private HashSet<string>? _overridden;
+
+    /// <summary>The keys in <see cref="_overridden"/> that replaced something; a replacement that matches nothing is ignored (§4.2.5).</summary>
+    private HashSet<string>? _overrideMatched;
+
+    private static string OverrideKey(XElement component, string ns)
+    {
+        string kind = component.Name.LocalName;
+        return (kind is "simpleType" or "complexType" ? "type" : kind) + "|" + CompiledSchema.Key(ns, ((string?)component.Attribute("name") ?? string.Empty).Trim());
+    }
+
+    private void FollowOverride(XElement overrideElement, DocContext ctx)
+    {
+        CheckAttributes(overrideElement, "id", "schemaLocation");
+        CheckId(overrideElement);
+        string? location = (string?)overrideElement.Attribute("schemaLocation");
+        if (location is null)
+        {
+            Error(overrideElement, "s4s-att-must-appear", "xs:override needs a schemaLocation.");
+            return;
+        }
+
+        var replacements = new List<XElement>();
+        foreach (XElement child in overrideElement.Elements())
+        {
+            string kind = child.Name.LocalName;
+            if (child.Name.Namespace != XsNs || kind is not ("annotation" or "simpleType" or "complexType" or "group" or "attributeGroup" or "element" or "attribute" or "notation"))
+            {
+                Error(child, "s4s-elt-invalid-content", "xs:" + kind + " is not allowed in xs:override.");
+            }
+            else if (kind == "annotation")
+            {
+                CheckAnnotation(child);
+            }
+            else
+            {
+                replacements.Add(child);
+            }
+        }
+
+        XDocument? document = Load(overrideElement, ctx, location, out string? uri);
+        if (document?.Root is not { } root)
+        {
+            NotSupported("xs:override whose document could not be read (Phase 7, slice 6)");
+            _unloaded.Add(ctx.TargetNamespace);
+            return;
+        }
+
+        if (root.Name != XsNs + "schema")
+        {
+            Error(overrideElement, "src-override", "The overridden document's element is not xs:schema.");
+            return;
+        }
+
+        bool hasNamespace = root.Attribute("targetNamespace") is not null;
+        string overriddenNamespace = (string?)root.Attribute("targetNamespace") ?? string.Empty;
+        if (hasNamespace && overriddenNamespace != ctx.TargetNamespace)
+        {
+            Error(overrideElement, "src-override.1", "The overridden document's target namespace differs from the overriding document's.");
+            return;
+        }
+
+        if (!_loadedKeys.Add(uri + "|" + ctx.TargetNamespace))
+        {
+            NotSupported("xs:override of a document that is loaded another way too (Phase 7)");
+            return;
+        }
+
+        HashSet<string>? outer = _overridden;
+        HashSet<string>? outerMatched = _overrideMatched;
+        var matched = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new HashSet<string>(outer ?? new HashSet<string>(), StringComparer.Ordinal);
+        foreach (XElement replacement in replacements)
+        {
+            keys.Add(OverrideKey(replacement, ctx.TargetNamespace));
+        }
+
+        _overridden = keys;
+        _overrideMatched = matched;
+        try
+        {
+            RegisterDocument(root, uri, hasNamespace ? null : ctx.TargetNamespace);
+        }
+        finally
+        {
+            _overridden = outer;
+            _overrideMatched = outerMatched;
+        }
+
+        foreach (XElement replacement in replacements)
+        {
+            string key = OverrideKey(replacement, ctx.TargetNamespace);
+            if (outer is not null && outer.Contains(key))
+            {
+                outerMatched?.Add(key);
+                continue;
+            }
+
+            if (!matched.Contains(key))
+            {
+                continue;
+            }
+
+            _topLevel.Add(replacement);
+            IndexComponent(replacement, _symbols);
+        }
+    }
 
     private void FollowRedefine(XElement redefine, DocContext ctx)
     {

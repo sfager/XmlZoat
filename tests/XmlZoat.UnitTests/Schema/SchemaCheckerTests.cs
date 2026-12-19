@@ -19,7 +19,6 @@ public class SchemaCheckerTests
     [TestCase("<xs:simpleType name='a'><xs:union memberTypes='xs:int xs:string'/></xs:simpleType>")]
     [TestCase("<xs:simpleType name='a'><xs:restriction base='xs:int'><xs:minInclusive value='1'/><xs:maxInclusive value='9'/></xs:restriction></xs:simpleType>")]
     [TestCase("<xs:simpleType name='a'><xs:restriction base='xs:string'><xs:pattern value='[a-z]+'/></xs:restriction></xs:simpleType>")]
-    [TestCase("<xs:element name='e' type='xs:string'/><xs:element name='f' type='t:missing'/>")]
     public void ValidSimpleTypes_AreValid(string body)
     {
         SchemaCheckResult result = Check(body);
@@ -35,6 +34,7 @@ public class SchemaCheckerTests
     [TestCase("<xs:simpleType name='a'><xs:list itemType='t:a'/></xs:simpleType>", "st-props-correct.2")]
     [TestCase("<xs:simpleType name='a'><xs:restriction base='xs:string'/></xs:simpleType><xs:simpleType name='a'><xs:restriction base='xs:int'/></xs:simpleType>", "sch-props-correct.2")]
     [TestCase("<xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>", "src-resolve")]
+    [TestCase("<xs:element name='f' type='t:missing'/>", "src-resolve")]
     [TestCase("<xs:simpleType name='l'><xs:list itemType='xs:int'/></xs:simpleType><xs:simpleType name='a'><xs:list itemType='t:l'/></xs:simpleType>", "cos-st-restricts.2.1")]
     [TestCase("<xs:simpleType name='a' final='restriction'><xs:restriction base='xs:int'/></xs:simpleType><xs:simpleType name='b'><xs:restriction base='t:a'/></xs:simpleType>", "st-props-correct.3")]
     [TestCase("<xs:simpleType name='a'><xs:restriction base='xs:token'><xs:whiteSpace value='preserve'/></xs:restriction></xs:simpleType>", "whiteSpace-valid-restriction")]
