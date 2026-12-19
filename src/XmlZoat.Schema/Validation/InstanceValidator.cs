@@ -1033,7 +1033,7 @@ internal static class InstanceValidator
                     use = null;
                 }
 
-                if (use is null && type?.AttributeWildcard is { } attributeWildcard && attributeWildcard.Allows(a.Name.NamespaceName))
+                if (use is null && type?.AttributeWildcard is { } attributeWildcard && attributeWildcard.Allows(a.Name.NamespaceName, a.Name.LocalName))
                 {
                     ValidationResult? wildcardFailure = CheckWildcardAttribute(element, a, attributeWildcard);
                     if (wildcardFailure is not null)

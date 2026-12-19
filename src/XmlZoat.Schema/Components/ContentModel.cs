@@ -257,7 +257,7 @@ internal static class ContentModel
             case CmElement element:
                 return element.Declaration.Matches(ns, local) ? element : null;
             case CmWildcard w:
-                if (wildcard is null && w.Wildcard.Allows(ns))
+                if (wildcard is null && w.Wildcard.Allows(ns, local))
                 {
                     wildcard = w;
                 }
@@ -423,7 +423,7 @@ internal static class ContentModel
     private static bool Accepts(CmParticle particle, string ns, string local) => particle switch
     {
         CmElement e => e.Declaration.Matches(ns, local),
-        CmWildcard w => w.Wildcard.Allows(ns),
+        CmWildcard w => w.Wildcard.Allows(ns, local),
         _ => false,
     };
 
@@ -536,7 +536,7 @@ internal static class ContentModel
         CmWildcard wildcard = a as CmWildcard ?? (CmWildcard)b;
         foreach (ElementDeclaration x in Names(element.Declaration))
         {
-            if (wildcard.Wildcard.Allows(x.TargetNamespace))
+            if (wildcard.Wildcard.Allows(x.TargetNamespace, x.Name))
             {
                 return x.Name;
             }
@@ -715,6 +715,9 @@ internal static class ContentModel
     {
         var namespaces = new HashSet<string>(StringComparer.Ordinal) { string.Empty, "urn:xmlzoat:other" };
         namespaces.UnionWith(wildcard.Namespaces);
+
+        // Names the wildcards disallow are tested one by one, as the other names of their namespace are alike.
+        var named = new HashSet<string>(wildcard.DisallowedNames, StringComparer.Ordinal);
         foreach (CmParticle particle in baseFirst)
         {
             if (particle is CmElement element)
@@ -723,8 +726,16 @@ internal static class ContentModel
             }
             else
             {
-                namespaces.UnionWith(((CmWildcard)particle).Wildcard.Namespaces);
+                Wildcard other = ((CmWildcard)particle).Wildcard;
+                namespaces.UnionWith(other.Namespaces);
+                named.UnionWith(other.DisallowedNames);
             }
+        }
+
+        foreach (string key in named)
+        {
+            int end = key.IndexOf((char)125);
+            namespaces.Add(key.Substring(1, end - 1));
         }
 
         foreach (string ns in namespaces)
@@ -735,6 +746,15 @@ internal static class ContentModel
             }
 
             into.Add(new KeyValuePair<string, string>(ns, WildcardName));
+            foreach (string key in named)
+            {
+                int end = key.IndexOf((char)125);
+                if (key.Substring(1, end - 1) == ns && wildcard.Allows(ns, key.Substring(end + 1)))
+                {
+                    into.Add(new KeyValuePair<string, string>(ns, key.Substring(end + 1)));
+                }
+            }
+
             foreach (CmParticle particle in baseFirst)
             {
                 if (particle is CmElement element && element.Declaration.TargetNamespace == ns)

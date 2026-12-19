@@ -757,6 +757,24 @@ internal sealed partial class SchemaDocumentChecker
     /// <summary>Reads <c>xs:any</c> or <c>xs:anyAttribute</c> (XSD 1.1 Part 1 §3.10.2); null if it is in error or uses a feature not modelled yet.</summary>
     private Wildcard? ParseWildcard(XElement el, bool isElement)
     {
+        Wildcard? wildcard = ParseWildcardCore(el, isElement);
+        if (wildcard is not null)
+        {
+            foreach (string key in wildcard.DisallowedNames)
+            {
+                int end = key.IndexOf((char)125);
+                if (!wildcard.Allows(key.Substring(1, end - 1)))
+                {
+                    Error(el, "w-props-correct.4", "The name " + key + " in notQName would not be allowed anyway.");
+                }
+            }
+        }
+
+        return wildcard;
+    }
+
+    private Wildcard? ParseWildcardCore(XElement el, bool isElement)
+    {
         var allowed = new List<string> { "id", "namespace", "processContents" };
         if (isElement)
         {
@@ -785,40 +803,73 @@ internal sealed partial class SchemaDocumentChecker
             first = false;
         }
 
-        if (Is11 && (el.Attribute("notNamespace") is not null || el.Attribute("notQName") is not null))
+        List<string>? disallowed = null;
+        if (Is11 && el.Attribute("notQName") is { } notQName)
         {
-            NotSupported("wildcard notNamespace and notQName (Phase 7, slice 7)");
-            return null;
-        }
-
-        ProcessContents process = ProcessContents.Strict;
-        if (el.Attribute("processContents") is { } pc)
-        {
-            switch (pc.Value.Trim())
+            disallowed = new List<string>();
+            foreach (string token in notQName.Value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                case "strict":
-                    break;
-                case "lax":
-                    process = ProcessContents.Lax;
-                    break;
-                case "skip":
-                    process = ProcessContents.Skip;
-                    break;
-                default:
-                    Error(el, "s4s-att-invalid-value", "'" + pc.Value + "' is not a valid processContents.");
-                    break;
+                if (token is "##defined" or "##definedSibling")
+                {
+                    NotSupported("wildcard notQName " + token + " (Phase 7)");
+                    return null;
+                }
+
+                int colon = token.IndexOf(':');
+                string prefix = colon < 0 ? string.Empty : token.Substring(0, colon);
+                string local = colon < 0 ? token : token.Substring(colon + 1);
+                string? bound = colon < 0 ? el.GetDefaultNamespace().NamespaceName : prefix.Length == 0 ? null : el.GetNamespaceOfPrefix(prefix)?.NamespaceName;
+                if (!IsNCName(local) || (colon >= 0 && !IsNCName(prefix)) || bound is null)
+                {
+                    Error(el, "s4s-att-invalid-value", "'" + token + "' is not a QName in scope.");
+                    continue;
+                }
+
+                disallowed.Add(Wildcard.NameKey(bound, local));
             }
         }
 
+        if (Is11 && el.Attribute("notNamespace") is { } notNamespace)
+        {
+            if (el.Attribute("namespace") is not null)
+            {
+                Error(el, "src-wildcard.1", "namespace and notNamespace cannot both be present.");
+            }
+
+            var excluded = new List<string>();
+            foreach (string token in notNamespace.Value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                switch (token)
+                {
+                    case "##targetNamespace":
+                        excluded.Add(Tns(el));
+                        break;
+                    case "##local":
+                        excluded.Add(string.Empty);
+                        break;
+                    case "##any":
+                    case "##other":
+                        Error(el, "src-wildcard.1", "'" + token + "' is not allowed in notNamespace.");
+                        break;
+                    default:
+                        excluded.Add(token);
+                        break;
+                }
+            }
+
+            return new Wildcard(NamespaceConstraintKind.Not, excluded, ParseProcessContents(el), disallowed);
+        }
+
+        ProcessContents process = ParseProcessContents(el);
         string text = ((string?)el.Attribute("namespace") ?? "##any").Trim();
         if (text == "##any")
         {
-            return new Wildcard(NamespaceConstraintKind.Any, Array.Empty<string>(), process);
+            return new Wildcard(NamespaceConstraintKind.Any, Array.Empty<string>(), process, disallowed);
         }
 
         if (text == "##other")
         {
-            return new Wildcard(NamespaceConstraintKind.Not, new[] { Tns(el), string.Empty }, process);
+            return new Wildcard(NamespaceConstraintKind.Not, new[] { Tns(el), string.Empty }, process, disallowed);
         }
 
         var namespaces = new List<string>();
@@ -842,7 +893,31 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
-        return new Wildcard(NamespaceConstraintKind.Set, namespaces, process);
+        return new Wildcard(NamespaceConstraintKind.Set, namespaces, process, disallowed);
+    }
+
+    private ProcessContents ParseProcessContents(XElement el)
+    {
+        ProcessContents process = ProcessContents.Strict;
+        if (el.Attribute("processContents") is { } pc)
+        {
+            switch (pc.Value.Trim())
+            {
+                case "strict":
+                    break;
+                case "lax":
+                    process = ProcessContents.Lax;
+                    break;
+                case "skip":
+                    process = ProcessContents.Skip;
+                    break;
+                default:
+                    Error(el, "s4s-att-invalid-value", "'" + pc.Value + "' is not a valid processContents.");
+                    break;
+            }
+        }
+
+        return process;
     }
 
     /// <summary>The complete attribute wildcard of a type or group: the intersection of its wildcards (XSD 1.1 Part 1 §3.4.2.5.3), the first one's {process contents} winning.</summary>
