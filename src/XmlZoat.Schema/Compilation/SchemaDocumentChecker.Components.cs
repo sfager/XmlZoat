@@ -262,10 +262,14 @@ internal sealed partial class SchemaDocumentChecker
             {
                 typeChild = child;
             }
-            else if (child.Name == XsNs + "unique" || child.Name == XsNs + "key" || child.Name == XsNs + "keyref" || (Is11 && child.Name == XsNs + "alternative"))
+            else if (child.Name == XsNs + "unique" || child.Name == XsNs + "key" || child.Name == XsNs + "keyref")
+            {
+                ParseIdentityConstraint(decl, child);
+            }
+            else if (Is11 && child.Name == XsNs + "alternative")
             {
                 decl.IsSupported = false;
-                NotSupported("identity constraints and type alternatives (Phase 7, slice 7)");
+                NotSupported("type alternatives (Phase 7, slice 11)");
             }
             else
             {
