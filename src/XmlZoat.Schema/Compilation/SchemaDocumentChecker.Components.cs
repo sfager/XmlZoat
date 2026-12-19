@@ -1319,12 +1319,6 @@ internal sealed partial class SchemaDocumentChecker
             return true;
         }
 
-        if (Is11 && child.Name == XsNs + "openContent")
-        {
-            NotSupported("xs:openContent (Phase 7, slice 7)");
-            return true;
-        }
-
         if (child.Name == XsNs + "anyAttribute")
         {
             Wildcard? attributeWildcard = ParseWildcard(child, isElement: false);
@@ -1483,9 +1477,10 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         Particle? particle = null;
+        XElement? openElement = null;
         if (Is11 && index < children.Count && children[index].Name == XsNs + "openContent")
         {
-            NotSupported("xs:openContent (Phase 7, slice 7)");
+            openElement = children[index];
             index++;
         }
 
@@ -1514,6 +1509,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         SetContent(type, particle, mixed);
+        type.Open = EffectiveOpenContent(element, openElement, type);
         type.AttributeWildcard = IntersectAll(wild);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, element);
@@ -1796,9 +1792,10 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         Particle? own = null;
+        XElement? openElement = null;
         if (Is11 && i < derivedChildren.Count && derivedChildren[i].Name == XsNs + "openContent")
         {
-            NotSupported("xs:openContent (Phase 7, slice 7)");
+            openElement = derivedChildren[i];
             i++;
         }
 
@@ -1874,6 +1871,13 @@ internal sealed partial class SchemaDocumentChecker
             SetContent(type, complexBase.Particle, complexBase.Content == ContentKind.Mixed);
         }
 
+        OpenContent? ownOpen = EffectiveOpenContent(derivation, openElement, type);
+        if (ownOpen is not null)
+        {
+            CheckOpenContentExtension(derivation, ownOpen, complexBase.Open);
+        }
+
+        type.Open = ExtendOpenContent(ownOpen, complexBase.Open);
         type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), complexBase.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);

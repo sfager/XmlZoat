@@ -40,6 +40,12 @@ internal sealed partial class SchemaDocumentChecker
 
         public bool AttributesQualified { get; set; }
 
+        public OpenContent? DefaultOpen { get; set; }
+
+        public bool DefaultOpenAppliesToEmpty { get; set; }
+
+        public bool DefaultOpenSeen { get; set; }
+
         public HashSet<string> Imported { get; } = new(StringComparer.Ordinal);
     }
 
@@ -210,7 +216,14 @@ internal sealed partial class SchemaDocumentChecker
                     IndexComponent(child, _symbols);
                     break;
                 case "defaultOpenContent" when Is11:
-                    NotSupported("xs:defaultOpenContent (Phase 7, slice 7)");
+                    if (seenComponent || ctx.DefaultOpenSeen)
+                    {
+                        Error(child, "s4s-elt-invalid-content", "xs:defaultOpenContent must come once, before the components.");
+                    }
+
+                    ctx.DefaultOpenSeen = true;
+                    ctx.DefaultOpen = ParseOpenContent(child, isDefault: true);
+                    ctx.DefaultOpenAppliesToEmpty = TryParseBoolean((string?)child.Attribute("appliesToEmpty") ?? "false", out bool applies) && applies;
                     break;
                 default:
                     Error(child, "s4s-elt-invalid-content", "xs:" + kind + " is not allowed in xs:schema.");
@@ -388,6 +401,7 @@ internal sealed partial class SchemaDocumentChecker
                 continue;
             }
 
+            _overrideContext[replacement] = Ctx(root);
             _topLevel.Add(replacement);
             IndexComponent(replacement, _symbols);
         }

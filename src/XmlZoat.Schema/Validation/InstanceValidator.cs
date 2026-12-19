@@ -63,6 +63,9 @@ internal static class InstanceValidator
         public ContentModelNode State { get; set; }
 
         public XNode? Next { get; set; }
+
+        /// <summary>True once a suffix open content element has been seen; no model element may follow.</summary>
+        public bool InSuffix { get; set; }
     }
 
     private sealed class Run
@@ -711,7 +714,7 @@ internal static class InstanceValidator
 
             switch (type.Content)
             {
-                case ContentKind.Empty:
+                case ContentKind.Empty when type.Open is null:
                     for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
                     {
                         if (n is XElement || n is XText)
@@ -805,7 +808,22 @@ internal static class InstanceValidator
             frame.Next = node.NextNode;
             if (node is XElement child)
             {
-                CmParticle? match = ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
+                CmParticle? match = frame.InSuffix ? null : ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
+                if (match is null && frame.Type.Open is { } open && open.Wildcard.Allows(child.Name.NamespaceName, child.Name.LocalName))
+                {
+                    if (open.Mode == OpenContentMode.Suffix)
+                    {
+                        if (!ContentModel.IsNullable(frame.State))
+                        {
+                            return ValidationResult.Invalid("The element " + child.Name.LocalName + " is open content, but the content before it is incomplete.");
+                        }
+
+                        frame.InSuffix = true;
+                    }
+
+                    return EnterWildcard(child, open.Wildcard);
+                }
+
                 if (match is null)
                 {
                     return ValidationResult.Invalid("The element " + child.Name.LocalName + " is not expected in " + frame.Element.Name.LocalName + ".");
@@ -833,7 +851,7 @@ internal static class InstanceValidator
                 return EnterWildcard(child, ((CmWildcard)match).Wildcard);
             }
 
-            if (node is XText text && frame.Type.Content == ContentKind.ElementOnly && !IsWhitespace(text.Value))
+            if (node is XText text && (frame.Type.Content == ContentKind.ElementOnly || (frame.Type.Content == ContentKind.Empty && frame.Type.Open is not null)) && !IsWhitespace(text.Value))
             {
                 return ValidationResult.Invalid("Character data is not allowed in element-only content of " + frame.Element.Name.LocalName + ".");
             }
