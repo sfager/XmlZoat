@@ -87,6 +87,66 @@ internal sealed class SimpleTypeValidator
         return string.Equals(Whitespace.Normalize(a, ws), Whitespace.Normalize(b, ws), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Whether two field values of an identity constraint are the same value: of types with the same primitive, and equal there
+    /// (XSD 1.1 Part 1 §3.11.4 "Key-sequences"). Values of different primitive types are never equal.
+    /// </summary>
+    public bool AreKeyValuesEqual(SimpleTypeDefinition typeA, string a, INamespaceResolver? namespacesA, SimpleTypeDefinition typeB, string b, INamespaceResolver? namespacesB)
+    {
+        if (_version == XsdVersion.Xsd11 && typeA.Variety != typeB.Variety)
+        {
+            // In XSD 1.1 a list of one item is equal to that item (Part 2 §2.2.3 "Equality").
+            if (typeA.Variety == TypeVariety.List && typeB.Variety == TypeVariety.Atomic && typeA.ItemType is { } itemA && SingleToken(a) is { } tokenA)
+            {
+                return AreKeyValuesEqual(itemA, tokenA, namespacesA, typeB, b, namespacesB);
+            }
+
+            if (typeB.Variety == TypeVariety.List && typeA.Variety == TypeVariety.Atomic && typeB.ItemType is { } itemB && SingleToken(b) is { } tokenB)
+            {
+                return AreKeyValuesEqual(typeA, a, namespacesA, itemB, tokenB, namespacesB);
+            }
+        }
+
+        if (typeA.Primitive?.BuiltIn?.Code is TypeCodes.QName or TypeCodes.Notation && ReferenceEquals(typeA.Primitive, typeB.Primitive))
+        {
+            return ExpandedQName(Whitespace.Normalize(a, WhitespaceFacet.Collapse), namespacesA) is { } ea && ExpandedQName(Whitespace.Normalize(b, WhitespaceFacet.Collapse), namespacesB) == ea;
+        }
+
+        if (ReferenceEquals(typeA, typeB) && typeA.Variety != TypeVariety.Atomic)
+        {
+            return AreEqual(typeA, a, b, namespacesA);
+        }
+
+        if (typeA.Variety != typeB.Variety || typeA.Variety != TypeVariety.Atomic || !ReferenceEquals(typeA.Primitive, typeB.Primitive))
+        {
+            return false;
+        }
+
+        ValidationResult ra = Validate(typeA, a, namespacesA);
+        ValidationResult rb = Validate(typeB, b, namespacesB);
+        if (ra.Value is not null && rb.Value is not null)
+        {
+            return SameValue(ra.Value, rb.Value);
+        }
+
+        return string.Equals(Whitespace.Normalize(a, EffectiveWhitespace(typeA)), Whitespace.Normalize(b, EffectiveWhitespace(typeB)), StringComparison.Ordinal);
+    }
+
+    private static string? SingleToken(string list)
+    {
+        string[] items = list.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        return items.Length == 1 ? items[0] : null;
+    }
+
+    private static string? ExpandedQName(string qname, INamespaceResolver? namespaces)
+    {
+        int colon = qname.IndexOf(':');
+        string prefix = colon < 0 ? string.Empty : qname.Substring(0, colon);
+        string local = colon < 0 ? qname : qname.Substring(colon + 1);
+        string? ns = namespaces?.LookupNamespace(prefix);
+        return ns is null && prefix.Length > 0 ? null : "{" + ns + "}" + local;
+    }
+
     private static WhitespaceFacet EffectiveWhitespace(SimpleTypeDefinition type)
     {
         for (SimpleTypeDefinition? t = type; t is not null; t = t.BaseType)

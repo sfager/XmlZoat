@@ -11,6 +11,9 @@ internal sealed class CompiledSchema
     private readonly Dictionary<string, SimpleTypeDefinition> _simpleTypes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ComplexTypeDefinition> _complexTypes = new(StringComparer.Ordinal);
 
+    /// <summary>Whether any element declares an identity constraint, so the validator must track field types.</summary>
+    public bool HasIdentityConstraints { get; set; }
+
     public void Add(AttributeDeclaration attribute) => _attributes[Key(attribute.TargetNamespace, attribute.Name)] = attribute;
 
     public AttributeDeclaration? FindAttribute(string ns, string local) => _attributes.TryGetValue(Key(ns, local), out AttributeDeclaration? a) ? a : null;

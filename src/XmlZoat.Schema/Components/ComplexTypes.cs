@@ -206,6 +206,9 @@ internal sealed class ElementDeclaration : Term
 
     public bool Nillable { get; set; }
 
+    /// <summary>The identity constraints declared on the element.</summary>
+    public List<IdentityConstraint> Constraints { get; } = new();
+
     /// <summary>The heads of the substitution groups this global element belongs to directly (<c>substitutionGroup</c>).</summary>
     public List<ElementDeclaration> Heads { get; } = new();
 

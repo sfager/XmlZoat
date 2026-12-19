@@ -58,6 +58,8 @@ internal static class InstanceValidator
 
         public ComplexTypeDefinition Type { get; }
 
+        public ElementDeclaration? Declaration { get; init; }
+
         public ContentModelNode State { get; set; }
 
         public XNode? Next { get; set; }
@@ -289,7 +291,368 @@ internal static class InstanceValidator
             return reason is null ? null : "xsi:type: " + reason + ".";
         }
 
+        // ----------------------------------------------------------------------------------------------------------
+        // Identity constraints (XSD 1.1 Part 1 §3.11.4)
+        // ----------------------------------------------------------------------------------------------------------
+
+        private readonly Dictionary<XElement, SimpleTypeDefinition> _elementTypes = new();
+        private readonly Dictionary<XAttribute, SimpleTypeDefinition> _attributeTypes = new();
+        private readonly HashSet<XElement> _nilled = new();
+        private readonly HashSet<XElement> _assessed = new();
+        private readonly HashSet<XElement> _skipped = new();
+        private readonly Dictionary<XElement, List<DefaultedAttribute>> _defaultedAttributes = new();
+
+        private sealed class DefaultedAttribute
+        {
+            public DefaultedAttribute(XName name, SimpleTypeDefinition type, string value)
+            {
+                Name = name;
+                Type = type;
+                Value = value;
+            }
+
+            public XName Name { get; }
+
+            public SimpleTypeDefinition Type { get; }
+
+            public string Value { get; }
+        }
+
+        private readonly List<ScopeTable> _scopes = new();
+
+        private sealed class ScopeTable
+        {
+            public ScopeTable(XElement scope, IdentityConstraint constraint, List<KeyField[]> rows)
+            {
+                Scope = scope;
+                Constraint = constraint;
+                Rows = rows;
+            }
+
+            public XElement Scope { get; }
+
+            public IdentityConstraint Constraint { get; }
+
+            public List<KeyField[]> Rows { get; }
+        }
+
+        private readonly struct KeyField
+        {
+            public KeyField(SimpleTypeDefinition type, string value, XElement owner)
+            {
+                Type = type;
+                Value = value;
+                Owner = owner;
+            }
+
+            public SimpleTypeDefinition Type { get; }
+
+            public string Value { get; }
+
+            public XElement Owner { get; }
+        }
+
+        private ValidationResult? RunConstraints(XElement element, ElementDeclaration declaration)
+        {
+            foreach (IdentityConstraint constraint in declaration.Constraints)
+            {
+                if (!constraint.IsSupported)
+                {
+                    return Unknown("An identity constraint is not modelled.");
+                }
+            }
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                foreach (IdentityConstraint constraint in declaration.Constraints)
+                {
+                    if ((constraint.Kind == IdentityKind.KeyRef) != (pass == 1))
+                    {
+                        continue;
+                    }
+
+                    ValidationResult? failure = EvaluateConstraint(element, constraint);
+                    if (failure is not null)
+                    {
+                        return failure;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private bool UnderSkipped(XElement element, XElement scope)
+        {
+            for (XElement? e = element; e is not null && !ReferenceEquals(e, scope); e = e.Parent)
+            {
+                if (_skipped.Contains(e))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private ValidationResult? EvaluateConstraint(XElement scope, IdentityConstraint constraint)
+        {
+            var targets = new List<XElement>();
+            var seen = new HashSet<XElement>();
+            foreach (IdentityPath path in constraint.Selector)
+            {
+                foreach (XElement target in path.SelectElements(scope))
+                {
+                    if (!seen.Add(target))
+                    {
+                        continue;
+                    }
+
+                    if (!_assessed.Contains(target))
+                    {
+                        if (UnderSkipped(target, scope))
+                        {
+                            continue;
+                        }
+
+                        return Unknown("An identity constraint selects an element that is not assessed.");
+                    }
+
+                    targets.Add(target);
+                }
+            }
+
+            var rows = new List<KeyField[]>();
+            foreach (XElement target in targets)
+            {
+                var row = new KeyField[constraint.Fields.Count];
+                bool complete = true;
+                for (int i = 0; i < row.Length && complete; i++)
+                {
+                    ValidationResult? failure = EvaluateField(target, constraint.Fields[i], out KeyField? field);
+                    if (failure is not null)
+                    {
+                        return failure;
+                    }
+
+                    if (field is null)
+                    {
+                        complete = false;
+                    }
+                    else
+                    {
+                        row[i] = field.Value;
+                    }
+                }
+
+                if (!complete)
+                {
+                    if (constraint.Kind == IdentityKind.Key)
+                    {
+                        return ValidationResult.Invalid("A field of the key '" + constraint.Name + "' has no value for " + target.Name.LocalName + ".");
+                    }
+
+                    continue;
+                }
+
+                if (constraint.Kind != IdentityKind.KeyRef)
+                {
+                    foreach (KeyField[] other in rows)
+                    {
+                        if (RowsEqual(row, other))
+                        {
+                            return ValidationResult.Invalid("The " + constraint.Kind.ToString().ToLowerInvariant() + " '" + constraint.Name + "' has a duplicate value.");
+                        }
+                    }
+                }
+
+                rows.Add(row);
+            }
+
+            _scopes.Add(new ScopeTable(scope, constraint, rows));
+            if (constraint.Kind == IdentityKind.KeyRef && constraint.Refer is { } referred)
+            {
+                foreach (KeyField[] row in rows)
+                {
+                    if (!ReferredRowExists(scope, referred, row))
+                    {
+                        return ValidationResult.Invalid("The keyref '" + constraint.Name + "' has a value that no '" + referred.Name + "' has.");
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private bool ReferredRowExists(XElement scope, IdentityConstraint referred, KeyField[] row)
+        {
+            foreach (ScopeTable table in _scopes)
+            {
+                if (!ReferenceEquals(table.Constraint, referred) || !(ReferenceEquals(table.Scope, scope) || IsAncestor(scope, table.Scope)))
+                {
+                    continue;
+                }
+
+                foreach (KeyField[] candidate in table.Rows)
+                {
+                    if (RowsEqual(row, candidate))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsAncestor(XElement ancestor, XElement node)
+        {
+            for (XElement? e = node.Parent; e is not null; e = e.Parent)
+            {
+                if (ReferenceEquals(e, ancestor))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool RowsEqual(KeyField[] a, KeyField[] b)
+        {
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (!_simple.AreKeyValuesEqual(a[i].Type, a[i].Value, new ElementNamespaces(a[i].Owner), b[i].Type, b[i].Value, new ElementNamespaces(b[i].Owner)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Evaluates one field at <paramref name="target"/>: no node (<paramref name="field"/> null), one node, or an error if there are several (§3.11.4 clause 3).</summary>
+        private ValidationResult? EvaluateField(XElement target, List<IdentityPath> alternatives, out KeyField? field)
+        {
+            field = null;
+            object? found = null;
+            foreach (IdentityPath path in alternatives)
+            {
+                foreach (XElement e in path.SelectElements(target))
+                {
+                    if (path.Attribute is { } test)
+                    {
+                        foreach (XAttribute a in e.Attributes())
+                        {
+                            if (!a.IsNamespaceDeclaration && test.Matches(a.Name))
+                            {
+                                if (found is not null && !ReferenceEquals(found, a))
+                                {
+                                    return ValidationResult.Invalid("A field of an identity constraint selects more than one node.");
+                                }
+
+                                found = a;
+                            }
+                        }
+
+                        if (_defaultedAttributes.TryGetValue(e, out List<DefaultedAttribute>? defaults))
+                        {
+                            foreach (DefaultedAttribute d in defaults)
+                            {
+                                if (test.Matches(d.Name))
+                                {
+                                    if (found is not null && !ReferenceEquals(found, d))
+                                    {
+                                        return ValidationResult.Invalid("A field of an identity constraint selects more than one node.");
+                                    }
+
+                                    found = d;
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (found is not null && !ReferenceEquals(found, e))
+                        {
+                            return ValidationResult.Invalid("A field of an identity constraint selects more than one node.");
+                        }
+
+                        found = e;
+                    }
+                }
+            }
+
+            switch (found)
+            {
+                case null:
+                    return null;
+                case DefaultedAttribute defaulted:
+                    field = new KeyField(defaulted.Type, defaulted.Value, target);
+                    return null;
+                case XAttribute attribute:
+                    if (!_attributeTypes.TryGetValue(attribute, out SimpleTypeDefinition? attributeType))
+                    {
+                        return Unknown("A field selects an attribute whose type is not known.");
+                    }
+
+                    field = new KeyField(attributeType, attribute.Value, attribute.Parent!);
+                    return null;
+                default:
+                    var node = (XElement)found;
+                    if (_nilled.Contains(node))
+                    {
+                        return null;
+                    }
+
+                    if (!_elementTypes.TryGetValue(node, out SimpleTypeDefinition? elementType))
+                    {
+                        return ValidationResult.Invalid("A field of an identity constraint selects " + node.Name.LocalName + ", which has no simple value.");
+                    }
+
+                    var text = new StringBuilder();
+                    foreach (XNode? n in Nodes(node))
+                    {
+                        if (n is XText t)
+                        {
+                            text.Append(t.Value);
+                        }
+                    }
+
+                    field = new KeyField(elementType, text.ToString(), node);
+                    return null;
+            }
+        }
+
         private ValidationResult? EnterTyped(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
+        {
+            if (_schema.HasIdentityConstraints)
+            {
+                _assessed.Add(element);
+                SimpleTypeDefinition? valueType = simple ?? (complex is { Content: ContentKind.Simple } ? complex.SimpleContent : null);
+                if (valueType is not null)
+                {
+                    _elementTypes[element] = valueType;
+                }
+
+                if (element.Attribute(Xsi + "nil") is { } nilValue && nilValue.Value.Trim() is "true" or "1")
+                {
+                    _nilled.Add(element);
+                }
+            }
+
+            int depth = _frames.Count;
+            ValidationResult? failure = EnterTypedCore(element, declaration, simple, complex);
+            if (failure is null && declaration is { Constraints.Count: > 0 } && _frames.Count == depth)
+            {
+                // A leaf element is complete as soon as it is entered; an element with children completes when its frame ends.
+                return RunConstraints(element, declaration);
+            }
+
+            return failure;
+        }
+
+        private ValidationResult? EnterTypedCore(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
         {
             bool nil = false;
             if (element.Attribute(Xsi + "nil") is { } nilAttribute)
@@ -369,7 +732,7 @@ internal static class InstanceValidator
 
                     return ValidateSimpleContent(element, type.SimpleContent!, declaration?.Default, declaration?.Fixed);
                 default:
-                    _frames.Push(new Frame(element, type, type.Model ??= ContentModel.Build(type.Particle)));
+                    _frames.Push(new Frame(element, type, type.Model ??= ContentModel.Build(type.Particle)) { Declaration = declaration });
                     return null;
             }
         }
@@ -392,6 +755,11 @@ internal static class InstanceValidator
         {
             if (wildcard.ProcessContents == ProcessContents.Skip)
             {
+                if (_schema.HasIdentityConstraints)
+                {
+                    _skipped.Add(element);
+                }
+
                 return null;
             }
 
@@ -426,9 +794,12 @@ internal static class InstanceValidator
             if (node is null)
             {
                 _frames.Pop();
-                return ContentModel.IsNullable(frame.State)
-                    ? null
-                    : ValidationResult.Invalid("The element " + frame.Element.Name.LocalName + " is missing required content.");
+                if (!ContentModel.IsNullable(frame.State))
+                {
+                    return ValidationResult.Invalid("The element " + frame.Element.Name.LocalName + " is missing required content.");
+                }
+
+                return frame.Declaration is { Constraints.Count: > 0 } declared ? RunConstraints(frame.Element, declared) : null;
             }
 
             frame.Next = node.NextNode;
@@ -688,10 +1059,34 @@ internal static class InstanceValidator
                     seenRequired++;
                 }
 
+                if (_schema.HasIdentityConstraints)
+                {
+                    _attributeTypes[a] = use.Declaration.Type;
+                }
+
                 ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element);
                 if (failure is not null)
                 {
                     return failure;
+                }
+            }
+
+            if (_schema.HasIdentityConstraints && uses is not null)
+            {
+                foreach (AttributeUse u in uses)
+                {
+                    string? value = u.Fixed ?? u.Default;
+                    if (value is null || u.Kind == AttributeUseKind.Prohibited || element.Attribute(XName.Get(u.Declaration.Name, u.Declaration.TargetNamespace ?? string.Empty)) is not null)
+                    {
+                        continue;
+                    }
+
+                    if (!_defaultedAttributes.TryGetValue(element, out List<DefaultedAttribute>? list))
+                    {
+                        _defaultedAttributes[element] = list = new List<DefaultedAttribute>();
+                    }
+
+                    list.Add(new DefaultedAttribute(XName.Get(u.Declaration.Name, u.Declaration.TargetNamespace ?? string.Empty), u.Declaration.Type, value));
                 }
             }
 
