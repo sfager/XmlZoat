@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 37602 | 1808 | 1808 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 38348 | 3266 | 3266 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 37684 | 1726 | 1726 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 38439 | 3175 | 3175 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -757,3 +757,9 @@ A global element may name a head in `substitutionGroup` (XSD 1.0 one name, XSD 1
 **Known wrong verdicts.** `stZ047` and `stZ055` report `e-props-correct.4` because the member's type restricts simple content, which is not modelled yet (it will be "not implemented" once it is).
 
 **Result.** XSD 1.0: 37,602 of 39,410 pass (was 37,241); XSD 1.1: 38,348 of 41,614 (was 37,934). Known wrong verdicts: 123 and 263. The `SuiteTests` floors are 37,550 and 38,300.
+
+## Phase 7, slice 10: simple content restriction
+
+`xs:simpleContent` with `xs:restriction` (XSD 1.1 Part 1 §3.4.2.2) restricts the simple content of a complex base. `BuildRestriction` takes the base's simple content as its base (`contentBase`) and reads the optional `xs:simpleType` child and the facets as for a simple type restriction; the attribute children are read as for a complex content restriction, and `CheckAttributeRestriction` applies the same attribute rules (§3.4.6 clause 2 to 4). The base must be a complex type with simple content; a base that is a simple type is an error, and one with mixed content and an emptiable particle is "not implemented". A restriction of `xs:anySimpleType` is still "not implemented" (as for simple types), so the type is left with simple content that is not modelled; `TypeDerivation` says nothing about such a type, which fixes `stZ047` and `stZ055`.
+
+**Result.** XSD 1.0: 37,684 of 39,410 pass (was 37,602); XSD 1.1: 38,439 of 41,614 (was 38,348). Known wrong verdicts: 126 and 268. The `SuiteTests` floors are 37,640 and 38,390.

@@ -1532,7 +1532,7 @@ internal sealed partial class SchemaDocumentChecker
         XElement derivation = children[index];
         if (derivation.Name == XsNs + "restriction")
         {
-            NotSupported("xs:simpleContent restriction (Phase 7, slice 4b)");
+            CompleteSimpleRestriction(type, content, derivation);
             return;
         }
 
