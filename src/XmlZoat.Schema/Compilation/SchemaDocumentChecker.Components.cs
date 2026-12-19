@@ -287,7 +287,7 @@ internal sealed partial class SchemaDocumentChecker
                 Error(element, "src-element.3", "An element has a type attribute and a type child.");
             }
 
-            Resolution r = Resolve(element, typeText, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, allowMissing: true);
+            Resolution r = Resolve(element, typeText, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, allowMissing: false);
             RejectDirectNotation(element, simple);
             decl.SimpleType = simple;
             decl.ComplexType = complex;
@@ -1018,7 +1018,7 @@ internal sealed partial class SchemaDocumentChecker
                 Error(attribute, "src-attribute.4", "An attribute has a type attribute and a simpleType child.");
             }
 
-            Resolution r = Resolve(attribute, typeText, out type, allowMissing: true);
+            Resolution r = Resolve(attribute, typeText, out type, allowMissing: false);
             RejectDirectNotation(attribute, type);
             if (r == Resolution.Complex)
             {

@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 38855 | 555 | 555 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 39850 | 1764 | 1764 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 38857 | 553 | 553 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 39926 | 1688 | 1688 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -779,3 +779,11 @@ XSD 1.1 `notNamespace` is a "not" namespace constraint; `notQName` is a set of d
 **Known wrong verdicts.** `wild047`, `wild049` and `wild050` (a sequence restricting an `xs:all` that has an element and a wildcard) are called invalid: the restriction check pairs a derived wildcard with the base's element when a name matches both.
 
 **Result.** XSD 1.1: 39,850 of 41,614 pass (was 39,690); XSD 1.0 is unchanged at 38,855. Known wrong verdicts: 130 and 275. The XSD 1.1 floor is 39,800.
+
+## Phase 7, slice 13: xs:override and dangling type references
+
+`xs:override` (XSD 1.1 Part 1 §4.2.5). The overridden document and the documents it includes are registered with the overriding components' names held back (`_overridden`); each override child is then indexed in their place, but only when it replaced something (`_overrideMatched`), so a child that overrides nothing is ignored and a reference to it dangles (`over026`). With nested overrides the outer one wins. An override of a document that is loaded another way as well is "not implemented". Redefinition's self-reference rules do not apply.
+
+A type reference on an element or attribute that names no component is now an error (`src-resolve`); it used to be tolerated, which made `over026` and `idB005` wrong.
+
+**Result.** XSD 1.0: 38,857 of 39,410 pass (was 38,855); XSD 1.1: 39,926 of 41,614 (was 39,850). Known wrong verdicts: 126 and 268. The XSD 1.1 floor is 39,880.
