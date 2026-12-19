@@ -40,6 +40,6 @@ internal sealed class FacetSet
     /// <summary>The names of the facets marked <c>fixed="true"</c>.</summary>
     public HashSet<string> Fixed { get; } = new();
 
-    /// <summary>The <c>xs:assertion</c> facets (XSD 1.1), which need the XPath engine and are not checked yet.</summary>
-    public int Assertions { get; set; }
+    /// <summary>The compiled <c>test</c> of each <c>xs:assertion</c> facet of this step (XSD 1.1 Part 2 §4.3.13); <c>$value</c> is the typed value.</summary>
+    public List<SchemaXPath> AssertionTests { get; } = new();
 }

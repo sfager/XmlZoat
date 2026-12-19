@@ -1532,7 +1532,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
-                    NotSupported("xs:assert (Phase 7, slice 7)");
+                    ParseTypeAssertion(type, child);
                 }
                 else
                 {
@@ -1588,6 +1588,28 @@ internal sealed partial class SchemaDocumentChecker
         });
     }
 
+    /// <summary>Whether two declarations have alike type tables: the same alternatives in order (same test text, same type) and the same default (XSD 1.1 Part 1 §3.3.6 cos-element-consistent.3).</summary>
+    private static bool SameTypeTable(ElementDeclaration a, ElementDeclaration b)
+    {
+        if (a.Alternatives.Count != b.Alternatives.Count || (a.DefaultAlternative is null) != (b.DefaultAlternative is null))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < a.Alternatives.Count; i++)
+        {
+            if (!SameAlternative(a.Alternatives[i], b.Alternatives[i]))
+            {
+                return false;
+            }
+        }
+
+        return a.DefaultAlternative is null || SameAlternative(a.DefaultAlternative, b.DefaultAlternative!);
+    }
+
+    private static bool SameAlternative(TypeAlternative x, TypeAlternative y) =>
+        string.Equals(x.Test?.Text, y.Test?.Text, StringComparison.Ordinal) && ReferenceEquals(x.SimpleType, y.SimpleType) && ReferenceEquals(x.ComplexType, y.ComplexType);
+
     private void CheckElementConsistency(Particle particle, Dictionary<string, ElementDeclaration> byName, XElement at)
     {
         if (particle.Term is ElementDeclaration decl)
@@ -1598,6 +1620,10 @@ internal sealed partial class SchemaDocumentChecker
                 if (!ReferenceEquals(other, decl) && (!ReferenceEquals(other.SimpleType, decl.SimpleType) || !ReferenceEquals(other.ComplexType, decl.ComplexType)))
                 {
                     Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different types.");
+                }
+                else if (!ReferenceEquals(other, decl) && !SameTypeTable(other, decl))
+                {
+                    Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different type tables.");
                 }
             }
             else
@@ -1713,7 +1739,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
-                    NotSupported("xs:assert (Phase 7, slice 7)");
+                    ParseTypeAssertion(type, child);
                 }
                 else
                 {
@@ -1847,7 +1873,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
-                    NotSupported("xs:assert (Phase 7, slice 7)");
+                    ParseTypeAssertion(type, child);
                 }
                 else
                 {

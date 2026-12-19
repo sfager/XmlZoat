@@ -3,6 +3,7 @@ using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
 using XmlZoat.Core.Types;
+using XmlZoat.Core.Types.Casting;
 
 namespace XmlZoat.Expressions.Runtime;
 
@@ -31,10 +32,19 @@ internal static class Sequences
                     return StringValue.Of(value);
                 case NodeKind.Namespace:
                     return StringValue.Of(value);
-                case NodeKind.Attribute when node.TypeCode != TypeCodes.UntypedAtomic:
+                case NodeKind.Element or NodeKind.Attribute when IsAtomicAnnotation(node.TypeCode):
+                    // A schema-validated node of simple type: its typed value is the string value cast to the annotated built-in type.
                     if (BuiltInTypes.Get(node.TypeCode) is AtomicType typed)
                     {
-                        return new StringValue(value, typed);
+                        if (AtomicCaster.TryCastString(value, typed, fromUntyped: true, CastContext.Default, out AtomicValue? cast, out _) && cast is not null)
+                        {
+                            return cast;
+                        }
+
+                        if (node.NodeKind == NodeKind.Attribute)
+                        {
+                            return new StringValue(value, typed);
+                        }
                     }
 
                     break;
@@ -45,6 +55,10 @@ internal static class Sequences
 
         throw ErrorCodes.CreateException(ErrorCodes.FOTY0012, "The item has no typed value.");
     }
+
+    private static bool IsAtomicAnnotation(int typeCode) =>
+        typeCode != TypeCodes.Untyped && typeCode != TypeCodes.UntypedAtomic && typeCode != TypeCodes.AnyType
+        && typeCode != TypeCodes.AnySimpleType && typeCode != TypeCodes.AnyAtomicType;
 
     /// <summary>Atomizes a sequence lazily.</summary>
     public static SequenceIterator Atomize(SequenceIterator source) => new AtomizingIterator(source);

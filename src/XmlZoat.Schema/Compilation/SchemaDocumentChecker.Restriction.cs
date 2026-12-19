@@ -80,7 +80,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
-                    NotSupported("xs:assert (Phase 7, slice 7)");
+                    ParseTypeAssertion(type, child);
                 }
                 else
                 {
@@ -397,7 +397,7 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (Is11 && child.Name == XsNs + "assert")
                 {
-                    NotSupported("xs:assert (Phase 7, slice 7)");
+                    ParseTypeAssertion(type, child);
                 }
                 else
                 {

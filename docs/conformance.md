@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 | 38857 | 553 | 553 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 40200 | 1414 | 1414 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 40470 | 1144 | 1144 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -805,3 +805,16 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known wrong verdicts.** Element Declarations Consistent is not checked for type tables (`wild078`, `wild079`, `wild081`), the conditional type substitutable rule for substitution group members (`cta0043`) is not checked, and `cta0021`, `cta0022` and `cta0024` need the instance's base URI, which the harness does not give the validator.
 
 **Result.** XSD 1.1: 40,200 of 41,614 pass (was 40,066); XSD 1.0 is unchanged. Known wrong verdicts: 126 and 275. The XSD 1.1 floor is 40,150.
+
+## Phase 7, slice 16: assertions
+
+`xs:assert` on complex types and the `xs:assertion` facet (XSD 1.1 Part 1 §3.13, Part 2 §4.3.13), on the same `SchemaXPath` as type alternatives. `$value` is declared in every assertion.
+
+- **Facet.** `$value` is the typed value of the simple type; for a list it is the sequence of item values. A QName, NOTATION or union-of-list value cannot be passed yet, so the instance is "not implemented" rather than guessed.
+- **`xs:assert`.** A type's assertions are those of its base types (base first) then its own, run when the element is complete. The context is the element and its whole subtree as a parentless tree whose root is annotated `xs:anyType`; descendants carry the built-in type code of their simple type, so `@min le @max` compares numbers. `$value` is the typed value for simple content, and the empty sequence otherwise. A subtree with a list, union, QName or NOTATION typed node, or a nilled element, makes the instance "not implemented". Attributes added by defaults are not in the tree. A dynamic error in a test is false.
+- **Core change.** Atomizing an element or attribute that carries a built-in atomic type annotation now casts its string value to that type (`Sequences.Atomize`); before, only ID, IDREF and ENTITY attributes did. Only schema-validated trees carry such annotations.
+- **Also.** A list item type or union member of `xs:anyAtomicType` is an error in 1.1 (`simple052`, `simple053`), and two element particles of one name must have alike type tables (`cta9009err`, `cta9010err`; the tests are compared as text).
+
+**Known wrong verdicts.** A wildcard matching a global element with a different type table (`wild078`, `wild079`, `wild081`) is not checked.
+
+**Result.** XSD 1.1: 40,470 of 41,614 pass (was 40,200); XSD 1.0 unchanged. Known wrong verdicts: 126 and 275. The XSD 1.1 floor is 40,420.
