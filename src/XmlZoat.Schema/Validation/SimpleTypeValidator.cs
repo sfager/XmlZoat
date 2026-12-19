@@ -187,6 +187,7 @@ internal sealed class SimpleTypeValidator
         for (SimpleTypeDefinition? step = type; step is not null && !step.IsBuiltIn; step = step.BaseType)
         {
             string? error = CheckStep(step.Facets, s, value, primitive, isQName, target, namespaces, ref unknown);
+            error ??= CheckAssertions(step.Facets, value is null ? null : new Item[] { value }, ref unknown);
             if (error is not null)
             {
                 return ValidationResult.Invalid(error);
@@ -502,6 +503,17 @@ internal sealed class SimpleTypeValidator
                     return ValidationResult.Invalid("The list is not one of the enumerated values.");
                 }
             }
+
+            if (f.AssertionTests.Count > 0)
+            {
+                string? assertionError = values.Exists(v => v is null)
+                    ? CheckAssertions(f, null, ref unknown)
+                    : CheckAssertions(f, values.ConvertAll(v => (Item)v!).ToArray(), ref unknown);
+                if (assertionError is not null)
+                {
+                    return ValidationResult.Invalid(assertionError);
+                }
+            }
         }
 
         return new ValidationResult(unknown ? ValidationOutcome.Unknown : ValidationOutcome.Valid);
@@ -572,8 +584,48 @@ internal sealed class SimpleTypeValidator
                     return ValidationResult.Invalid("'" + text + "' is not one of the enumerated values.");
                 }
             }
+
+            if (f.AssertionTests.Count > 0)
+            {
+                bool assertionUnknown = false;
+                string? assertionError = CheckAssertions(f, chosen.Value is null ? null : new Item[] { chosen.Value }, ref assertionUnknown);
+                if (assertionError is not null)
+                {
+                    return ValidationResult.Invalid(assertionError);
+                }
+
+                if (assertionUnknown)
+                {
+                    return new ValidationResult(ValidationOutcome.Unknown, null, chosen.Value);
+                }
+            }
         }
 
         return chosen;
+    }
+
+    /// <summary>Evaluates the <c>xs:assertion</c> facets of one step with <c>$value</c> bound (XSD 1.1 Part 2 §4.3.13); a null value or an engine gap leaves the result unknown.</summary>
+    private static string? CheckAssertions(FacetSet f, Item[]? value, ref bool unknown)
+    {
+        foreach (SchemaXPath test in f.AssertionTests)
+        {
+            if (value is null)
+            {
+                unknown = true;
+                return null;
+            }
+
+            bool holds = test.Test(null, value, out bool gap);
+            if (gap)
+            {
+                unknown = true;
+            }
+            else if (!holds)
+            {
+                return "The assertion failed.";
+            }
+        }
+
+        return null;
     }
 }

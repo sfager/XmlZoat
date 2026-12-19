@@ -160,6 +160,9 @@ internal sealed class ComplexTypeDefinition
 
     public List<AttributeUse> Attributes { get; } = new();
 
+    /// <summary>The <c>xs:assert</c> tests of this type itself, not those of its base types (XSD 1.1 Part 1 §3.4 {assertions}).</summary>
+    public List<SchemaXPath> Assertions { get; } = new();
+
     /// <summary>The complete attribute wildcard, or null.</summary>
     public Wildcard? AttributeWildcard { get; set; }
 

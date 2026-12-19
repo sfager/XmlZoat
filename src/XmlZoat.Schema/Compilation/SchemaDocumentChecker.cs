@@ -419,6 +419,11 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         RejectDirectNotation(list, item);
+        if (Is11 && item.IsBuiltIn && item.BuiltIn!.Code == TypeCodes.AnyAtomicType)
+        {
+            Error(list, "cos-st-restricts.2.1", "The item type of a list must not be xs:anyAtomicType.");
+        }
+
         if (item.Variety == TypeVariety.AnySimple)
         {
             Error(list, "cos-st-restricts.2.1", "The item type of a list must not be xs:anySimpleType.");
@@ -510,6 +515,11 @@ internal sealed partial class SchemaDocumentChecker
             if ((member.Final & DerivationSet.Union) != 0)
             {
                 Error(union, "cos-st-restricts.3.3", "The member type " + member.DisplayName + " is final for union.");
+            }
+
+            if (Is11 && member.IsBuiltIn && member.BuiltIn!.Code == TypeCodes.AnyAtomicType)
+            {
+                Error(union, "cos-st-restricts.3.1", "A member type of a union must not be xs:anyAtomicType.");
             }
         }
 
@@ -883,6 +893,15 @@ internal sealed partial class SchemaDocumentChecker
 
         private bool Is11 => _owner.Is11;
 
+        private void ParseAssertionFacet(XElement e)
+        {
+            _owner.CheckAnnotationOnly(e);
+            if (_owner.CompileAssertionTest(e, declareValue: true) is { } compiled)
+            {
+                _own.AssertionTests.Add(compiled);
+            }
+        }
+
         public void Apply(List<XElement> elements, XElement restriction)
         {
             _at = restriction;
@@ -902,8 +921,7 @@ internal sealed partial class SchemaDocumentChecker
                 {
                     _owner.CheckAttributes(e, "id", "test", "xpathDefaultNamespace");
                     _owner.CheckId(e);
-                    _own.Assertions++;
-                    _owner.NotSupported("xs:assertion facet (Phase 7, slice 7)");
+                    ParseAssertionFacet(e);
                     if (!applicable.Contains(name))
                     {
                         _owner.Error(e, "cos-applicable-facets", "xs:assertion does not apply here.");

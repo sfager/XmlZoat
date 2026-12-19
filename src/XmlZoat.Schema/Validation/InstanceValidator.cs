@@ -327,6 +327,9 @@ internal static class InstanceValidator
         // Identity constraints (XSD 1.1 Part 1 §3.11.4)
         // ----------------------------------------------------------------------------------------------------------
 
+        private bool Track => _schema.HasIdentityConstraints || _schema.HasAssertions;
+        private readonly Dictionary<XElement, ComplexTypeDefinition> _complexElements = new();
+        private readonly Dictionary<ComplexTypeDefinition, List<SchemaXPath>> _assertionCache = new();
         private readonly Dictionary<XElement, SimpleTypeDefinition> _elementTypes = new();
         private readonly Dictionary<XAttribute, SimpleTypeDefinition> _attributeTypes = new();
         private readonly HashSet<XElement> _nilled = new();
@@ -694,15 +697,142 @@ internal static class InstanceValidator
             }
         }
 
+        /// <summary>The <c>xs:assert</c> tests of <paramref name="type"/> and its base types, base first (XSD 1.1 Part 1 §3.4.2.3 {assertions}).</summary>
+        private List<SchemaXPath> AssertionsOf(ComplexTypeDefinition type)
+        {
+            if (_assertionCache.TryGetValue(type, out List<SchemaXPath>? cached))
+            {
+                return cached;
+            }
+
+            var chain = new List<ComplexTypeDefinition>();
+            for (ComplexTypeDefinition? t = type; t is not null && !t.IsAnyType; t = t.Base)
+            {
+                chain.Add(t);
+            }
+
+            var all = new List<SchemaXPath>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                all.AddRange(chain[i].Assertions);
+            }
+
+            _assertionCache[type] = all;
+            return all;
+        }
+
+        /// <summary>Evaluates the assertions of the element's complex type once the element is complete (XSD 1.1 Part 1 §3.4.4 cvc-assertion).</summary>
+        private ValidationResult? RunAssertions(XElement element, ComplexTypeDefinition type)
+        {
+            if (!_schema.HasAssertions)
+            {
+                return null;
+            }
+
+            List<SchemaXPath> tests = AssertionsOf(type);
+            if (tests.Count == 0)
+            {
+                return null;
+            }
+
+            // The root of the subtree is annotated xs:anyType whatever the element's type (XSD 1.1 Part 1 §3.13.4.1 Assertion Satisfied).
+            NodeItem? tree = SchemaXPath.FullTree(element, e => ReferenceEquals(e, element) ? TypeCodes.AnyType : ElementTypeCode(e), AttributeTypeCode);
+            if (tree is null)
+            {
+                return Unknown("An assertion needs a typed value the validator cannot annotate yet.");
+            }
+
+            Item[]? typedValue = Array.Empty<Item>();
+            if (_elementTypes.TryGetValue(element, out SimpleTypeDefinition? valueType))
+            {
+                AtomicValue? atomic = _simple.Validate(valueType, element.Value, new ElementNamespaces(element)).Value;
+                typedValue = atomic is null ? null : new Item[] { atomic };
+            }
+
+            bool unknown = false;
+            foreach (SchemaXPath test in tests)
+            {
+                if (test.UsesValue && typedValue is null)
+                {
+                    unknown = true;
+                    continue;
+                }
+
+                bool holds = test.Test(tree, typedValue, out bool gap);
+                if (gap)
+                {
+                    unknown = true;
+                }
+                else if (!holds)
+                {
+                    return ValidationResult.Invalid("An assertion of " + type.DisplayName + " is false for the element " + element.Name.LocalName + ".");
+                }
+            }
+
+            return unknown ? Unknown("An assertion could not be evaluated.") : null;
+        }
+
+        private int ElementTypeCode(XElement element)
+        {
+            if (_nilled.Contains(element))
+            {
+                return -1;
+            }
+
+            if (_elementTypes.TryGetValue(element, out SimpleTypeDefinition? simple))
+            {
+                return AnnotationCode(simple);
+            }
+
+            if (_complexElements.TryGetValue(element, out ComplexTypeDefinition? complex))
+            {
+                return complex.Content == ContentKind.Mixed ? TypeCodes.Untyped : TypeCodes.AnyType;
+            }
+
+            return TypeCodes.Untyped;
+        }
+
+        private int AttributeTypeCode(XAttribute attribute) =>
+            _attributeTypes.TryGetValue(attribute, out SimpleTypeDefinition? type) ? AnnotationCode(type) : TypeCodes.UntypedAtomic;
+
+        /// <summary>The built-in type code a node of <paramref name="type"/> carries, or -1 for list, union, QName and NOTATION types.</summary>
+        private static int AnnotationCode(SimpleTypeDefinition type)
+        {
+            if (type.Variety != TypeVariety.Atomic || type.NearestBuiltIn?.BuiltIn is not AtomicType builtIn)
+            {
+                return -1;
+            }
+
+            int primitive = type.Primitive?.BuiltIn?.Code ?? builtIn.Code;
+            return primitive is TypeCodes.QName or TypeCodes.Notation || builtIn.Code == TypeCodes.AnyAtomicType ? -1 : builtIn.Code;
+        }
+
+        /// <summary>Runs what needs the whole element: its type's assertions, then the identity constraints it declares.</summary>
+        private ValidationResult? CompleteElement(XElement element, ElementDeclaration? declaration, ComplexTypeDefinition? type)
+        {
+            ValidationResult? result = type is null ? null : RunAssertions(element, type);
+            if (result is { Outcome: ValidationOutcome.Invalid })
+            {
+                return result;
+            }
+
+            ValidationResult? constraints = declaration is { Constraints.Count: > 0 } ? RunConstraints(element, declaration) : null;
+            return constraints ?? result;
+        }
+
         private ValidationResult? EnterTyped(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
         {
-            if (_schema.HasIdentityConstraints)
+            if (Track)
             {
                 _assessed.Add(element);
                 SimpleTypeDefinition? valueType = simple ?? (complex is { Content: ContentKind.Simple } ? complex.SimpleContent : null);
                 if (valueType is not null)
                 {
                     _elementTypes[element] = valueType;
+                }
+                else if (complex is not null)
+                {
+                    _complexElements[element] = complex;
                 }
 
                 if (element.Attribute(Xsi + "nil") is { } nilValue && nilValue.Value.Trim() is "true" or "1")
@@ -713,10 +843,10 @@ internal static class InstanceValidator
 
             int depth = _frames.Count;
             ValidationResult? failure = EnterTypedCore(element, declaration, simple, complex);
-            if (failure is null && declaration is { Constraints.Count: > 0 } && _frames.Count == depth)
+            if (failure is null && _frames.Count == depth)
             {
                 // A leaf element is complete as soon as it is entered; an element with children completes when its frame ends.
-                return RunConstraints(element, declaration);
+                return CompleteElement(element, declaration, complex);
             }
 
             return failure;
@@ -825,7 +955,7 @@ internal static class InstanceValidator
         {
             if (wildcard.ProcessContents == ProcessContents.Skip)
             {
-                if (_schema.HasIdentityConstraints)
+                if (Track)
                 {
                     _skipped.Add(element);
                 }
@@ -869,7 +999,7 @@ internal static class InstanceValidator
                     return ValidationResult.Invalid("The element " + frame.Element.Name.LocalName + " is missing required content.");
                 }
 
-                return frame.Declaration is { Constraints.Count: > 0 } declared ? RunConstraints(frame.Element, declared) : null;
+                return CompleteElement(frame.Element, frame.Declaration, frame.Type);
             }
 
             frame.Next = node.NextNode;
@@ -1144,7 +1274,7 @@ internal static class InstanceValidator
                     seenRequired++;
                 }
 
-                if (_schema.HasIdentityConstraints)
+                if (Track)
                 {
                     _attributeTypes[a] = use.Declaration.Type;
                 }
@@ -1156,7 +1286,7 @@ internal static class InstanceValidator
                 }
             }
 
-            if (_schema.HasIdentityConstraints && uses is not null)
+            if (Track && uses is not null)
             {
                 foreach (AttributeUse u in uses)
                 {

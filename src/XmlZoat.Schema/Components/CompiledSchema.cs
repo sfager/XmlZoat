@@ -17,6 +17,9 @@ internal sealed class CompiledSchema
     /// <summary>Whether any attribute declaration is inheritable, so the validator tracks inherited attributes.</summary>
     public bool HasInheritable { get; set; }
 
+    /// <summary>Whether any complex type has an <c>xs:assert</c>, so the validator tracks types and builds trees.</summary>
+    public bool HasAssertions { get; set; }
+
     public void Add(AttributeDeclaration attribute) => _attributes[Key(attribute.TargetNamespace, attribute.Name)] = attribute;
 
     public AttributeDeclaration? FindAttribute(string ns, string local) => _attributes.TryGetValue(Key(ns, local), out AttributeDeclaration? a) ? a : null;

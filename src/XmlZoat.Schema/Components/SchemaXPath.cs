@@ -21,10 +21,17 @@ internal sealed class SchemaXPath
     private readonly CompiledExpression _compiled;
     private readonly int _valueSlot;
 
-    private SchemaXPath(CompiledExpression compiled, int valueSlot)
+    /// <summary>The source text, trimmed; two type tables are alike only when their tests have the same text.</summary>
+    public string Text { get; }
+
+    /// <summary>Whether the expression refers to <c>$value</c>, so it needs the typed value of the element.</summary>
+    public bool UsesValue => _valueSlot >= 0;
+
+    private SchemaXPath(CompiledExpression compiled, int valueSlot, string text)
     {
         _compiled = compiled;
         _valueSlot = valueSlot;
+        Text = text;
     }
 
     /// <summary>
@@ -56,7 +63,7 @@ internal sealed class SchemaXPath
                 slot = context.DeclareVariable(new XdmQName(string.Empty, "value"));
             }
 
-            return new SchemaXPath(XPathCompiler.Compile(xpath, context), slot);
+            return new SchemaXPath(XPathCompiler.Compile(xpath, context), slot, xpath.Trim());
         }
         catch (XmlZoatStaticException ex)
         {
@@ -103,6 +110,115 @@ internal sealed class SchemaXPath
             gap = true;
             return false;
         }
+    }
+
+    /// <summary>
+    /// The element with all its content as a parentless tree: the context of an <c>xs:assert</c> (XSD 1.1 Part 1 §3.13.4.1). The delegates give the
+    /// type code of an element or attribute, or a negative number for a type the tree cannot annotate, which makes the result null.
+    /// </summary>
+    public static NodeItem? FullTree(XElement root, Func<XElement, int> elementCode, Func<XAttribute, int> attributeCode)
+    {
+        var builder = new TreeBuilder(fragment: true, baseUri: string.IsNullOrEmpty(root.BaseUri) ? null : root.BaseUri);
+        XElement current = root;
+        XNode? next = root.FirstNode;
+        if (!StartElement(builder, root, root, elementCode, attributeCode))
+        {
+            return null;
+        }
+
+        while (true)
+        {
+            if (next is null)
+            {
+                builder.EndElement();
+                if (ReferenceEquals(current, root))
+                {
+                    break;
+                }
+
+                next = current.NextNode;
+                current = current.Parent!;
+                continue;
+            }
+
+            if (next is XElement child)
+            {
+                if (!StartElement(builder, child, root, elementCode, attributeCode))
+                {
+                    return null;
+                }
+
+                current = child;
+                next = child.FirstNode;
+            }
+            else
+            {
+                if (next is XText text)
+                {
+                    builder.Text(text.Value.AsSpan());
+                }
+
+                next = next.NextNode;
+            }
+        }
+
+        return NodeItem.Root(builder.Build());
+    }
+
+    private static bool StartElement(TreeBuilder builder, XElement element, XElement root, Func<XElement, int> elementCode, Func<XAttribute, int> attributeCode)
+    {
+        int code = elementCode(element);
+        if (code < 0)
+        {
+            return false;
+        }
+
+        string prefix = element.GetPrefixOfNamespace(element.Name.Namespace) ?? string.Empty;
+        builder.StartElement(NamePool.Shared.Allocate(element.Name.NamespaceName, element.Name.LocalName), prefix, code);
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        for (XElement? e = element; e is not null; e = ReferenceEquals(e, root) ? null : e.Parent)
+        {
+            foreach (XAttribute a in e.Attributes())
+            {
+                if (a.IsNamespaceDeclaration && declared.Add(a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName))
+                {
+                    builder.Namespace(a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName, a.Value);
+                }
+            }
+        }
+
+        if (ReferenceEquals(element, root))
+        {
+            for (XElement? e = root.Parent; e is not null; e = e.Parent)
+            {
+                foreach (XAttribute a in e.Attributes())
+                {
+                    if (a.IsNamespaceDeclaration && declared.Add(a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName))
+                    {
+                        builder.Namespace(a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName, a.Value);
+                    }
+                }
+            }
+        }
+
+        foreach (XAttribute a in element.Attributes())
+        {
+            if (a.IsNamespaceDeclaration)
+            {
+                continue;
+            }
+
+            int attributeType = attributeCode(a);
+            if (attributeType < 0)
+            {
+                return false;
+            }
+
+            string attributePrefix = a.Name.Namespace == XNamespace.None ? string.Empty : element.GetPrefixOfNamespace(a.Name.Namespace) ?? string.Empty;
+            builder.Attribute(NamePool.Shared.Allocate(a.Name.NamespaceName, a.Name.LocalName), attributePrefix, a.Value, attributeType);
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -128,6 +128,49 @@ internal sealed partial class SchemaDocumentChecker
         }
     }
 
+    /// <summary>Parses an <c>xs:assert</c> child of a complex type (XSD 1.1 Part 1 §3.13.2); its test sees the element as context.</summary>
+    private void ParseTypeAssertion(ComplexTypeDefinition type, XElement assert)
+    {
+        CheckAttributes(assert, "id", "test", "xpathDefaultNamespace");
+        CheckId(assert);
+        CheckAnnotationOnly(assert);
+
+        if (CompileAssertionTest(assert, declareValue: true) is { } compiled)
+        {
+            type.Assertions.Add(compiled);
+            Schema.HasAssertions = true;
+        }
+    }
+
+    /// <summary>
+    /// Compiles the <c>test</c> of an <c>xs:assertion</c> facet or <c>xs:assert</c> with <c>$value</c> declared when <paramref name="declareValue"/>
+    /// (XSD 1.1 Part 1 §3.13.2). A missing or invalid test is an error; an expression the engine cannot compile is "not implemented".
+    /// </summary>
+    private SchemaXPath? CompileAssertionTest(XElement assertion, bool declareValue)
+    {
+        string? test = (string?)assertion.Attribute("test");
+        if (test is null)
+        {
+            Error(assertion, "s4s-att-must-appear", "xs:" + assertion.Name.LocalName + " needs a test.");
+            return null;
+        }
+
+        SchemaXPath? compiled = SchemaXPath.Compile(test, assertion, XPathDefaultNamespace(assertion), declareValue, out string? xpathError, out bool gap);
+        if (compiled is null)
+        {
+            if (gap)
+            {
+                NotSupported("xs:" + assertion.Name.LocalName + " test the XPath engine cannot compile (" + xpathError + ")");
+            }
+            else
+            {
+                Error(assertion, "cos-assertion", "The test '" + test + "' is not valid XPath: " + xpathError);
+            }
+        }
+
+        return compiled;
+    }
+
     /// <summary>The default namespace of the unprefixed names of an XPath in <paramref name="holder"/> (<c>xpathDefaultNamespace</c>).</summary>
     private string XPathDefaultNamespace(XElement holder)
     {

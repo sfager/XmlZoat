@@ -51,9 +51,9 @@ public class SchemaCheckerTests
     }
 
     [Test]
-    public void Assertion_IsNotSupportedYet_NotGuessed()
+    public void AttributeTargetNamespace_IsNotSupportedYet_NotGuessed()
     {
-        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:assert test='true()'/></xs:complexType>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:attribute name='a' targetNamespace='urn:x'/></xs:complexType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
     }
@@ -61,7 +61,7 @@ public class SchemaCheckerTests
     [Test]
     public void AnErrorInASupportedComponent_WinsOverAnUnsupportedOne()
     {
-        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:assert test='true()'/></xs:complexType><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:attribute name='a' targetNamespace='urn:x'/></xs:complexType><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
     }
