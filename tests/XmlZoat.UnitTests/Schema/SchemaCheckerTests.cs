@@ -51,9 +51,9 @@ public class SchemaCheckerTests
     }
 
     [Test]
-    public void TypeAlternative_IsNotSupportedYet_NotGuessed()
+    public void Assertion_IsNotSupportedYet_NotGuessed()
     {
-        SchemaCheckResult result = Check("<xs:element name='c'><xs:alternative test='@a' type='xs:string'/></xs:element>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:assert test='true()'/></xs:complexType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
     }
@@ -61,7 +61,7 @@ public class SchemaCheckerTests
     [Test]
     public void AnErrorInASupportedComponent_WinsOverAnUnsupportedOne()
     {
-        SchemaCheckResult result = Check("<xs:element name='c'><xs:alternative test='@a' type='xs:string'/></xs:element><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
+        SchemaCheckResult result = Check("<xs:complexType name='c'><xs:assert test='true()'/></xs:complexType><xs:simpleType name='a'><xs:restriction base='t:absent'/></xs:simpleType>");
 
         Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
     }

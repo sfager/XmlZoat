@@ -1,4 +1,5 @@
 using System;
+using XmlZoat.Core.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -207,6 +208,34 @@ internal static class InstanceValidator
 
             SimpleTypeDefinition? simple = declaration.SimpleType;
             ComplexTypeDefinition? complex = declaration.ComplexType;
+            if (declaration.Alternatives.Count > 0 || declaration.DefaultAlternative is not null)
+            {
+                // Conditional type assignment: the first alternative whose test holds, else the default one (XSD 1.1 Part 1 §3.12.4).
+                TypeAlternative? chosen = declaration.DefaultAlternative;
+                _inheritedAttributes.TryGetValue(element.Parent ?? element, out List<XAttribute>? inheritedFromParent);
+                NodeItem tree = SchemaXPath.ShallowTree(element, element.Parent is null ? null : inheritedFromParent);
+                foreach (TypeAlternative alternative in declaration.Alternatives)
+                {
+                    bool holds = alternative.Test!.Test(tree, null, out bool gap);
+                    if (gap)
+                    {
+                        return Unknown("A type alternative test could not be evaluated.");
+                    }
+
+                    if (holds)
+                    {
+                        chosen = alternative;
+                        break;
+                    }
+                }
+
+                if (chosen is not null)
+                {
+                    simple = chosen.SimpleType;
+                    complex = chosen.ComplexType;
+                }
+            }
+
             if (element.Attribute(Xsi + "type") is { } xsiType)
             {
                 ValidationResult? failure = ResolveXsiType(element, xsiType.Value, out SimpleTypeDefinition? actualSimple, out ComplexTypeDefinition? actualComplex);
@@ -303,6 +332,44 @@ internal static class InstanceValidator
         private readonly HashSet<XElement> _nilled = new();
         private readonly HashSet<XElement> _assessed = new();
         private readonly HashSet<XElement> _skipped = new();
+        private readonly Dictionary<XElement, List<XAttribute>> _inheritedAttributes = new();
+
+        /// <summary>Records the attributes an element passes to its descendants: its own inheritable ones, and those it inherited that it does not override (XSD 1.1 Part 1 §3.2.1).</summary>
+        private void RecordInheritable(XElement element, List<AttributeUse>? uses)
+        {
+            List<XAttribute>? list = null;
+            if (uses is not null)
+            {
+                foreach (XAttribute a in element.Attributes())
+                {
+                    foreach (AttributeUse u in uses)
+                    {
+                        if (u.Inheritable && u.Declaration.Name == a.Name.LocalName && u.Declaration.TargetNamespace == a.Name.NamespaceName)
+                        {
+                            (list ??= new List<XAttribute>()).Add(a);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (element.Parent is { } parent && _inheritedAttributes.TryGetValue(parent, out List<XAttribute>? fromParent))
+            {
+                foreach (XAttribute a in fromParent)
+                {
+                    if (list is null || !list.Exists(o => o.Name == a.Name))
+                    {
+                        (list ??= new List<XAttribute>()).Add(a);
+                    }
+                }
+            }
+
+            if (list is not null)
+            {
+                _inheritedAttributes[element] = list;
+            }
+        }
+
         private readonly Dictionary<XElement, List<DefaultedAttribute>> _defaultedAttributes = new();
 
         private sealed class DefaultedAttribute
@@ -1106,6 +1173,11 @@ internal static class InstanceValidator
 
                     list.Add(new DefaultedAttribute(XName.Get(u.Declaration.Name, u.Declaration.TargetNamespace ?? string.Empty), u.Declaration.Type, value));
                 }
+            }
+
+            if (_schema.HasInheritable)
+            {
+                RecordInheritable(element, uses);
             }
 
             if (_duplicateId is not null)

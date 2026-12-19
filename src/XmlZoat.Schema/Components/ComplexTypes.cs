@@ -73,6 +73,9 @@ internal sealed class ModelGroup : Term
 /// <summary>An attribute declaration (XSD 1.1 Part 1 §3.2).</summary>
 internal sealed class AttributeDeclaration
 {
+    /// <summary>Whether descendant elements inherit the attribute for type alternative tests and assertions (XSD 1.1 Part 1 §3.2.1 {inheritable}).</summary>
+    public bool Inheritable { get; set; }
+
     public AttributeDeclaration(string name, string targetNamespace, SimpleTypeDefinition type)
     {
         Name = name;
@@ -105,6 +108,9 @@ internal sealed class AttributeUse
     public AttributeDeclaration Declaration { get; }
 
     public AttributeUseKind Kind { get; }
+
+    /// <summary>Whether descendants inherit the attribute: the use's own setting wins over the declaration's (XSD 1.1 Part 1 §3.5 {inheritable}).</summary>
+    public bool Inheritable { get; init; }
 
     /// <summary>The use's <c>default</c> if it has one, else the declaration's.</summary>
     public string? Default { get; }
@@ -211,6 +217,12 @@ internal sealed class ElementDeclaration : Term
 
     /// <summary>The identity constraints declared on the element.</summary>
     public List<IdentityConstraint> Constraints { get; } = new();
+
+    /// <summary>The type table of an element with <c>xs:alternative</c> children, in order (XSD 1.1).</summary>
+    public List<TypeAlternative> Alternatives { get; } = new();
+
+    /// <summary>The type used when no alternative with a test holds and the table has a default alternative.</summary>
+    public TypeAlternative? DefaultAlternative { get; set; }
 
     /// <summary>The heads of the substitution groups this global element belongs to directly (<c>substitutionGroup</c>).</summary>
     public List<ElementDeclaration> Heads { get; } = new();
