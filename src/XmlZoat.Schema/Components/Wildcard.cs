@@ -240,3 +240,24 @@ internal sealed class Wildcard : Term
         return true;
     }
 }
+
+/// <summary>How the wildcard of an open content may be interleaved with the content model (XSD 1.1 Part 1 §3.4.1).</summary>
+internal enum OpenContentMode : byte
+{
+    Interleave,
+    Suffix,
+}
+
+/// <summary>The open content of a complex type: a mode and a wildcard (XSD 1.1 Part 1 §3.4.1 {open content}).</summary>
+internal sealed class OpenContent
+{
+    public OpenContent(OpenContentMode mode, Wildcard wildcard)
+    {
+        Mode = mode;
+        Wildcard = wildcard;
+    }
+
+    public OpenContentMode Mode { get; }
+
+    public Wildcard Wildcard { get; }
+}

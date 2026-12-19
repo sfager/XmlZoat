@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 | 38857 | 553 | 553 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 39926 | 1688 | 1688 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 40066 | 1548 | 1548 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -787,3 +787,11 @@ XSD 1.1 `notNamespace` is a "not" namespace constraint; `notQName` is a set of d
 A type reference on an element or attribute that names no component is now an error (`src-resolve`); it used to be tolerated, which made `over026` and `idB005` wrong.
 
 **Result.** XSD 1.0: 38,857 of 39,410 pass (was 38,855); XSD 1.1: 39,926 of 41,614 (was 39,850). Known wrong verdicts: 126 and 268. The XSD 1.1 floor is 39,880.
+
+## Phase 7, slice 14: open content
+
+`xs:openContent` and `xs:defaultOpenContent` (XSD 1.1 Part 1 §3.4.2, §3.4.6). A complex type has an optional `Open` (mode and wildcard). It comes from the explicit `xs:openContent` (`mode="none"` removes it) or, failing that, from the schema document's `defaultOpenContent` when the type has content or the default has `appliesToEmpty`; a type declared in an `xs:override` sees the overridden document's default. An extension's open content is the union of its own and its base's, and it is an error to extend interleave open content with a suffix one. A restriction's open content must be a subset of its base's; the suffix-to-interleave rule is waived when the restriction has an empty particle. A restriction that adds open content to a type with none, or restricts a type that has some, is "not implemented" (the content-model comparison does not model open content).
+
+Instance validation: a child the content model does not accept, but the open wildcard allows, is open content. Regular particles take precedence, so overlap between the model and the wildcard is not an error. In suffix mode open content is accepted only once the model is complete, and no model element may follow it.
+
+**Result.** XSD 1.1: 40,066 of 41,614 pass (was 39,926); XSD 1.0 is unchanged. Known wrong verdicts: 126 and 268. The XSD 1.1 floor is 40,020.

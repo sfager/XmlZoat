@@ -57,9 +57,10 @@ internal sealed partial class SchemaDocumentChecker
             i = 1;
         }
 
+        XElement? openElement = null;
         if (Is11 && i < derivedChildren.Count && derivedChildren[i].Name == XsNs + "openContent")
         {
-            NotSupported("xs:openContent (Phase 7, slice 7)");
+            openElement = derivedChildren[i];
             i++;
         }
 
@@ -108,6 +109,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         SetContent(type, own, mixed);
+        type.Open = EffectiveOpenContent(derivation, openElement, type);
         type.AttributeWildcard = wildcard;
         type.Attributes.AddRange(uses.Where(u => u.Kind != AttributeUseKind.Prohibited));
         FinishComplexType(type, content);
@@ -117,6 +119,13 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         CheckAttributeRestriction(derivation, ownUses, wildcard, complexBase);
+        CheckOpenContentRestriction(derivation, type.Open, complexBase.Open, type.Particle is null || ContentModel.Build(type.Particle) is CmEmpty ? ContentKind.Empty : type.Content);
+        if (complexBase.Open is not null)
+        {
+            NotSupported("restriction of a type with open content (Phase 7)");
+            return;
+        }
+
         Particle? derivedParticle = type.Particle;
         ContentKind derivedKind = type.Content;
         _deferred.Add(() => CheckContentRestriction(derivation, derivedKind, derivedParticle, complexBase));
