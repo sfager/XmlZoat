@@ -11,7 +11,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
 | W3C XML Schema | 1.0 | 38857 | 553 | 553 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 40066 | 1548 | 1548 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 40200 | 1414 | 1414 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -795,3 +795,13 @@ A type reference on an element or attribute that names no component is now an er
 Instance validation: a child the content model does not accept, but the open wildcard allows, is open content. Regular particles take precedence, so overlap between the model and the wildcard is not an error. In suffix mode open content is accepted only once the model is complete, and no model element may follow it.
 
 **Result.** XSD 1.1: 40,066 of 41,614 pass (was 39,926); XSD 1.0 is unchanged. Known wrong verdicts: 126 and 268. The XSD 1.1 floor is 40,020.
+
+## Phase 7, slice 15: type alternatives
+
+`xs:alternative` (XSD 1.1 Part 1 §3.12). The tests are XPath 2.0, compiled once by `SchemaXPath` on the shared expression engine (`XmlZoat.Expressions`; the schema layer already sits above it) against the in-scope namespaces of the `xs:alternative` and its `xpathDefaultNamespace`. A static error makes the schema invalid; a compile failure that is not an XPath static error is "not implemented". Each alternative's type must derive from the declared type (`xs:error` derives from everything), and only the last alternative may omit `test`.
+
+At validation, when an element is entered, the first alternative whose test holds gives its type, else the default alternative, else the declared type. `xsi:type` is then checked against that type. The tree a test sees is the element and its attributes without children, as a parentless element annotated `xs:untyped`, with its base URI; a dynamic error in a test counts as false, and any other failure leaves the instance undecided. Inheritable attributes (`inheritable` on a declaration, overridden by the use; a non-inheritable attribute does not hide an inherited one) are added to the tree when the element does not carry one itself. A restriction must keep a use's inheritability, and `inheritable` must be a boolean.
+
+**Known wrong verdicts.** Element Declarations Consistent is not checked for type tables (`wild078`, `wild079`, `wild081`), the conditional type substitutable rule for substitution group members (`cta0043`) is not checked, and `cta0021`, `cta0022` and `cta0024` need the instance's base URI, which the harness does not give the validator.
+
+**Result.** XSD 1.1: 40,200 of 41,614 pass (was 40,066); XSD 1.0 is unchanged. Known wrong verdicts: 126 and 275. The XSD 1.1 floor is 40,150.

@@ -90,6 +90,14 @@ internal sealed partial class SchemaDocumentChecker
         return CheckVisible(scope, qname, ns);
     }
 
+    private void CheckInheritableValue(XElement attribute)
+    {
+        if (Is11 && attribute.Attribute("inheritable") is { } value && !TryParseBoolean(value.Value, out _))
+        {
+            Error(attribute, "s4s-att-invalid-value", "'" + value.Value + "' is not a boolean.");
+        }
+    }
+
     private static bool TryParseBoolean(string value, out bool result)
     {
         switch (value.Trim())
@@ -251,6 +259,7 @@ internal sealed partial class SchemaDocumentChecker
             : new List<ElementDeclaration>();
 
         XElement? typeChild = null;
+        var alternativeElements = new List<XElement>();
         bool first = true;
         foreach (XElement child in element.Elements())
         {
@@ -268,8 +277,7 @@ internal sealed partial class SchemaDocumentChecker
             }
             else if (Is11 && child.Name == XsNs + "alternative")
             {
-                decl.IsSupported = false;
-                NotSupported("type alternatives (Phase 7, slice 11)");
+                alternativeElements.Add(child);
             }
             else
             {
@@ -322,6 +330,17 @@ internal sealed partial class SchemaDocumentChecker
         if (decl.SimpleType is null && decl.ComplexType is null)
         {
             decl.IsSupported = false;
+        }
+
+        if (alternativeElements.Count > 0)
+        {
+            if (heads.Count > 0 && typeText is null && typeChild is null)
+            {
+                NotSupported("type alternatives on a substitution group member that takes its head's type table (Phase 7)");
+                decl.IsSupported = false;
+            }
+
+            ParseAlternatives(decl, element, alternativeElements);
         }
 
         string? defaultValue = (string?)element.Attribute("default");
@@ -1039,11 +1058,18 @@ internal sealed partial class SchemaDocumentChecker
             return null;
         }
 
+        CheckInheritableValue(attribute);
         var decl = new AttributeDeclaration(name, ns, type)
         {
             Default = (string?)attribute.Attribute("default"),
             Fixed = (string?)attribute.Attribute("fixed"),
+            Inheritable = Is11 && TryParseBoolean((string?)attribute.Attribute("inheritable") ?? "false", out bool inheritable) && inheritable,
         };
+        if (decl.Inheritable)
+        {
+            Schema.HasInheritable = true;
+        }
+
         CheckAttributeValueConstraints(attribute, decl.Type, decl.Default, decl.Fixed);
         return decl;
     }
@@ -1208,7 +1234,14 @@ internal sealed partial class SchemaDocumentChecker
             Error(attribute, "src-attribute.2", "An attribute with a default must have use 'optional'.");
         }
 
-        return new AttributeUse(decl, kind, defaultValue ?? decl.Default, fixedValue ?? decl.Fixed);
+        CheckInheritableValue(attribute);
+        bool useInheritable = attribute.Attribute("ref") is not null && attribute.Attribute("inheritable") is { } inheritableAttribute && TryParseBoolean(inheritableAttribute.Value, out bool declared) ? declared : decl.Inheritable;
+        if (useInheritable)
+        {
+            Schema.HasInheritable = true;
+        }
+
+        return new AttributeUse(decl, kind, defaultValue ?? decl.Default, fixedValue ?? decl.Fixed) { Inheritable = useInheritable };
     }
 
     private List<AttributeUse>? BuildAttributeGroup(XElement declaration)

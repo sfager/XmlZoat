@@ -162,6 +162,11 @@ internal sealed partial class SchemaDocumentChecker
                     Error(at, "derivation-ok-restriction.2.1.1", "The attribute '" + use.Declaration.Name + "' is required in the base type.");
                 }
 
+                if (use.Inheritable != original.Inheritable)
+                {
+                    Error(at, "derivation-ok-restriction.2.1.3", "The attribute '" + use.Declaration.Name + "' differs from the base type's in its inheritability.");
+                }
+
                 if (!use.Declaration.Type.IsValidlyDerivedFrom(original.Declaration.Type))
                 {
                     Error(at, "derivation-ok-restriction.2.1.3", "The type of the attribute '" + use.Declaration.Name + "' is not derived from the base type's.");
@@ -367,6 +372,8 @@ internal sealed partial class SchemaDocumentChecker
 
         if (complexBase.Content != ContentKind.Simple)
         {
+            type.Base = complexBase;
+            type.DerivedBy = ComplexDerivation.Restriction;
             NotSupported("xs:simpleContent restriction of a mixed type (Phase 7)");
             return;
         }

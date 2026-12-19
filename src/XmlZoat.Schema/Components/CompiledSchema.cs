@@ -14,6 +14,9 @@ internal sealed class CompiledSchema
     /// <summary>Whether any element declares an identity constraint, so the validator must track field types.</summary>
     public bool HasIdentityConstraints { get; set; }
 
+    /// <summary>Whether any attribute declaration is inheritable, so the validator tracks inherited attributes.</summary>
+    public bool HasInheritable { get; set; }
+
     public void Add(AttributeDeclaration attribute) => _attributes[Key(attribute.TargetNamespace, attribute.Name)] = attribute;
 
     public AttributeDeclaration? FindAttribute(string ns, string local) => _attributes.TryGetValue(Key(ns, local), out AttributeDeclaration? a) ? a : null;
