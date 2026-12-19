@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
 | XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 37241 | 2169 | 2169 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 37934 | 3680 | 3680 | 2026-12-18 |
+| W3C XML Schema | 1.0 | 37602 | 1808 | 1808 | 2026-12-18 |
+| W3C XML Schema | 1.1 | 38348 | 3266 | 3266 | 2026-12-18 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -743,3 +743,17 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 **Still "not implemented".** Substitution groups (an abstract head's members), identity constraints, type alternatives.
 
 **Result.** XSD 1.0: 37,241 of 39,410 pass (was 37,052); XSD 1.1: 37,934 of 41,614 (was 37,724). Known wrong verdicts: 120 and 244. The `SuiteTests` floors are 37,200 and 37,890.
+
+## Phase 7, slice 9: substitution groups
+
+A global element may name a head in `substitutionGroup` (XSD 1.0 one name, XSD 1.1 a list; XSD 1.1 Part 1 §3.3.2). The head is filled in first, so a cycle through the heads is an error (`e-props-correct.3`); an element with no type takes its head's. `ComputeSubstitutionGroups` checks each member's type against its head's, honouring the head's `final` (`e-props-correct.4`, `TypeDerivation.Check` with `useTypeBlock` off), and then gives every head its `Members`: every element that reaches it through any chain of heads, unless the head's `block` has `substitution`, or its `extension` or `restriction` forbids the member's type (with the head type's own `block`) (§3.3.6).
+
+**Content models.** An element particle accepts its own name and its members' (`ElementDeclaration.Matches`), the matcher finds the member's declaration to validate against, Unique Particle Attribution compares the whole name sets, and the restriction check compares by them too. An abstract head is never itself valid in an instance, but its members are. The "restriction in a schema with substitution groups" caveat from slice 7a is gone.
+
+**TypeDerivation** now holds "Type Derivation OK" for both `xsi:type` and substitution. A complex type with simple content stands for the simple type it extends or restricts; for `xs:anyType`, a blocked `restriction` rules out every simple type.
+
+**Missing head.** A head that no document declares is not an error until used, as for a missing type (`missing001`): the element is just left unmodelled.
+
+**Known wrong verdicts.** `stZ047` and `stZ055` report `e-props-correct.4` because the member's type restricts simple content, which is not modelled yet (it will be "not implemented" once it is).
+
+**Result.** XSD 1.0: 37,602 of 39,410 pass (was 37,241); XSD 1.1: 38,348 of 41,614 (was 37,934). Known wrong verdicts: 123 and 263. The `SuiteTests` floors are 37,550 and 38,300.

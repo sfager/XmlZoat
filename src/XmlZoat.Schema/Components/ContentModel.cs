@@ -255,7 +255,7 @@ internal static class ContentModel
         switch (node)
         {
             case CmElement element:
-                return element.Declaration.Name == local && element.Declaration.TargetNamespace == ns ? element : null;
+                return element.Declaration.Matches(ns, local) ? element : null;
             case CmWildcard w:
                 if (wildcard is null && w.Wildcard.Allows(ns))
                 {
@@ -422,7 +422,7 @@ internal static class ContentModel
     /// <summary>Whether a particle consumes an element named <paramref name="local"/> in <paramref name="ns"/>.</summary>
     private static bool Accepts(CmParticle particle, string ns, string local) => particle switch
     {
-        CmElement e => e.Declaration.Name == local && e.Declaration.TargetNamespace == ns,
+        CmElement e => e.Declaration.Matches(ns, local),
         CmWildcard w => w.Wildcard.Allows(ns),
         _ => false,
     };
@@ -516,7 +516,15 @@ internal static class ContentModel
     {
         if (a is CmElement ea && b is CmElement eb)
         {
-            return ea.Declaration.Name == eb.Declaration.Name && ea.Declaration.TargetNamespace == eb.Declaration.TargetNamespace ? ea.Declaration.Name : null;
+            foreach (ElementDeclaration x in Names(ea.Declaration))
+            {
+                if (eb.Declaration.Matches(x.TargetNamespace, x.Name))
+                {
+                    return x.Name;
+                }
+            }
+
+            return null;
         }
 
         if (a is CmWildcard wa && b is CmWildcard wb)
@@ -526,7 +534,25 @@ internal static class ContentModel
 
         CmElement element = a as CmElement ?? (CmElement)b;
         CmWildcard wildcard = a as CmWildcard ?? (CmWildcard)b;
-        return wildcard.Wildcard.Allows(element.Declaration.TargetNamespace) ? element.Declaration.Name : null;
+        foreach (ElementDeclaration x in Names(element.Declaration))
+        {
+            if (wildcard.Wildcard.Allows(x.TargetNamespace))
+            {
+                return x.Name;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The declaration and its substitution group members.</summary>
+    private static IEnumerable<ElementDeclaration> Names(ElementDeclaration declaration)
+    {
+        yield return declaration;
+        foreach (ElementDeclaration member in declaration.Members)
+        {
+            yield return member;
+        }
     }
 
     private static string KeyOf(ContentModelNode node)
@@ -624,7 +650,10 @@ internal static class ContentModel
                 symbols.Clear();
                 if (particle is CmElement element)
                 {
-                    symbols.Add(new KeyValuePair<string, string>(element.Declaration.TargetNamespace, element.Declaration.Name));
+                    foreach (ElementDeclaration named in Names(element.Declaration))
+                    {
+                        symbols.Add(new KeyValuePair<string, string>(named.TargetNamespace, named.Name));
+                    }
                 }
                 else
                 {

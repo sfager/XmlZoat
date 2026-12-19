@@ -206,6 +206,34 @@ internal sealed class ElementDeclaration : Term
 
     public bool Nillable { get; set; }
 
+    /// <summary>The heads of the substitution groups this global element belongs to directly (<c>substitutionGroup</c>).</summary>
+    public List<ElementDeclaration> Heads { get; } = new();
+
+    /// <summary>Every element that may stand for this one in a content model, through any chain of heads, honouring <c>block</c>.</summary>
+    public List<ElementDeclaration> Members { get; } = new();
+
+    /// <summary>The <c>final</c> tokens of a global element (<c>extension</c>, <c>restriction</c>).</summary>
+    public HashSet<string> Final { get; } = new(System.StringComparer.Ordinal);
+
+    /// <summary>Whether an element named <paramref name="local"/> in <paramref name="ns"/> may appear where this declaration is expected.</summary>
+    public bool Matches(string ns, string local)
+    {
+        if (Name == local && TargetNamespace == ns)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < Members.Count; i++)
+        {
+            if (Members[i].Name == local && Members[i].TargetNamespace == ns)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The <c>block</c> tokens in effect (<c>extension</c>, <c>restriction</c>, <c>substitution</c>).</summary>
     public HashSet<string> Block { get; } = new(System.StringComparer.Ordinal);
 }

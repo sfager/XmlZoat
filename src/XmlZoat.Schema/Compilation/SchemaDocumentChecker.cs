@@ -39,7 +39,6 @@ internal sealed partial class SchemaDocumentChecker
 
     private bool _usesConditionalInclusion;
 
-    private bool _usesSubstitutionGroups;
 
     /// <summary>The components instance validation needs; complete only when the schema is valid and fully supported.</summary>
     public CompiledSchema Schema { get; } = new();

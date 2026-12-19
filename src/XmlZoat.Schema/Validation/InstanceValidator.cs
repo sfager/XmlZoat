@@ -280,58 +280,13 @@ internal static class InstanceValidator
         /// <summary>Whether the type named by <c>xsi:type</c> may stand in for the declared type (XSD 1.1 Part 1 §3.3.4.3 "Type Derivation OK"); null if so.</summary>
         private static string? CheckSubstitutable(ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex, SimpleTypeDefinition? actualSimple, ComplexTypeDefinition? actualComplex)
         {
-            HashSet<string>? block = declaration?.Block;
             if (actualComplex is { IsAbstract: true })
             {
                 return "The type " + actualComplex.DisplayName + " named by xsi:type is abstract.";
             }
 
-            if (complex is not null)
-            {
-                if (complex.IsAnyType)
-                {
-                    return null;
-                }
-
-                if (actualComplex is null)
-                {
-                    return "xsi:type names a simple type, but the element has complex type " + complex.DisplayName + ".";
-                }
-
-                for (ComplexTypeDefinition? t = actualComplex; t is not null; t = t.Base)
-                {
-                    if (ReferenceEquals(t, complex))
-                    {
-                        return null;
-                    }
-
-                    ComplexTypeDefinition? parent = t.Base;
-                    if (parent is null)
-                    {
-                        break;
-                    }
-
-                    bool extension = t.DerivedBy == ComplexDerivation.Extension;
-                    if ((block is not null && block.Contains(extension ? "extension" : "restriction")) || (complex.Block & (extension ? DerivationSet.Extension : DerivationSet.Restriction)) != 0)
-                    {
-                        return "The derivation of " + actualComplex.DisplayName + " from " + complex.DisplayName + " is blocked.";
-                    }
-                }
-
-                return "The type " + actualComplex.DisplayName + " named by xsi:type is not derived from " + complex.DisplayName + ".";
-            }
-
-            if (simple is null || actualSimple is null)
-            {
-                return "xsi:type does not name a simple type, which the element's declared type needs.";
-            }
-
-            if (!actualSimple.IsValidlyDerivedFrom(simple))
-            {
-                return "The type named by xsi:type is not derived from the declared type.";
-            }
-
-            return block is not null && block.Contains("restriction") && !ReferenceEquals(actualSimple, simple) ? "The restriction of the declared type is blocked." : null;
+            string? reason = TypeDerivation.Check(simple, complex, actualSimple, actualComplex, declaration?.Block, useTypeBlock: true);
+            return reason is null ? null : "xsi:type: " + reason + ".";
         }
 
         private ValidationResult? EnterTyped(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
@@ -492,7 +447,19 @@ internal static class InstanceValidator
                     return Unknown("The content model of " + frame.Element.Name.LocalName + " is too ambiguous to follow.");
                 }
 
-                return match is CmElement declared ? Enter(child, declared.Declaration) : EnterWildcard(child, ((CmWildcard)match).Wildcard);
+                if (match is CmElement declared)
+                {
+                    ElementDeclaration actual = declared.Declaration;
+                    if (actual.Name != child.Name.LocalName || actual.TargetNamespace != child.Name.NamespaceName)
+                    {
+                        // A member of the substitution group stands in for the declared head.
+                        actual = _schema.FindElement(child.Name.NamespaceName, child.Name.LocalName) ?? actual;
+                    }
+
+                    return Enter(child, actual);
+                }
+
+                return EnterWildcard(child, ((CmWildcard)match).Wildcard);
             }
 
             if (node is XText text && frame.Type.Content == ContentKind.ElementOnly && !IsWhitespace(text.Value))
