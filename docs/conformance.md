@@ -899,3 +899,16 @@ A redefined `xs:group` or `xs:attributeGroup` that does not refer to itself used
 **Not covered.** `schU3.i`, `schU4.i` and `schU5.i` are instance tests whose schema is now correctly found invalid, and they still report "not implemented" because the instance harness does not decide an invalid schema. The 10 or so tests of `xs:redefine` whose document cannot be read stay undecided (slice 6).
 
 **Result.** XSD 1.1: 40,939 of 41,614 pass (was 40,896 on `develop`); XSD 1.0: 39,089 of 39,410 (was 39,047). Wrong verdicts: 273 in XSD 1.1 (unchanged) and 127 in XSD 1.0 (was 126, the `schL5` above). The floors in `SuiteTests` are now 39,080 (XSD 1.0) and 40,930 (XSD 1.1). Measured on net8.0 only.
+
+## Phase 7, slice 22: extension that involves an `xs:all` group
+
+A complex content extension whose base or extension content is an `xs:all` group used to report "not implemented". It follows XSD 1.1 Part 1 §3.4.2.3.3 clause 4.2.3 and XSD 1.0 Part 1 §3.8.6 (All Group Limited).
+
+- **XSD 1.1, `xs:all` extends `xs:all`.** The two groups combine into one `xs:all` with the base's particles followed by the extension's, and the extension's `minOccurs` and `maxOccurs` 1 (clause 4.2.3.2). The names of the two groups must not overlap: elements, substitution group members and wildcards are all compared, so `all302`, `all303` and `all305` are invalid. The check is deferred until substitution groups are computed.
+- **Mixed.** The existing rule that both types are mixed or both are element-only still applies.
+- **Any other mix is invalid.** An `xs:all` cannot sit inside the sequence that an extension otherwise makes, so a sequence extending an `xs:all`, an `xs:all` extending a sequence and, in XSD 1.0, an `xs:all` extending an `xs:all` are all errors (cos-all-limited).
+- **Empty groups.** A base group with no particles counts as empty content (§3.4.2.3.3 "explicit content is empty"). A mixed base with empty content has an empty sequence as its particle, so an `xs:all` extension of it is invalid (`all308`, which the suite marks invalid; the test's own comment says Saxon accepts it).
+
+**Inferred, not read.** The spec fetch could only quote 125 characters per passage, so the clause text is partly paraphrased. Two details come from the tests, not the text: that the base's and the extension's `minOccurs` must be equal (`all313` is invalid, `all314` valid, with 1 and 0 against 0 and 0), and that `maxOccurs` must be 1 on both. Whether an extension with a smaller `minOccurs` than the base, or the reverse, is valid in other cases, I have not established.
+
+**Result.** XSD 1.1: 40,994 of 41,614 pass (was 40,939); XSD 1.0: 39,102 of 39,410 (was 39,089). No test that passed before fails now, and the wrong verdicts are unchanged (273 in XSD 1.1, 127 in XSD 1.0). No test reports "extension involving an xs:all group" any more. The floors in `SuiteTests` are now 39,095 (XSD 1.0) and 40,985 (XSD 1.1). Measured on net8.0 only.
