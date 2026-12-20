@@ -25,7 +25,6 @@ internal sealed partial class SchemaDocumentChecker
 {
     private const string Xs = "http://www.w3.org/2001/XMLSchema";
     private static readonly XNamespace XsNs = Xs;
-    private static readonly XNamespace VersioningNs = "http://www.w3.org/2007/XMLSchema-versioning";
     private static readonly Regex IntegerLexical = new("^[+-]?[0-9]+$", RegexOptions.CultureInvariant);
 
     private readonly XsdVersion _version;
@@ -37,7 +36,6 @@ internal sealed partial class SchemaDocumentChecker
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
 
 
-    private bool _usesConditionalInclusion;
 
 
     /// <summary>The components instance validation needs; complete only when the schema is valid and fully supported.</summary>
@@ -67,7 +65,7 @@ internal sealed partial class SchemaDocumentChecker
     {
         CheckSchemaSet(roots);
 
-        SchemaCheckOutcome outcome = _usesConditionalInclusion ? SchemaCheckOutcome.NotSupported : _errors.Count > 0 ? SchemaCheckOutcome.Invalid : _unsupported.Count > 0 ? SchemaCheckOutcome.NotSupported : SchemaCheckOutcome.Valid;
+        SchemaCheckOutcome outcome = _errors.Count > 0 ? SchemaCheckOutcome.Invalid : _unsupported.Count > 0 ? SchemaCheckOutcome.NotSupported : SchemaCheckOutcome.Valid;
         return new SchemaCheckResult(outcome, _errors, _unsupported, outcome == SchemaCheckOutcome.Valid ? Schema : null);
     }
 

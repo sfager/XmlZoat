@@ -840,3 +840,16 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known gaps.** Hints with a non-`file:` URI are not fetched (nothing is fetched without a resolver that allows it), and one strict-wildcard test (`A schema location hint may decide this element`) is still undecided.
 
 **Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
+
+## Phase 7, slice 20: conditional inclusion (`vc:` attributes)
+
+XSD 1.1 Part 1 §4.2.2. `ConditionalInclusion.Apply` runs at the start of `RegisterDocument`, so it is the first pre-processing step of every schema document (the primary documents, includes, imports, redefines and overrides). A document of the caller's that uses the versioning namespace is copied first, so the caller's `XDocument` is not changed.
+
+- **Version.** The processor's version V is 1.1 for an XSD 1.1 check and 1.0 for an XSD 1.0 check. The suite expects this (`vc001`: an `xs:assert` under `vc:minVersion="1.1"` is ignored in 1.0). `vc:minVersion` is inclusive, `vc:maxVersion` exclusive.
+- **Lists.** `vc:typeAvailable` and `vc:facetAvailable` remove the element if any listed name is unknown; `vc:typeUnavailable` and `vc:facetUnavailable` remove it only if every listed name is known, so an empty `Unavailable` list always removes it. Prefixes resolve in the scope of the element that carries the attribute.
+- **Known names.** Types are the built-in types of the version (so `xs:error`, `xs:dateTimeStamp` and the two duration types are XSD 1.1 only, and `xs:precisionDecimal` is left out of XSD 1.0), plus `xs:anyType`. A type in any other namespace is never known. Facets are the twelve of XSD 1.0, plus `xs:assertion` and `xs:explicitTimezone` in XSD 1.1.
+- **Root.** If the `xs:schema` element's own condition fails it keeps only `targetNamespace`, `vc:minVersion` and `vc:maxVersion`, and loses its children.
+- **Errors.** In XSD 1.1 a malformed value (not an `xs:decimal`, or a list that is not QNames in scope) is a schema error; the element stays. XSD 1.0 does not detect it (`vc902`, `vc903`) and leaves the element in place. Retained elements keep their `vc:` attributes.
+- **Unverified.** The spec does not say which types and facets a processor "automatically knows", so the lists above follow the suite's tests and the datatypes this library implements. Unknown `vc:` attributes are ignored.
+
+**Result.** XSD 1.1: 40,745 of 41,614 pass (was 40,683); XSD 1.0: 39,047 of 39,410 (was 39,032). No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). The 8 `VC-saxonica` tests left in XSD 1.1 now fail on a different gap, assertions that need typed values the validator cannot annotate yet. The floors in `SuiteTests` are now 39,000 (XSD 1.0) and 40,695 (XSD 1.1).
