@@ -726,7 +726,7 @@ internal static class ContentModel
     /// wildcard stands for the names the other model mentions in its namespaces and one name nothing declares.
     /// <paramref name="pair"/> sees the particle each model uses for a name and may return a reason the pair is not a restriction.
     /// </summary>
-    public static RestrictionResult CheckRestriction(ContentModelNode derived, ContentModelNode baseModel, Func<CmParticle, CmParticle, string?> pair, out string? reason)
+    public static RestrictionResult CheckRestriction(ContentModelNode derived, ContentModelNode baseModel, Func<CmParticle, CmParticle, string?> pair, out string? reason, CmWildcard? derivedInterleave = null, CmWildcard? baseInterleave = null)
     {
         const int Limit = 400;
         const int KeyBudget = 200000;
@@ -752,6 +752,16 @@ internal static class ContentModel
             firstBase.Clear();
             CollectFirst(state.Key, firstDerived);
             CollectFirst(state.Value, firstBase);
+            if (derivedInterleave is not null)
+            {
+                firstDerived.Add(derivedInterleave);
+            }
+
+            if (baseInterleave is not null)
+            {
+                firstBase.Add(baseInterleave);
+            }
+
             foreach (CmParticle particle in firstDerived)
             {
                 symbols.Clear();
@@ -769,21 +779,27 @@ internal static class ContentModel
 
                 foreach (KeyValuePair<string, string> symbol in symbols)
                 {
-                    ContentModelNode nextDerived = StepByName(state.Key, symbol.Key, symbol.Value);
+                    ContentModelNode nextDerived = StepWithInterleave(state.Key, derivedInterleave, symbol.Key, symbol.Value);
                     if (nextDerived is CmNull)
                     {
                         continue;
                     }
 
-                    ContentModelNode nextBase = StepByName(state.Value, symbol.Key, symbol.Value);
+                    ContentModelNode nextBase = StepWithInterleave(state.Value, baseInterleave, symbol.Key, symbol.Value);
                     if (nextBase is CmNull)
                     {
                         reason = "the base model does not allow " + (symbol.Value == WildcardName ? "every name the derived wildcard allows" : "'" + symbol.Value + "'");
                         return RestrictionResult.NotRestriction;
                     }
 
-                    CmParticle? d = FindFirst(state.Key, symbol.Key, symbol.Value);
-                    CmParticle? b = FindFirst(state.Value, symbol.Key, symbol.Value);
+                    CmParticle? d = FindFirst(state.Key, symbol.Key, symbol.Value) ?? (Accepts(derivedInterleave, symbol.Key, symbol.Value) ? derivedInterleave : null);
+                    CmParticle? b = FindFirst(state.Value, symbol.Key, symbol.Value) ?? (Accepts(baseInterleave, symbol.Key, symbol.Value) ? baseInterleave : null);
+                    if (d is CmWildcard && Accepts(baseInterleave, symbol.Key, symbol.Value))
+                    {
+                        // The base may take this element as open content too, which is the way a wildcard of the derived type can stand for it.
+                        b = baseInterleave;
+                    }
+
                     if (d is not null && b is not null)
                     {
                         reason = pair(d, b);
@@ -815,6 +831,19 @@ internal static class ContentModel
 
         return RestrictionResult.Restriction;
     }
+
+    private static bool Accepts(CmWildcard? wildcard, string ns, string local) => wildcard is not null && wildcard.Wildcard.Allows(ns, local);
+
+    /// <summary>The model after one element, where <paramref name="interleaved"/> may also take it at any point without moving the model on (interleaved open content, XSD 1.1 Part 1 §3.4.4.3 clause 3).</summary>
+    private static ContentModelNode StepWithInterleave(ContentModelNode node, CmWildcard? interleaved, string ns, string local)
+    {
+        ContentModelNode next = StepByName(node, ns, local);
+        return Accepts(interleaved, ns, local) ? MakeChoice(new List<ContentModelNode> { next, node }) : next;
+    }
+
+    /// <summary>The model followed by any number of elements the open content wildcard allows (suffix open content, XSD 1.1 Part 1 §3.4.4.3 clause 2).</summary>
+    public static ContentModelNode WithSuffixOpenContent(ContentModelNode model, Wildcard wildcard, int id) =>
+        MakeSequence(new[] { model, MakeRepeat(new CmWildcard(wildcard, id), 0, Particle.Unbounded) });
 
     private const string WildcardName = "\u0001any";
 

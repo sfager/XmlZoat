@@ -121,15 +121,10 @@ internal sealed partial class SchemaDocumentChecker
 
         CheckAttributeRestriction(derivation, ownUses, wildcard, complexBase);
         CheckOpenContentRestriction(derivation, type.Open, complexBase.Open, type.Particle is null || ContentModel.Build(type.Particle) is CmEmpty ? ContentKind.Empty : type.Content);
-        if (complexBase.Open is not null)
-        {
-            NotSupported("restriction of a type with open content (Phase 7)");
-            return;
-        }
 
         Particle? derivedParticle = type.Particle;
         ContentKind derivedKind = type.Content;
-        _deferred.Add(() => CheckContentRestriction(derivation, derivedKind, derivedParticle, complexBase));
+        _deferred.Add(() => CheckContentRestriction(derivation, derivedKind, derivedParticle, complexBase, type));
     }
 
     private static string UseName(AttributeUse use) => CompiledSchema.Key(use.Declaration.TargetNamespace, use.Declaration.Name);
@@ -213,9 +208,11 @@ internal sealed partial class SchemaDocumentChecker
     }
 
     /// <summary>XSD 1.1 Part 1 §3.4.6 clause 5: the content type of the restriction restricts the base's.</summary>
-    private void CheckContentRestriction(XElement at, ContentKind derivedKind, Particle? derivedParticle, ComplexTypeDefinition baseType)
+    private void CheckContentRestriction(XElement at, ContentKind derivedKind, Particle? derivedParticle, ComplexTypeDefinition baseType, ComplexTypeDefinition derivedType)
     {
-        if (baseType.Content == ContentKind.Empty)
+        // Open content widens what a type accepts, so a type that has it on either side is compared by what it accepts, not by the shortcuts for empty content below.
+        bool hasOpen = derivedType.Open is not null || baseType.Open is not null;
+        if (baseType.Content == ContentKind.Empty && !hasOpen)
         {
             if (derivedKind != ContentKind.Empty)
             {
@@ -226,7 +223,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         ContentModelNode baseModel = ContentModel.Build(baseType.Particle);
-        if (derivedKind == ContentKind.Empty)
+        if (derivedKind == ContentKind.Empty && !hasOpen)
         {
             if (!ContentModel.IsNullable(baseModel))
             {
@@ -243,7 +240,35 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         ContentModelNode derivedModel = ContentModel.Build(derivedParticle);
-        ContentModel.RestrictionResult outcome = ContentModel.CheckRestriction(derivedModel, baseModel, PairRestricts, out string? reason);
+        CmWildcard? derivedInterleave = null;
+        CmWildcard? baseInterleave = null;
+        if (derivedType.Open is { } derivedOpen)
+        {
+            Wildcard open = ContentModel.EffectiveOpenWildcard(derivedType);
+            if (derivedOpen.Mode == OpenContentMode.Suffix)
+            {
+                derivedModel = ContentModel.WithSuffixOpenContent(derivedModel, open, int.MaxValue - 1);
+            }
+            else
+            {
+                derivedInterleave = new CmWildcard(open, int.MaxValue - 1);
+            }
+        }
+
+        if (baseType.Open is { } baseOpen)
+        {
+            Wildcard open = ContentModel.EffectiveOpenWildcard(baseType);
+            if (baseOpen.Mode == OpenContentMode.Suffix)
+            {
+                baseModel = ContentModel.WithSuffixOpenContent(baseModel, open, int.MaxValue - 2);
+            }
+            else
+            {
+                baseInterleave = new CmWildcard(open, int.MaxValue - 2);
+            }
+        }
+
+        ContentModel.RestrictionResult outcome = ContentModel.CheckRestriction(derivedModel, baseModel, PairRestricts, out string? reason, derivedInterleave, baseInterleave);
         switch (outcome)
         {
             case ContentModel.RestrictionResult.NotRestriction:
