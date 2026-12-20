@@ -99,6 +99,11 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("The document has no element.");
             }
 
+            if (_schema.ConflictingHintNamespace is { } conflicting)
+            {
+                return ValidationResult.Invalid("The schema location hints give the namespace '" + conflicting + "' more than one document.");
+            }
+
             ElementDeclaration? declaration = _schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
             if (declaration is null)
             {
@@ -109,7 +114,7 @@ internal static class InstanceValidator
                 }
 
                 // A location hint may name a schema that declares it; hints are not followed yet.
-                return HasXsiAttribute(root)
+                return DocumentHasLocationHints(root)
                     ? Unknown("The element may be declared by a schema named in xsi:schemaLocation.")
                     : ValidationResult.Invalid("No element declaration for " + root.Name + ".");
             }
@@ -159,19 +164,6 @@ internal static class InstanceValidator
             foreach (XAttribute a in e.Attributes())
             {
                 if (a.Name.Namespace == Xsi && (a.Name.LocalName == "type" || a.Name.LocalName == "nil"))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool HasXsiAttribute(XElement e)
-        {
-            foreach (XAttribute a in e.Attributes())
-            {
-                if (a.Name.Namespace == Xsi)
                 {
                     return true;
                 }
@@ -864,7 +856,12 @@ internal static class InstanceValidator
                 }
 
                 nil = text is "true" or "1";
-                if (declaration is null || !declaration.Nillable)
+                if (declaration is null)
+                {
+                    // Only an element declaration makes an element nillable, so xsi:nil on an element that is validated by xsi:type alone has no effect.
+                    nil = false;
+                }
+                else if (!declaration.Nillable)
                 {
                     // A non-nillable element may not carry xsi:nil at all, even xsi:nil="false" (XSD 1.1 Part 1 §3.3.4.3 clause 3.1).
                     return ValidationResult.Invalid("The element " + element.Name.LocalName + " is not nillable, so it cannot have xsi:nil.");
@@ -1163,8 +1160,13 @@ internal static class InstanceValidator
             return code is TypeCodes.ID or TypeCodes.IDREF ? code : 0;
         }
 
-        private static bool DocumentHasLocationHints(XElement element)
+        private bool DocumentHasLocationHints(XElement element)
         {
+            if (_schema.HintsFollowed)
+            {
+                return false;
+            }
+
             XNamespace xsiNs = Xsi;
             foreach (XElement e in element.Document!.Root!.DescendantsAndSelf())
             {
@@ -1226,6 +1228,19 @@ internal static class InstanceValidator
 
                 if (a.Name.Namespace == Xsi)
                 {
+                    // The xsi attributes are validated where the element is entered, but a schema may require one (ref="xsi:type" use="required").
+                    if (uses is not null)
+                    {
+                        foreach (AttributeUse u in uses)
+                        {
+                            if (u.Kind == AttributeUseKind.Required && u.Declaration.TargetNamespace == Xsi.NamespaceName && u.Declaration.Name == a.Name.LocalName)
+                            {
+                                seenRequired++;
+                                break;
+                            }
+                        }
+                    }
+
                     continue;
                 }
 

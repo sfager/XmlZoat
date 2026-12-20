@@ -818,3 +818,25 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known wrong verdicts.** A wildcard matching a global element with a different type table (`wild078`, `wild079`, `wild081`) is not checked.
 
 **Result.** XSD 1.1: 40,470 of 41,614 pass (was 40,200); XSD 1.0 unchanged. Known wrong verdicts: 126 and 275. The XSD 1.1 floor is 40,420.
+
+## Phase 7, slice 17a: references to xml and xsi attributes
+
+`ref="xml:lang"` and the other attributes of the `xml` and `xsi` namespaces no longer stop the schema as "not implemented" (XSD 1.1 Part 1 §3.2). When a schema imports a document that declares the attribute, that declaration is used; otherwise `BuiltInAttributes` supplies one: `xml:lang` (`xs:language`), `xml:space` (`xs:NCName`), `xml:base` (`xs:anyURI`), `xml:id` (`xs:ID`), `xsi:type` (`xs:QName`), `xsi:nil` (`xs:boolean`), `xsi:noNamespaceSchemaLocation` (`xs:anyURI`) and `xsi:schemaLocation` (`xs:anySimpleType`). A use of `xsi:type` or another `xsi` attribute that is `required` is now satisfied by the attribute on the instance (`complex009`, `complex010`).
+
+**Approximations.** `xml:lang` is `xs:language` only: the real declaration is also a union with the empty string, and `xml:space` omits its `default`/`preserve` enumeration. `xsi:schemaLocation` is not a list of `xs:anyURI`. None of the suite tests tell these apart yet.
+
+**Harness fixtures.** `xsts.xsd`, which the 92 `introspection` tests validate the suite catalogs against, imports `xlink.xsd` and `xml.xsd` from W3C URLs that the suite does not ship. `MappedResourceResolver` in the XSD harness serves those two URLs from `tests/XmlZoat.Conformance/Fixtures/xlink.xsd` and `xml.xsd`, and passes every other request to the file-system resolver, so the tests need no network and the library resolver is unchanged. **The fixtures are hand-written, modelled on the W3C documents, and are not part of the pinned suite.** `xlink.xsd` declares only the global attributes (not the attribute groups or element types), and `xml.xsd` declares `lang`, `space`, `base`, `id` and the `specialAttrs` group; compare them with the originals before reading too much into a pass.
+
+## Phase 7, slice 17b: schema location hints
+
+`xsi:schemaLocation` and `xsi:noNamespaceSchemaLocation` on an instance (XSD 1.1 Part 1 §4.3.2). `InstanceSchemaHints.Collect` gathers the locations from every element, in document order and resolved against the instance's URI, and `SchemaChecker.CheckForInstance` reads each `file:` document through the `IResourceResolver` and checks it together with the test's own schema documents. The namespace half of a `schemaLocation` pair is not compared with the document's target namespace: the pair is a hint, and the document's own `targetNamespace` decides.
+
+- **Followed.** When every hint names a document the resolver opened (or one the schema already has), `CompiledSchema.HintsFollowed` is set, and an element, attribute or `xsi:type` with no declaration is then invalid; before, it was "not implemented" because a hint might have declared it. A hint the resolver cannot open (a missing file, or a non-`file:` URI) leaves the old behaviour.
+- **Hints ignored.** If the schema with the hints is not valid, the result is the schema without them, because a processor may ignore hints. The exception is an instance whose only schema comes from hints: then an invalid hinted schema makes the instance invalid (`addB063`, a hint to a document that is not well-formed).
+- **XSD 1.0 and conflicting hints.** In XSD 1.0 an instance whose hints give one namespace two different documents (a later xsi:schemaLocation for a namespace already in use) is invalid; XSD 1.1 merges them. ddB156 and ddB158 expect exactly this. **The rule is inferred from those two tests; it has not been checked against the XSD 1.0 text**, so read it as provisional (CompiledSchema.ConflictingHintNamespace).
+- **No schema at all.** An instance with no schema documents and no hints is assessed against the built-in types alone, so its root element has no declaration and is invalid unless `xsi:type` names a built-in type.
+- **Also.** `xsi:nil` on an element that is validated by `xsi:type` alone, with no element declaration, has no effect and no longer makes the element invalid (`elemZ033b`). The root-element check for undeclared names now asks whether the instance has hints, not whether it has any `xsi:` attribute, which cleared the `attMd` tests that carry a mis-cased `xsi:Type`.
+
+**Known gaps.** Hints with a non-`file:` URI are not fetched (nothing is fetched without a resolver that allows it), and one strict-wildcard test (`A schema location hint may decide this element`) is still undecided.
+
+**Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
