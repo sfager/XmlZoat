@@ -1963,27 +1963,60 @@ internal sealed partial class SchemaDocumentChecker
             return;
         }
 
-        bool baseHasParticle = complexBase.Particle is not null;
+        bool baseHasParticle = complexBase.Particle is not null && !(complexBase.Particle.Term is ModelGroup { Particles.Count: 0 });
         if (!ownEmpty && baseHasParticle)
         {
-            if (complexBase.Particle!.Term is ModelGroup { Compositor: Compositor.All } || own!.Term is ModelGroup { Compositor: Compositor.All })
-            {
-                NotSupported("extension involving an xs:all group (Phase 7, slice 4b)");
-                return;
-            }
-
             if ((complexBase.Content == ContentKind.Mixed) != mixed)
             {
                 Error(derivation, "cos-ct-extends.1.4.3.2.2.1", "A type and its extension must both be mixed or both element-only.");
             }
 
-            var sequence = new ModelGroup(Compositor.Sequence);
-            sequence.Particles.Add(complexBase.Particle);
-            sequence.Particles.Add(own!);
-            SetContent(type, new Particle(1, 1, sequence), mixed);
+            ModelGroup? baseAll = complexBase.Particle!.Term is ModelGroup { Compositor: Compositor.All } b ? b : null;
+            ModelGroup? ownAll = own!.Term is ModelGroup { Compositor: Compositor.All } o ? o : null;
+            if (baseAll is not null && ownAll is not null && Is11)
+            {
+                // XSD 1.1 Part 1 §3.4.2.3.3 clause 4.2.3.2: two xs:all groups combine into one, the extension's minOccurs and maxOccurs 1.
+                if (complexBase.Particle.Min != own.Min || complexBase.Particle.Max != 1 || own.Max != 1)
+                {
+                    Error(derivation, "cos-ct-extends.1.4.3.2.2.3", "An xs:all extension of an xs:all group needs the same minOccurs as the base and maxOccurs 1.");
+                }
+
+                // Substitution group members are known only once every group is computed, so the names are compared then.
+                _deferred.Add(() =>
+                {
+                    string? overlap = ContentModel.FindOverlap(ContentModel.Build(new Particle(1, 1, baseAll)), ContentModel.Build(new Particle(1, 1, ownAll)));
+                    if (overlap is not null)
+                    {
+                        Error(derivation, "cos-ct-extends.1.4.3.2.2.3", "The xs:all groups of a type and its extension both accept '" + overlap + "'.");
+                    }
+                });
+
+                var merged = new ModelGroup(Compositor.All);
+                merged.Particles.AddRange(baseAll.Particles);
+                merged.Particles.AddRange(ownAll.Particles);
+                SetContent(type, new Particle(own.Min, 1, merged), mixed);
+            }
+            else if (baseAll is not null || ownAll is not null)
+            {
+                // An xs:all group may only be the whole content model (cos-all-limited), so it cannot join the sequence that an extension makes.
+                Error(derivation, "cos-all-limited.1.2", "An extension that involves an xs:all group must extend an xs:all group with another one (XSD 1.1 only).");
+            }
+            else
+            {
+                var sequence = new ModelGroup(Compositor.Sequence);
+                sequence.Particles.Add(complexBase.Particle);
+                sequence.Particles.Add(own);
+                SetContent(type, new Particle(1, 1, sequence), mixed);
+            }
         }
         else if (!ownEmpty)
         {
+            if (own!.Term is ModelGroup { Compositor: Compositor.All } && complexBase.Content == ContentKind.Mixed)
+            {
+                // A mixed base with no element content has an empty sequence as its particle (§3.4.2.3.3), so the extension would put an xs:all in a sequence.
+                Error(derivation, "cos-all-limited.1.2", "An xs:all extension of a mixed type with empty content would nest the xs:all group in a sequence.");
+            }
+
             SetContent(type, own, mixed);
         }
         else
