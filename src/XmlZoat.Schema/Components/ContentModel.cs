@@ -113,11 +113,93 @@ internal static class ContentModel
     /// <summary>Compiles <paramref name="particle"/> (null is the empty content model).</summary>
     public static ContentModelNode Build(Particle? particle)
     {
+        if (particle is null)
+        {
+            return CmEmpty.Instance;
+        }
+
+        // A wildcard that disallows its siblings needs the element declarations of the whole content model (§3.10.4.1 clause 3).
+        List<ElementDeclaration>? siblings = null;
+        if (HasSiblingWildcard(particle))
+        {
+            siblings = new List<ElementDeclaration>();
+            CollectElements(particle, siblings);
+        }
+
         int id = 0;
-        return particle is null ? CmEmpty.Instance : Build(particle, ref id);
+        return Build(particle, ref id, siblings);
     }
 
-    private static ContentModelNode Build(Particle particle, ref int id)
+    /// <summary>
+    /// The wildcard of the type's open content, for matching. Its <c>##definedSibling</c> covers the element declarations of the
+    /// type's own content model, as the open content is part of that content (XSD 1.1 Part 1 §3.10.4.1 clause 3).
+    /// </summary>
+    public static Wildcard EffectiveOpenWildcard(ComplexTypeDefinition type)
+    {
+        Wildcard wildcard = type.Open!.Wildcard;
+        if (!wildcard.DisallowSibling)
+        {
+            return wildcard;
+        }
+
+        if (type.EffectiveOpen is null)
+        {
+            var siblings = new List<ElementDeclaration>();
+            if (type.Particle is not null)
+            {
+                CollectElements(type.Particle, siblings);
+            }
+
+            type.EffectiveOpen = wildcard.WithSiblings(siblings);
+        }
+
+        return type.EffectiveOpen;
+    }
+
+    private static bool HasSiblingWildcard(Particle particle)
+    {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        if (particle.Term is Wildcard wildcard)
+        {
+            return wildcard.DisallowSibling;
+        }
+
+        if (particle.Term is ModelGroup group)
+        {
+            foreach (Particle child in group.Particles)
+            {
+                if (HasSiblingWildcard(child))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static void CollectElements(Particle particle, List<ElementDeclaration> into)
+    {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        if (particle.Max == 0)
+        {
+            return;
+        }
+
+        if (particle.Term is ElementDeclaration element)
+        {
+            into.Add(element);
+        }
+        else if (particle.Term is ModelGroup group)
+        {
+            foreach (Particle child in group.Particles)
+            {
+                CollectElements(child, into);
+            }
+        }
+    }
+
+    private static ContentModelNode Build(Particle particle, ref int id, List<ElementDeclaration>? siblings)
     {
         ContentModelNode term;
         if (particle.Term is ElementDeclaration element)
@@ -126,7 +208,7 @@ internal static class ContentModel
         }
         else if (particle.Term is Wildcard wildcard)
         {
-            term = new CmWildcard(wildcard, id++);
+            term = new CmWildcard(siblings is not null && wildcard.DisallowSibling ? wildcard.WithSiblings(siblings) : wildcard, id++);
         }
         else
         {
@@ -140,7 +222,7 @@ internal static class ContentModel
                     continue;
                 }
 
-                items.Add(Build(child, ref id));
+                items.Add(Build(child, ref id, siblings));
             }
 
             ContentModelNode[] array = items.ToArray();

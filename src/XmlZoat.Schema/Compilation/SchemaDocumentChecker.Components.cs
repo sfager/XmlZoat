@@ -779,6 +779,23 @@ internal sealed partial class SchemaDocumentChecker
         Wildcard? wildcard = ParseWildcardCore(el, isElement);
         if (wildcard is not null)
         {
+            if (Is11 && el.Attribute("notQName") is { } notQName)
+            {
+                string[] tokens = notQName.Value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                bool defined = Array.IndexOf(tokens, "##defined") >= 0;
+                bool sibling = Array.IndexOf(tokens, "##definedSibling") >= 0;
+                if (sibling && !isElement)
+                {
+                    Error(el, "s4s-att-invalid-value", "'##definedSibling' is not allowed in the notQName of xs:anyAttribute.");
+                    sibling = false;
+                }
+
+                if (defined || sibling)
+                {
+                    wildcard.SetKeywords(defined, sibling, Schema, isElement);
+                }
+            }
+
             foreach (string key in wildcard.DisallowedNames)
             {
                 int end = key.IndexOf((char)125);
@@ -830,8 +847,8 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (token is "##defined" or "##definedSibling")
                 {
-                    NotSupported("wildcard notQName " + token + " (Phase 7)");
-                    return null;
+                    // The keywords are recorded by ParseWildcard; they name no QName here.
+                    continue;
                 }
 
                 int colon = token.IndexOf(':');
@@ -1363,6 +1380,51 @@ internal sealed partial class SchemaDocumentChecker
         return false;
     }
 
+    /// <summary>
+    /// Adds the attribute group that the schema document's <c>defaultAttributes</c> names, as if the complex type that contains
+    /// <paramref name="inside"/> had an <c>xs:attributeGroup</c> reference to it after its other attribute children, unless the type
+    /// has <c>defaultAttributesApply="false"</c> (XSD 1.1 Part 1 §3.4.2.4 and §3.4.2.5). For a type that an <c>xs:override</c> replaces, the schema is\n    /// the overridden document, whose <c>defaultAttributes</c> applies (§4.2.5).
+    /// </summary>
+    private void AddDefaultAttributeGroup(XElement inside, List<AttributeUse> uses, List<Wildcard> wildcards)
+    {
+        XElement? type = inside.AncestorsAndSelf(XsNs + "complexType").FirstOrDefault();
+        DocContext context = DefaultsContext(inside);
+        XElement schema = context.Root;
+        if (!Is11 || type is null || schema.Attribute("defaultAttributes") is not { } defaultGroup)
+        {
+            return;
+        }
+
+        if (type.Attribute("defaultAttributesApply") is { } apply)
+        {
+            if (!TryParseBoolean(apply.Value, out bool applies))
+            {
+                Error(type, "s4s-att-invalid-value", "defaultAttributesApply must be a boolean.");
+                return;
+            }
+
+            if (!applies)
+            {
+                return;
+            }
+        }
+
+        // The reference is resolved with the namespace declarations of the xs:schema element that names the group, and as
+        // part of that document, so it sits in a stand-in document whose root has the same context.
+        var reference = new XElement(XsNs + "attributeGroup", new XAttribute("ref", defaultGroup.Value));
+        var root = new XElement(schema.Name, schema.Attributes().Where(a => a.IsNamespaceDeclaration), reference);
+        _ = new XDocument(root);
+        _contexts[root] = context;
+        try
+        {
+            CollectAttributeChild(reference, uses, wildcards);
+        }
+        finally
+        {
+            _contexts.Remove(root);
+        }
+    }
+
     private void CheckAttributeUses(XElement at, List<AttributeUse> uses, string code)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -1538,6 +1600,7 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
+        AddDefaultAttributeGroup(element, uses, wild);
         SetContent(type, particle, mixed);
         type.Open = EffectiveOpenContent(element, openElement, type);
         type.AttributeWildcard = IntersectAll(wild);
@@ -1747,6 +1810,7 @@ internal sealed partial class SchemaDocumentChecker
             first = false;
         }
 
+        AddDefaultAttributeGroup(derivation, uses, wild);
         type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), type.Base?.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);
@@ -1879,6 +1943,7 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
+        AddDefaultAttributeGroup(derivation, uses, wild);
         type.Base = complexBase;
         type.DerivedBy = ComplexDerivation.Extension;
         bool ownEmpty = ContentModel.Build(own) is CmEmpty;

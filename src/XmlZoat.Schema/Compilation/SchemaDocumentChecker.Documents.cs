@@ -119,11 +119,6 @@ internal sealed partial class SchemaDocumentChecker
         if (Is11)
         {
             allowed.Add("defaultAttributes");
-            if (schema.Attribute("defaultAttributes") is not null)
-            {
-                NotSupported("xs:schema defaultAttributes (Phase 7, slice 7)");
-            }
-
             allowed.Add("xpathDefaultNamespace");
         }
 

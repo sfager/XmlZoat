@@ -841,6 +841,38 @@ At validation, when an element is entered, the first alternative whose test hold
 
 **Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
 
+## Phase 7, slice 18: `notQName` with `##defined` and `##definedSibling`
+
+XSD 1.1 Part 1 §3.10.1 ({disallowed names} keywords `defined` and `sibling`), §3.10.4.1 (Item Valid (Wildcard)) and §3.10.6.2 (Wildcard Subset, items 2 and 3).
+
+- **`##defined`.** A wildcard that carries it disallows every name with a top-level declaration in the schema: element declarations for `xs:any`, attribute declarations for `xs:anyAttribute`. The wildcard looks the name up in the compiled schema at match time, so declarations in any schema document of the set count.
+- **`##definedSibling`.** Allowed on `xs:any` only (an error on `xs:anyAttribute`). It disallows every element declared in the content model of the type that holds the wildcard, directly, in nested model groups or as a substitution group member. A type that extends another has its own model, so the base's wildcards see the added elements too. `ContentModel.Build` gives each such wildcard the list of declarations. The wildcard of a type's open content gets the same list (`ContentModel.EffectiveOpenWildcard`).
+- **Derivation.** A restricting or extending wildcard must disallow each keyword that its base's wildcard disallows (§3.10.6.2 items 2 and 3). The restriction check compares the keywords directly, since the names it tests do not include every top-level declaration.
+- **Union and intersection.** I did not read §3.10.6.3 item 2 or §3.10.6.4 (the text was cut off in the copy I fetched), so these follow from the meaning of the operation and are provisional. An intersection keeps a keyword if either wildcard has it, because a name is allowed only when both allow it. A union keeps a keyword only if both do. I have not checked which suite tests exercise them.
+- **Not modelled.** Unique Particle Attribution and the overlap test treat a wildcard as if the keywords were absent (the spec text for these constraints does not mention them), so a model can be reported ambiguous that a processor using the keywords would accept.
+
+**Result.** XSD 1.1: 40,780 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032 (the keywords are XSD 1.1 only). No test that passed before fails now. Known wrong verdicts are unchanged: 126 in XSD 1.0 and 273 in XSD 1.1. No `notQName` failures are left in either suite. The XSD 1.1 floor in `SuiteTests` is now 40,730.
+
+## net48 conformance fixes
+
+Two tests behaved differently on net48 and net8.0.
+
+- **`xslt/xslt20/format-number/format-number-044`.** `ExactDecimal.FromDouble` formatted with `ToString("R")`, which on .NET Framework gives 17 significant digits where the shortest round-trip has 16 (`1E100 div 3`). It now uses the `FloatingPoint.ToShortestRoundTrip` shim. This was a bug, not a deviation, and the test passes on both runtimes.
+- **`xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79`.** EBCDIC needs a code page encoding. .NET Framework includes it and net8.0 does not (design.md Section 1: no runtime dependency for it), so the test passes on net48 and fails on net8.0. This is a platform difference. `tests/expected-failures.txt` lists it as `@net8.0 …`: the optional `@net8.0` or `@net48` prefix makes an entry apply only on that runtime, so net48 does not report an unexpected pass.
+
+`Grouping.cs` and `Keys.cs` also call `ToString("R")` directly, to build grouping and key strings. They were left alone, since only equality of the strings matters there.
+
+## Phase 7, slice 19: `defaultAttributes` and `defaultAttributesApply`
+
+XSD 1.1 Part 1 §3.4.2.4 (Mapping Rule for Attribute Uses Property) and §3.4.2.5 (Mapping Rule for Attribute Wildcard Property).
+
+- **Rule.** When the schema document has `defaultAttributes`, a complex type gets that attribute group as if it had an `xs:attributeGroup` reference to it after its other attribute children, unless the type has `defaultAttributesApply="false"`. This holds for simple content, complex content (extension and restriction) and the shorthand form alike. The group's uses and its wildcard are collected like any other group reference, so the wildcard joins the type's complete wildcard and an extension or restriction combines the result with the base type as before. `AddDefaultAttributeGroup` does this at the five places that collect a type's attribute children.
+- **`xs:override`.** A type that an `xs:override` replaces uses the `defaultAttributes` of the overridden document, not the overriding one (`open045`, `s3_4_2_4ii08`). The code reuses `DefaultsContext`, which already does this for `defaultOpenContent`.
+- **Checks.** `defaultAttributesApply` must be a boolean. Both attributes are XSD 1.1 only.
+- **Not modelled.** I could not read the spec's definition of `defaultAttributes` on `xs:schema` (§3.17.2) or the `ct-props-correct` rule on duplicate attribute uses, so how it behaves with `xs:redefine` is inferred. A `defaultAttributes` name that is not an attribute group is reported only when a complex type in the document uses it.
+
+**Result.** XSD 1.1: 40,737 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032. No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). No `defaultAttributes` failures are left. The XSD 1.1 floor in `SuiteTests` is now 40,730.
+
 ## Phase 7, slice 20: conditional inclusion (`vc:` attributes)
 
 XSD 1.1 Part 1 §4.2.2. `ConditionalInclusion.Apply` runs at the start of `RegisterDocument`, so it is the first pre-processing step of every schema document (the primary documents, includes, imports, redefines and overrides). A document of the caller's that uses the versioning namespace is copied first, so the caller's `XDocument` is not changed.
@@ -852,4 +884,4 @@ XSD 1.1 Part 1 §4.2.2. `ConditionalInclusion.Apply` runs at the start of `Regis
 - **Errors.** In XSD 1.1 a malformed value (not an `xs:decimal`, or a list that is not QNames in scope) is a schema error; the element stays. XSD 1.0 does not detect it (`vc902`, `vc903`) and leaves the element in place. Retained elements keep their `vc:` attributes.
 - **Unverified.** The spec does not say which types and facets a processor "automatically knows", so the lists above follow the suite's tests and the datatypes this library implements. Unknown `vc:` attributes are ignored.
 
-**Result.** XSD 1.1: 40,745 of 41,614 pass (was 40,683); XSD 1.0: 39,047 of 39,410 (was 39,032). No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). The 8 `VC-saxonica` tests left in XSD 1.1 now fail on a different gap, assertions that need typed values the validator cannot annotate yet. The floors in `SuiteTests` are now 39,000 (XSD 1.0) and 40,695 (XSD 1.1).
+**Result.** XSD 1.1: 40,745 of 41,614 pass (was 40,683); XSD 1.0: 39,047 of 39,410 (was 39,032). No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). The 8 `VC-saxonica` tests left in XSD 1.1 now fail on a different gap, assertions that need typed values the validator cannot annotate yet. The floors in `SuiteTests` are now 39,000 (XSD 1.0) and 40,730 (XSD 1.1).

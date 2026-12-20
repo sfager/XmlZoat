@@ -1003,7 +1003,7 @@ internal static class InstanceValidator
             if (node is XElement child)
             {
                 CmParticle? match = frame.InSuffix ? null : ContentModel.FindFirst(frame.State, child.Name.NamespaceName, child.Name.LocalName);
-                if (match is null && frame.Type.Open is { } open && open.Wildcard.Allows(child.Name.NamespaceName, child.Name.LocalName))
+                if (match is null && frame.Type.Open is { } open && ContentModel.EffectiveOpenWildcard(frame.Type).Allows(child.Name.NamespaceName, child.Name.LocalName))
                 {
                     if (open.Mode == OpenContentMode.Suffix)
                     {
@@ -1015,7 +1015,7 @@ internal static class InstanceValidator
                         frame.InSuffix = true;
                     }
 
-                    return EnterWildcard(child, open.Wildcard);
+                    return EnterWildcard(child, ContentModel.EffectiveOpenWildcard(frame.Type));
                 }
 
                 if (match is null)
