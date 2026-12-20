@@ -106,9 +106,16 @@ public sealed class XsdEngine : ITestEngine
         }
 
         XsdVersion version = profile.Run == "xsd10" ? XsdVersion.Xsd10 : XsdVersion.Xsd11;
-        SchemaCheckResult check = SchemaChecker.Check(files.SchemaDocuments, version, new FileSystemResourceResolver(files.SchemaDocuments.Count == 0 ? Path.GetDirectoryName(files.InstanceDocument!)! : SuiteRoot(files.SchemaDocuments[0])));
+        var resolver = new MappedResourceResolver(new FileSystemResourceResolver(SuiteRoot(files.SchemaDocuments.Count == 0 ? files.InstanceDocument! : files.SchemaDocuments[0])), MappedResourceResolver.W3cSchemaDocuments);
+        SchemaCheckResult check = files.IsSchemaTest ? SchemaChecker.Check(files.SchemaDocuments, version, resolver) : SchemaChecker.CheckForInstance(files.SchemaDocuments, files.InstanceDocument!, version, resolver);
         if (!files.IsSchemaTest)
         {
+            if (check.Outcome == SchemaCheckOutcome.Invalid && files.SchemaDocuments.Count == 0)
+            {
+                // The instance's schema comes only from its location hints, and that schema is not valid.
+                return EngineResult.Success(new XsdOutcome(profile, valid: false, string.Join("; ", check.Errors.Take(3))));
+            }
+
             if (check.Outcome != SchemaCheckOutcome.Valid || check.Schema is null)
             {
                 return EngineResult.NotImplemented("The instance's schema is not decided yet: " + string.Join("; ", check.Errors.Concat(check.Unsupported).Take(3)));

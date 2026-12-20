@@ -20,6 +20,12 @@ internal sealed class CompiledSchema
     /// <summary>Whether any complex type has an <c>xs:assert</c>, so the validator tracks types and builds trees.</summary>
     public bool HasAssertions { get; set; }
 
+    /// <summary>Whether the schema was assembled with every schema location hint of the instance, so an undeclared name is a real error and not a hint left unread.</summary>
+    public bool HintsFollowed { get; set; }
+
+    /// <summary>In XSD 1.0, the namespace that two schema location hints of the instance give different documents for, which makes the instance invalid; null if none.</summary>
+    public string? ConflictingHintNamespace { get; set; }
+
     public void Add(AttributeDeclaration attribute) => _attributes[Key(attribute.TargetNamespace, attribute.Name)] = attribute;
 
     public AttributeDeclaration? FindAttribute(string ns, string local) => _attributes.TryGetValue(Key(ns, local), out AttributeDeclaration? a) ? a : null;

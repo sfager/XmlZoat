@@ -1161,13 +1161,11 @@ internal sealed partial class SchemaDocumentChecker
                 return null;
             }
 
-            if (ns == "http://www.w3.org/XML/1998/namespace" || ns == "http://www.w3.org/2001/XMLSchema-instance")
+            if (_attributeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
             {
-                NotSupported("reference to an attribute of the xml or xsi namespace (Phase 7, slice 4b)");
-                return null;
+                decl = GetGlobalAttribute(declaration);
             }
-
-            if (!_attributeIndex.TryGetValue(CompiledSchema.Key(ns, local), out XElement? declaration))
+            else if (!BuiltInAttributes.TryGet(ns, local, out decl))
             {
                 if (IsUnloaded(ns))
                 {
@@ -1181,7 +1179,6 @@ internal sealed partial class SchemaDocumentChecker
                 return null;
             }
 
-            decl = GetGlobalAttribute(declaration);
             if (decl is null)
             {
                 return null;
