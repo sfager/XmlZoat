@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using XmlZoat.Core;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
@@ -165,6 +166,16 @@ internal sealed partial class XPathCompiler
 
         try
         {
+            // The count above is a fixed limit; the stack a level needs varies by build and thread, so also ask the runtime.
+            try
+            {
+                RuntimeHelpers.EnsureSufficientExecutionStack();
+            }
+            catch (InsufficientExecutionStackException)
+            {
+                throw _context.StaticError(ErrorCodes.XPST0003, "The expression is nested too deeply to compile.", node);
+            }
+
             return Fold(CompileCore(node));
         }
         finally
