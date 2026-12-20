@@ -861,3 +861,14 @@ Two tests behaved differently on net48 and net8.0.
 - **`xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79`.** EBCDIC needs a code page encoding. .NET Framework includes it and net8.0 does not (design.md Section 1: no runtime dependency for it), so the test passes on net48 and fails on net8.0. This is a platform difference. `tests/expected-failures.txt` lists it as `@net8.0 …`: the optional `@net8.0` or `@net48` prefix makes an entry apply only on that runtime, so net48 does not report an unexpected pass.
 
 `Grouping.cs` and `Keys.cs` also call `ToString("R")` directly, to build grouping and key strings. They were left alone, since only equality of the strings matters there.
+
+## Phase 7, slice 19: `defaultAttributes` and `defaultAttributesApply`
+
+XSD 1.1 Part 1 §3.4.2.4 (Mapping Rule for Attribute Uses Property) and §3.4.2.5 (Mapping Rule for Attribute Wildcard Property).
+
+- **Rule.** When the schema document has `defaultAttributes`, a complex type gets that attribute group as if it had an `xs:attributeGroup` reference to it after its other attribute children, unless the type has `defaultAttributesApply="false"`. This holds for simple content, complex content (extension and restriction) and the shorthand form alike. The group's uses and its wildcard are collected like any other group reference, so the wildcard joins the type's complete wildcard and an extension or restriction combines the result with the base type as before. `AddDefaultAttributeGroup` does this at the five places that collect a type's attribute children.
+- **`xs:override`.** A type that an `xs:override` replaces uses the `defaultAttributes` of the overridden document, not the overriding one (`open045`, `s3_4_2_4ii08`). The code reuses `DefaultsContext`, which already does this for `defaultOpenContent`.
+- **Checks.** `defaultAttributesApply` must be a boolean. Both attributes are XSD 1.1 only.
+- **Not modelled.** I could not read the spec's definition of `defaultAttributes` on `xs:schema` (§3.17.2) or the `ct-props-correct` rule on duplicate attribute uses, so how it behaves with `xs:redefine` is inferred. A `defaultAttributes` name that is not an attribute group is reported only when a complex type in the document uses it.
+
+**Result.** XSD 1.1: 40,737 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032. No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). No `defaultAttributes` failures are left. The XSD 1.1 floor in `SuiteTests` is now 40,730.

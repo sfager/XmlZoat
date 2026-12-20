@@ -89,6 +89,7 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
+        AddDefaultAttributeGroup(derivation, ownUses, wild);
         type.Base = complexBase;
         type.DerivedBy = ComplexDerivation.Restriction;
         if (complexBase.Content == ContentKind.Simple)
@@ -419,6 +420,7 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
+        AddDefaultAttributeGroup(derivation, ownUses, wild);
         type.Base = complexBase;
         type.Content = ContentKind.Simple;
         if (simpleContent is null)
