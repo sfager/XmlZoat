@@ -62,9 +62,4 @@ public class WildcardNamesTests
         });
     }
 
-    [Test]
-    public void NotQNameDefined_IsNotSupportedYet()
-    {
-        Assert.That(Check("<xs:complexType name='t'><xs:sequence><xs:any notQName='##defined'/></xs:sequence></xs:complexType>").Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
-    }
 }

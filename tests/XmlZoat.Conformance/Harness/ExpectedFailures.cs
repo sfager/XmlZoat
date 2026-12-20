@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace XmlZoat.Conformance.Harness;
@@ -9,7 +10,8 @@ namespace XmlZoat.Conformance.Harness;
 /// <summary>
 /// The reviewed list of known failures, tests/expected-failures.txt (design.md Section 14). Each
 /// line is <c>test-id | reason</c>; <c>#</c> starts a comment. A test id may contain <c>*</c>, which
-/// matches any characters, so a whole run can be listed while its language is not built yet.
+/// matches any characters, so a whole run can be listed while its language is not built yet. A line may start with
+/// <c>@net8.0</c> or <c>@net48</c> to apply only when the tests run on that runtime, for a platform difference that is not a bug.
 /// </summary>
 /// <remarks>
 /// A listed test that fails is an expected failure. A test listed by exact id that passes is an
@@ -21,8 +23,15 @@ public sealed class ExpectedFailures
     private readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal);
     private readonly List<(Regex Pattern, string Text, string Reason)> _patterns = new();
 
-    /// <summary>Parses the file contents. Throws <see cref="FormatException"/> for a line without a reason.</summary>
-    public static ExpectedFailures Parse(IEnumerable<string> lines)
+    /// <summary>The runtime tag that @ prefixes are compared with: <c>net48</c> on .NET Framework, otherwise <c>net8.0</c>.</summary>
+    public static string CurrentRuntime { get; } =
+        RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal) ? "net48" : "net8.0";
+
+    /// <summary>Parses the file contents for the current runtime. Throws <see cref="FormatException"/> for a line without a reason.</summary>
+    public static ExpectedFailures Parse(IEnumerable<string> lines) => Parse(lines, CurrentRuntime);
+
+    /// <summary>Parses the file contents, keeping the lines for <paramref name="runtime"/> and those with no runtime prefix.</summary>
+    public static ExpectedFailures Parse(IEnumerable<string> lines, string runtime)
     {
         var result = new ExpectedFailures();
         int lineNumber = 0;
@@ -33,6 +42,22 @@ public sealed class ExpectedFailures
             if (line.Length == 0 || line[0] == '#')
             {
                 continue;
+            }
+
+            if (line[0] == '@')
+            {
+                int space = line.IndexOf(' ');
+                if (space < 0)
+                {
+                    throw new FormatException("expected-failures.txt line " + lineNumber + ": expected '@runtime test-id | reason'.");
+                }
+
+                string tag = line.Substring(1, space - 1);
+                line = line.Substring(space + 1).Trim();
+                if (!string.Equals(tag, runtime, StringComparison.Ordinal))
+                {
+                    continue;
+                }
             }
 
             int bar = line.IndexOf('|');

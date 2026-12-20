@@ -256,9 +256,22 @@ internal sealed partial class SchemaDocumentChecker
     {
         if (baseParticle is CmWildcard baseWildcard)
         {
-            return derived is CmWildcard derivedWildcard && Strength(derivedWildcard.Wildcard.ProcessContents) > Strength(baseWildcard.Wildcard.ProcessContents)
-                ? "a wildcard may not process its content less strictly than the base's"
-                : null;
+            if (derived is CmWildcard derivedWildcard)
+            {
+                if (Strength(derivedWildcard.Wildcard.ProcessContents) > Strength(baseWildcard.Wildcard.ProcessContents))
+                {
+                    return "a wildcard may not process its content less strictly than the base's";
+                }
+
+                // The keywords are not names the representatives test, so they are compared directly (XSD 1.1 Part 1 §3.10.6.2 items 2 and 3).
+                if ((baseWildcard.Wildcard.DisallowDefined && !derivedWildcard.Wildcard.DisallowDefined)
+                    || (baseWildcard.Wildcard.DisallowSibling && !derivedWildcard.Wildcard.DisallowSibling))
+                {
+                    return "a wildcard must disallow ##defined and ##definedSibling when the base's wildcard does";
+                }
+            }
+
+            return null;
         }
 
         if (derived is not CmElement d || baseParticle is not CmElement b)

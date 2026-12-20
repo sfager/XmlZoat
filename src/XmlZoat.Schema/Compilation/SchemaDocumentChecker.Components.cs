@@ -779,6 +779,23 @@ internal sealed partial class SchemaDocumentChecker
         Wildcard? wildcard = ParseWildcardCore(el, isElement);
         if (wildcard is not null)
         {
+            if (Is11 && el.Attribute("notQName") is { } notQName)
+            {
+                string[] tokens = notQName.Value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                bool defined = Array.IndexOf(tokens, "##defined") >= 0;
+                bool sibling = Array.IndexOf(tokens, "##definedSibling") >= 0;
+                if (sibling && !isElement)
+                {
+                    Error(el, "s4s-att-invalid-value", "'##definedSibling' is not allowed in the notQName of xs:anyAttribute.");
+                    sibling = false;
+                }
+
+                if (defined || sibling)
+                {
+                    wildcard.SetKeywords(defined, sibling, Schema, isElement);
+                }
+            }
+
             foreach (string key in wildcard.DisallowedNames)
             {
                 int end = key.IndexOf((char)125);
@@ -830,8 +847,8 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (token is "##defined" or "##definedSibling")
                 {
-                    NotSupported("wildcard notQName " + token + " (Phase 7)");
-                    return null;
+                    // The keywords are recorded by ParseWildcard; they name no QName here.
+                    continue;
                 }
 
                 int colon = token.IndexOf(':');

@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text;
 using XmlZoat.Core;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Platform;
 using XmlZoat.Core.Types.Casting;
 using XmlZoat.Expressions.Functions;
 using XmlZoat.Expressions.Runtime;
@@ -70,7 +71,7 @@ internal readonly struct ExactDecimal
     /// <summary>The decimal value that the shortest string which reads back as <paramref name="value"/> denotes (so 1E25 is 10 followed by 24 zeros, not the nearest binary fraction); <paramref name="value"/> is finite.</summary>
     public static ExactDecimal FromDouble(double value)
     {
-        string text = value.ToString("R", CultureInfo.InvariantCulture);
+        string text = FloatingPoint.ToShortestRoundTrip(value);
         bool negative = text.StartsWith("-", StringComparison.Ordinal);
         if (negative)
         {

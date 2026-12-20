@@ -48,11 +48,73 @@ internal sealed class Wildcard : Term
     /// <summary>The names <c>notQName</c> lists, as <c>{namespace}local</c> keys (XSD 1.1 Part 1 §3.10.1 {disallowed names}).</summary>
     public HashSet<string> DisallowedNames { get; }
 
+    /// <summary>Whether {disallowed names} holds the keyword <c>defined</c>: no top-level declaration's name is allowed (XSD 1.1 Part 1 §3.10.1, §3.10.4.1).</summary>
+    public bool DisallowDefined { get; private set; }
+
+    /// <summary>Whether {disallowed names} holds the keyword <c>sibling</c>: no element declared in the containing content model is allowed (§3.10.1, §3.10.4.1).</summary>
+    public bool DisallowSibling { get; private set; }
+
+    private CompiledSchema? _declarations;
+    private bool _isElementWildcard;
+    private IReadOnlyList<ElementDeclaration>? _siblings;
+
+    /// <summary>Records the keywords of <c>notQName</c> and the schema whose top-level declarations <c>##defined</c> refers to.</summary>
+    public void SetKeywords(bool defined, bool sibling, CompiledSchema declarations, bool isElementWildcard)
+    {
+        DisallowDefined = defined;
+        DisallowSibling = sibling;
+        _declarations = declarations;
+        _isElementWildcard = isElementWildcard;
+    }
+
+    /// <summary>
+    /// A copy of this wildcard that knows the element declarations of the content model it sits in, so <c>sibling</c> can be
+    /// applied (§3.10.4.1 clause 3: the governing type's content model, directly, indirectly or by substitution).
+    /// </summary>
+    public Wildcard WithSiblings(IReadOnlyList<ElementDeclaration> siblings)
+    {
+        var copy = new Wildcard(Kind, Namespaces, ProcessContents, DisallowedNames);
+        copy.TakeKeywords(this, DisallowDefined, DisallowSibling);
+        copy._siblings = siblings;
+        return copy;
+    }
+
+    private void TakeKeywords(Wildcard from, bool defined, bool sibling)
+    {
+        DisallowDefined = defined;
+        DisallowSibling = sibling;
+        _declarations = from._declarations;
+        _isElementWildcard = from._isElementWildcard;
+        _siblings = from._siblings;
+    }
+
+    private bool IsDisallowedByKeyword(string ns, string local)
+    {
+        if (DisallowDefined && _declarations is { } schema
+            && (_isElementWildcard ? schema.FindElement(ns, local) is not null : schema.FindAttribute(ns, local) is not null))
+        {
+            return true;
+        }
+
+        if (DisallowSibling && _siblings is { } siblings)
+        {
+            for (int i = 0; i < siblings.Count; i++)
+            {
+                if (siblings[i].Matches(ns, local))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The key of a name in <see cref="DisallowedNames"/>.</summary>
     public static string NameKey(string ns, string local) => "{" + ns + "}" + local;
 
     /// <summary>Whether the name satisfies the namespace constraint and is not disallowed (§3.10.4 "Wildcard allows Expanded Name").</summary>
-    public bool Allows(string ns, string local) => Allows(ns) && !DisallowedNames.Contains(NameKey(ns, local));
+    public bool Allows(string ns, string local) => Allows(ns) && !DisallowedNames.Contains(NameKey(ns, local)) && !IsDisallowedByKeyword(ns, local);
 
     private bool AllowsKey(string key)
     {
@@ -193,16 +255,26 @@ internal sealed class Wildcard : Term
     public Wildcard Intersect(Wildcard other)
     {
         Wildcard result = IntersectNamespaces(other);
-        return DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0
-            ? result
-            : new Wildcard(result.Kind, result.Namespaces, ProcessContents, DisallowedNames.Concat(other.DisallowedNames));
+        bool defined = DisallowDefined || other.DisallowDefined;
+        bool sibling = DisallowSibling || other.DisallowSibling;
+        if (DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0 && !defined && !sibling)
+        {
+            return result;
+        }
+
+        // A name is allowed only when both allow it, so what either disallows stays disallowed.
+        var combined = new Wildcard(result.Kind, result.Namespaces, ProcessContents, DisallowedNames.Concat(other.DisallowedNames));
+        combined.TakeKeywords(DisallowDefined || DisallowSibling ? this : other, defined, sibling);
+        return combined;
     }
 
     /// <summary>The wildcard that allows every name either allows (§3.10.6 "Attribute Wildcard Union"); keeps this wildcard's {process contents}.</summary>
     public Wildcard Union(Wildcard other)
     {
         Wildcard result = UnionNamespaces(other);
-        if (DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0)
+        bool keepDefined = DisallowDefined && other.DisallowDefined;
+        bool keepSibling = DisallowSibling && other.DisallowSibling;
+        if (DisallowedNames.Count == 0 && other.DisallowedNames.Count == 0 && !keepDefined && !keepSibling)
         {
             return result;
         }
@@ -217,13 +289,21 @@ internal sealed class Wildcard : Term
             }
         }
 
-        return new Wildcard(result.Kind, result.Namespaces, ProcessContents, kept);
+        var union = new Wildcard(result.Kind, result.Namespaces, ProcessContents, kept);
+        union.TakeKeywords(this, keepDefined, keepSibling);
+        return union;
     }
 
     /// <summary>Whether every name this wildcard allows is also allowed by <paramref name="other"/> (§3.10.6 "Wildcard Subset").</summary>
     public bool IsSubsetOf(Wildcard other)
     {
         if (!NamespacesSubsetOf(other))
+        {
+            return false;
+        }
+
+        // A keyword the other disallows must be disallowed here too (§3.10.6.2 items 2 and 3).
+        if ((other.DisallowDefined && !DisallowDefined) || (other.DisallowSibling && !DisallowSibling))
         {
             return false;
         }
