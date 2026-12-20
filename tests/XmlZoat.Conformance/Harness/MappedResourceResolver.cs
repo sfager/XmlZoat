@@ -18,7 +18,11 @@ public sealed class MappedResourceResolver : IResourceResolver
     public MappedResourceResolver(IResourceResolver inner, IReadOnlyDictionary<string, string> map)
     {
         _inner = inner;
-        _map = new Dictionary<string, string>(map, StringComparer.Ordinal);
+        _map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> entry in map)
+        {
+            _map[entry.Key] = entry.Value;
+        }
     }
 
     /// <summary>The W3C schema documents the XSD suite imports but does not contain, mapped to the fixtures that stand in for them.</summary>
