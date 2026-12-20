@@ -82,6 +82,12 @@ internal sealed partial class SchemaDocumentChecker
                 continue;
             }
 
+            if (ConditionalInclusion.Uses(root))
+            {
+                // Conditional inclusion removes elements, so it works on a copy and the caller's document is left alone.
+                root = new XDocument(source.Document).Root!;
+            }
+
             string rootNamespace = (string?)root.Attribute("targetNamespace") ?? string.Empty;
             if (_loadedKeys.Add(source.BaseUri + "|" + rootNamespace))
             {
@@ -94,6 +100,16 @@ internal sealed partial class SchemaDocumentChecker
 
     private void RegisterDocument(XElement schema, string? baseUri, string? chameleonNamespace)
     {
+        // Conditional inclusion is always the first pre-processing step (XSD 1.1 Part 1 §4.2.2).
+        // A malformed condition is an error in XSD 1.1 only; XSD 1.0 leaves the element in place without a report (vc902, vc903).
+        ConditionalInclusion.Apply(schema, _version, (element, message) =>
+        {
+            if (Is11)
+            {
+                Error(element, "cip", message);
+            }
+        });
+
         string declared = (string?)schema.Attribute("targetNamespace") ?? string.Empty;
         bool chameleon = chameleonNamespace is not null && declared.Length == 0 && schema.Attribute("targetNamespace") is null;
         var ctx = new DocContext(++_nextContextId, schema, chameleon ? chameleonNamespace! : declared, chameleon, baseUri);
@@ -120,13 +136,6 @@ internal sealed partial class SchemaDocumentChecker
         ctx.FinalDefault = (string?)schema.Attribute("finalDefault") ?? string.Empty;
         ctx.ElementsQualified = (string?)schema.Attribute("elementFormDefault") == "qualified";
         ctx.AttributesQualified = (string?)schema.Attribute("attributeFormDefault") == "qualified";
-
-        if (schema.DescendantsAndSelf().Any(e => e.Attributes().Any(a => a.Name.Namespace == VersioningNs)))
-        {
-            // Conditional inclusion removes elements before the schema is read, so errors in the unfiltered text mean nothing.
-            _usesConditionalInclusion = true;
-            NotSupported("conditional inclusion with vc: attributes (Phase 7, slice 7)");
-        }
 
         foreach (XElement e in schema.DescendantsAndSelf())
         {
