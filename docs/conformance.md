@@ -840,3 +840,15 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known gaps.** Hints with a non-`file:` URI are not fetched (nothing is fetched without a resolver that allows it), and one strict-wildcard test (`A schema location hint may decide this element`) is still undecided.
 
 **Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
+
+## Phase 7, slice 18: `notQName` with `##defined` and `##definedSibling`
+
+XSD 1.1 Part 1 §3.10.1 ({disallowed names} keywords `defined` and `sibling`), §3.10.4.1 (Item Valid (Wildcard)) and §3.10.6.2 (Wildcard Subset, items 2 and 3).
+
+- **`##defined`.** A wildcard that carries it disallows every name with a top-level declaration in the schema: element declarations for `xs:any`, attribute declarations for `xs:anyAttribute`. The wildcard looks the name up in the compiled schema at match time, so declarations in any schema document of the set count.
+- **`##definedSibling`.** Allowed on `xs:any` only (an error on `xs:anyAttribute`). It disallows every element declared in the content model of the type that holds the wildcard, directly, in nested model groups or as a substitution group member. A type that extends another has its own model, so the base's wildcards see the added elements too. `ContentModel.Build` gives each such wildcard the list of declarations. The wildcard of a type's open content gets the same list (`ContentModel.EffectiveOpenWildcard`).
+- **Derivation.** A restricting or extending wildcard must disallow each keyword that its base's wildcard disallows (§3.10.6.2 items 2 and 3). The restriction check compares the keywords directly, since the names it tests do not include every top-level declaration.
+- **Union and intersection.** I did not read §3.10.6.3 item 2 or §3.10.6.4 (the text was cut off in the copy I fetched), so these follow from the meaning of the operation and are provisional. An intersection keeps a keyword if either wildcard has it, because a name is allowed only when both allow it. A union keeps a keyword only if both do. I have not checked which suite tests exercise them.
+- **Not modelled.** Unique Particle Attribution and the overlap test treat a wildcard as if the keywords were absent (the spec text for these constraints does not mention them), so a model can be reported ambiguous that a processor using the keywords would accept.
+
+**Result.** XSD 1.1: 40,780 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032 (the keywords are XSD 1.1 only). No test that passed before fails now. Known wrong verdicts are unchanged: 126 in XSD 1.0 and 273 in XSD 1.1. No `notQName` failures are left in either suite. The XSD 1.1 floor in `SuiteTests` is now 40,730.

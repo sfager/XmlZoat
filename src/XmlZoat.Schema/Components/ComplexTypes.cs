@@ -152,6 +152,9 @@ internal sealed class ComplexTypeDefinition
     /// <summary>The open content (XSD 1.1), or null.</summary>
     public OpenContent? Open { get; set; }
 
+    /// <summary>The open content wildcard with the siblings of this type's content model filled in, built on first use (see <see cref="ContentModel.EffectiveOpenWildcard"/>).</summary>
+    public Wildcard? EffectiveOpen { get; set; }
+
     /// <summary>For element-only and mixed content, the content model; null means an empty particle.</summary>
     public Particle? Particle { get; set; }
 
