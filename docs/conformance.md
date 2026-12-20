@@ -852,3 +852,12 @@ XSD 1.1 Part 1 §3.10.1 ({disallowed names} keywords `defined` and `sibling`), �
 - **Not modelled.** Unique Particle Attribution and the overlap test treat a wildcard as if the keywords were absent (the spec text for these constraints does not mention them), so a model can be reported ambiguous that a processor using the keywords would accept.
 
 **Result.** XSD 1.1: 40,780 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032 (the keywords are XSD 1.1 only). No test that passed before fails now. Known wrong verdicts are unchanged: 126 in XSD 1.0 and 273 in XSD 1.1. No `notQName` failures are left in either suite. The XSD 1.1 floor in `SuiteTests` is now 40,730.
+
+## net48 conformance fixes
+
+Two tests behaved differently on net48 and net8.0.
+
+- **`xslt/xslt20/format-number/format-number-044`.** `ExactDecimal.FromDouble` formatted with `ToString("R")`, which on .NET Framework gives 17 significant digits where the shortest round-trip has 16 (`1E100 div 3`). It now uses the `FloatingPoint.ToShortestRoundTrip` shim. This was a bug, not a deviation, and the test passes on both runtimes.
+- **`xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79`.** EBCDIC needs a code page encoding. .NET Framework includes it and net8.0 does not (design.md Section 1: no runtime dependency for it), so the test passes on net48 and fails on net8.0. This is a platform difference. `tests/expected-failures.txt` lists it as `@net8.0 …`: the optional `@net8.0` or `@net48` prefix makes an entry apply only on that runtime, so net48 does not report an unexpected pass.
+
+`Grouping.cs` and `Keys.cs` also call `ToString("R")` directly, to build grouping and key strings. They were left alone, since only equality of the strings matters there.
