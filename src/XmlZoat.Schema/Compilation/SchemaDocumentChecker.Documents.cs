@@ -449,6 +449,7 @@ internal sealed partial class SchemaDocumentChecker
             RegisterDocument(root, uri, hasNamespace ? null : ctx.TargetNamespace);
         }
 
+        var redefinedHere = new HashSet<string>(StringComparer.Ordinal);
         foreach (XElement child in redefine.Elements())
         {
             string kind = child.Name.LocalName;
@@ -491,11 +492,67 @@ internal sealed partial class SchemaDocumentChecker
                 continue;
             }
 
+            if (!redefinedHere.Add((kind is "simpleType" or "complexType" ? "type" : kind) + "|" + key))
+            {
+                Error(child, "sch-props-correct.2", "'" + name + "' is redefined twice in one xs:redefine.");
+                continue;
+            }
+
             CheckRedefinitionShape(child, name);
             _originalOf[child] = original;
             index[key] = child;
             _topLevel.Add(child);
         }
+    }
+
+    /// <summary>The redefined groups and attribute groups that do not refer to themselves, and so must restrict the component they replace (XSD 1.0 Part 1 §4.2.2).</summary>
+    private readonly HashSet<XElement> _restrictingRedefinitions = new();
+
+    /// <summary>
+    /// A redefined group or attribute group that does not refer to itself must be a valid restriction of the original: the particle must restrict
+    /// the original's (src-redefine.6.2.2, Particle Valid (Restriction)) and the attribute uses and wildcard must restrict the original's (src-redefine.7.2.2).
+    /// </summary>
+    private void CheckRedefinitionRestriction(XElement redefinition)
+    {
+        if (!_restrictingRedefinitions.Contains(redefinition) || !_originalOf.TryGetValue(redefinition, out XElement? original))
+        {
+            return;
+        }
+
+        if (redefinition.Name == XsNs + "group")
+        {
+            ModelGroup? derived = BuildGroup(redefinition);
+            ModelGroup? baseGroup = BuildGroup(original);
+            if (derived is null || baseGroup is null)
+            {
+                return;
+            }
+
+            ContentModelNode derivedModel = ContentModel.Build(new Particle(1, 1, derived));
+            ContentModelNode baseModel = ContentModel.Build(new Particle(1, 1, baseGroup));
+            switch (ContentModel.CheckRestriction(derivedModel, baseModel, PairRestricts, out string? reason))
+            {
+                case ContentModel.RestrictionResult.NotRestriction:
+                    Error(redefinition, "src-redefine.6.2.2", "The redefined group is not a valid restriction of the original: " + reason + ".");
+                    break;
+                case ContentModel.RestrictionResult.TooComplex:
+                    NotSupported("restriction of a content model too large to compare (Phase 7)");
+                    break;
+            }
+
+            return;
+        }
+
+        List<AttributeUse>? uses = BuildAttributeGroup(redefinition);
+        List<AttributeUse>? baseUses = BuildAttributeGroup(original);
+        if (uses is null || baseUses is null)
+        {
+            return;
+        }
+
+        _attributeGroupWildcard.TryGetValue(redefinition, out Wildcard? wildcard);
+        _attributeGroupWildcard.TryGetValue(original, out Wildcard? baseWildcard);
+        CheckAttributeRestriction(redefinition, uses, wildcard, baseUses, baseWildcard, inherited: false, "src-redefine.7.2.2");
     }
 
     /// <summary>Checks that a redefinition refers to the component it redefines in the way XSD 1.0 Part 1 §4.2.2 requires.</summary>
@@ -544,7 +601,7 @@ internal sealed partial class SchemaDocumentChecker
                 }
                 else if (selves.Count == 0)
                 {
-                    NotSupported("redefined " + reference + " that does not extend its original (restriction check, Phase 7)");
+                    _restrictingRedefinitions.Add(redefinition);
                 }
                 else if (reference == "group" && ((string?)selves[0].Attribute("minOccurs") ?? "1") + ((string?)selves[0].Attribute("maxOccurs") ?? "1") != "11")
                 {
@@ -667,9 +724,11 @@ internal sealed partial class SchemaDocumentChecker
                     break;
                 case "group":
                     BuildGroup(component);
+                    CheckRedefinitionRestriction(component);
                     break;
                 case "attributeGroup":
                     BuildAttributeGroup(component);
+                    CheckRedefinitionRestriction(component);
                     break;
                 case "notation":
                     CheckNotation(component);
