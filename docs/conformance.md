@@ -840,3 +840,14 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known gaps.** Hints with a non-`file:` URI are not fetched (nothing is fetched without a resolver that allows it), and one strict-wildcard test (`A schema location hint may decide this element`) is still undecided.
 
 **Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
+
+## Phase 7, slice 19: `defaultAttributes` and `defaultAttributesApply`
+
+XSD 1.1 Part 1 §3.4.2.4 (Mapping Rule for Attribute Uses Property) and §3.4.2.5 (Mapping Rule for Attribute Wildcard Property).
+
+- **Rule.** When the schema document has `defaultAttributes`, a complex type gets that attribute group as if it had an `xs:attributeGroup` reference to it after its other attribute children, unless the type has `defaultAttributesApply="false"`. This holds for simple content, complex content (extension and restriction) and the shorthand form alike. The group's uses and its wildcard are collected like any other group reference, so the wildcard joins the type's complete wildcard and an extension or restriction combines the result with the base type as before. `AddDefaultAttributeGroup` does this at the five places that collect a type's attribute children.
+- **`xs:override`.** A type that an `xs:override` replaces uses the `defaultAttributes` of the overridden document, not the overriding one (`open045`, `s3_4_2_4ii08`). The code reuses `DefaultsContext`, which already does this for `defaultOpenContent`.
+- **Checks.** `defaultAttributesApply` must be a boolean. Both attributes are XSD 1.1 only.
+- **Not modelled.** I could not read the spec's definition of `defaultAttributes` on `xs:schema` (§3.17.2) or the `ct-props-correct` rule on duplicate attribute uses, so how it behaves with `xs:redefine` is inferred. A `defaultAttributes` name that is not an attribute group is reported only when a complex type in the document uses it.
+
+**Result.** XSD 1.1: 40,737 of 41,614 pass (was 40,683); XSD 1.0 is unchanged at 39,032. No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). No `defaultAttributes` failures are left. The XSD 1.1 floor in `SuiteTests` is now 40,690.
