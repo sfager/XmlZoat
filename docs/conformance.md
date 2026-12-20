@@ -928,3 +928,14 @@ A restriction whose base or own type has open content used to report "not implem
 **Approximations.** For a derived wildcard that the base can match both as a particle and as interleaved open content, the pair check uses the base's open wildcard (otherwise `s3_4_1v05` is wrongly invalid). A derived element that could also be taken by the derived open wildcard is checked only against the element. Suffix open content is a plain trailing `wildcard*`, so the "no path in the particle" condition of §3.4.4.3 clause 2 is not enforced.
 
 **Result.** XSD 1.1: 41,022 of 41,614 pass (was 40,994); XSD 1.0 is unchanged at 39,102. No test that passed before fails now. Wrong verdicts: 274 in XSD 1.1 (was 273, `complex018`) and 127 in XSD 1.0. No test reports "restriction of a type with open content" any more. The XSD 1.1 floor in `SuiteTests` is now 41,015. Measured on net8.0 only.
+
+## Phase 7, slice 24: `enumeration` of QNames and NOTATIONs
+
+The instance validator reported "a constraint the validator does not model yet" for any value of a type whose `enumeration` facet lists `xs:QName` or `xs:NOTATION` values, or lists of them. Such a value is now compared by expanded name (`{namespace}local`, XSD 1.1 Part 2 §3.3.18 and §4.3.5).
+
+- **Facet values** are resolved when the schema is compiled, against the namespaces in scope at the `xs:enumeration` element: `SchemaDocumentChecker.ExpandedNames` stores the result in the new `FacetSet.EnumerationQNames`, one array per enumeration value. An unprefixed name takes the default namespace in scope there; an unbound prefix is a null entry that matches nothing.
+- **Instance values** are resolved against the instance's own namespaces, so the prefix does not matter, only the namespace and local name.
+- **Lists** compare item by item, in order.
+- **Not covered.** Unions with a QName member are not handled by this change (the facet is only recorded for atomic and list types), and I have not tested what they report.
+
+**Result.** XSD 1.1: 41,092 of 41,614 pass (was 41,022); XSD 1.0: 39,168 of 39,410 (was 39,102). No test that passed before fails now, and the wrong verdicts are unchanged (274 in XSD 1.1, 127 in XSD 1.0). No test reports the "does not model yet" message any more. The floors in `SuiteTests` are now 39,160 (XSD 1.0) and 41,085 (XSD 1.1). Measured on net8.0 only.

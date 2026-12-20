@@ -554,6 +554,25 @@ internal sealed partial class SchemaDocumentChecker
     }
 
     /// <summary>An enumeration value of a NOTATION type must be the QName of a declared notation (XSD 1.1 Part 2 §3.3.19).</summary>
+    /// <summary>
+    /// The expanded names (<c>{namespace}local</c>) of the whitespace-separated QNames in <paramref name="value"/>, resolved against the namespaces in scope at
+    /// <paramref name="at"/>; a null entry stands for a prefix that is not bound. An unprefixed name takes the default namespace (XSD 1.1 Part 2 §3.3.18).
+    /// </summary>
+    internal static string?[] ExpandedNames(XElement at, string value)
+    {
+        string[] tokens = value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        var names = new string?[tokens.Length];
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            int colon = tokens[i].IndexOf(':');
+            string local = colon < 0 ? tokens[i] : tokens[i].Substring(colon + 1);
+            string? ns = colon < 0 ? at.GetDefaultNamespace().NamespaceName : at.GetNamespaceOfPrefix(tokens[i].Substring(0, colon))?.NamespaceName;
+            names[i] = ns is null ? null : "{" + ns + "}" + local;
+        }
+
+        return names;
+    }
+
     private void CheckNotationValue(XElement facet, string value)
     {
         string qname = value.Trim();
@@ -1112,6 +1131,12 @@ internal sealed partial class SchemaDocumentChecker
                     }
 
                     _own.Enumeration.Add(value);
+                    SimpleTypeDefinition? valueType = _def.Variety == TypeVariety.List ? _def.ItemType : _def;
+                    if (valueType?.Primitive?.BuiltIn?.Code is TypeCodes.QName or TypeCodes.Notation)
+                    {
+                        _own.EnumerationQNames.Add(SchemaDocumentChecker.ExpandedNames(e, value));
+                    }
+
                     break;
             }
 

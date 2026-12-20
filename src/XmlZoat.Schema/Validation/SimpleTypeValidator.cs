@@ -138,6 +138,19 @@ internal sealed class SimpleTypeValidator
         return items.Length == 1 ? items[0] : null;
     }
 
+    private static bool SameNames(string?[] a, string?[] b)
+    {
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] is null || a[i] != b[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static string? ExpandedQName(string qname, INamespaceResolver? namespaces)
     {
         int colon = qname.IndexOf(':');
@@ -228,7 +241,15 @@ internal sealed class SimpleTypeValidator
         {
             if (isQName)
             {
-                unknown = true;
+                string? actual = ExpandedQName(s, namespaces);
+                if (f.EnumerationQNames.Count != f.Enumeration.Count)
+                {
+                    unknown = true;
+                }
+                else if (actual is null || !f.EnumerationQNames.Exists(q => q.Length == 1 && q[0] == actual))
+                {
+                    return "'" + s + "' is not one of the enumerated values.";
+                }
             }
             else if (!InEnumeration(f.Enumeration, value!, target, namespaces))
             {
@@ -482,8 +503,25 @@ internal sealed class SimpleTypeValidator
 
             if (f.Enumeration.Count > 0 && values.Exists(v => v is null) && items.Length > 0)
             {
-                // Items without a typed value (QName, NOTATION) cannot be compared yet.
-                unknown = true;
+                // Items without a typed value are QNames and NOTATIONs, which are compared by expanded name.
+                if (f.EnumerationQNames.Count != f.Enumeration.Count)
+                {
+                    unknown = true;
+                }
+                else
+                {
+                    var actual = new string?[items.Length];
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        actual[i] = ExpandedQName(items[i], namespaces);
+                    }
+
+                    bool listed = f.EnumerationQNames.Exists(q => q.Length == actual.Length && SameNames(q, actual));
+                    if (!listed)
+                    {
+                        return ValidationResult.Invalid("The list is not one of the enumerated values.");
+                    }
+                }
             }
             else if (f.Enumeration.Count > 0)
             {
