@@ -111,9 +111,11 @@ internal sealed partial class SchemaDocumentChecker
 
         if (baseOpen is null)
         {
-            NotSupported("restriction that adds open content to a type without (Phase 7)");
+            // Open content on a type whose base has none is decided with the content models (CheckContentRestriction): it may be harmless, as when the base's own wildcard covers it.
+            return;
         }
-        else if (baseOpen.Mode == OpenContentMode.Suffix && derived.Mode == OpenContentMode.Interleave && derivedContent != ContentKind.Empty)
+
+        if (baseOpen.Mode == OpenContentMode.Suffix && derived.Mode == OpenContentMode.Interleave && derivedContent != ContentKind.Empty)
         {
             Error(at, "derivation-ok-restriction.5.4.2", "A restriction of suffix open content cannot interleave.");
         }

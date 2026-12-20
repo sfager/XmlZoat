@@ -912,3 +912,19 @@ A complex content extension whose base or extension content is an `xs:all` group
 **Inferred, not read.** The spec fetch could only quote 125 characters per passage, so the clause text is partly paraphrased. Two details come from the tests, not the text: that the base's and the extension's `minOccurs` must be equal (`all313` is invalid, `all314` valid, with 1 and 0 against 0 and 0), and that `maxOccurs` must be 1 on both. Whether an extension with a smaller `minOccurs` than the base, or the reverse, is valid in other cases, I have not established.
 
 **Result.** XSD 1.1: 40,994 of 41,614 pass (was 40,939); XSD 1.0: 39,102 of 39,410 (was 39,089). No test that passed before fails now, and the wrong verdicts are unchanged (273 in XSD 1.1, 127 in XSD 1.0). No test reports "extension involving an xs:all group" any more. The floors in `SuiteTests` are now 39,095 (XSD 1.0) and 40,985 (XSD 1.1). Measured on net8.0 only.
+
+## Phase 7, slice 23: restriction of a type with open content
+
+A restriction whose base or own type has open content used to report "not implemented". It is now compared by what each type accepts, as XSD 1.1 Part 1 §3.4.6.4 (Content Type Restricts) does, with the open content part of what is accepted (§3.4.4.3).
+
+- **Suffix open content** is added to the content model as a trailing `wildcard*`.
+- **Interleaved open content** may take any element at any point without moving the model on. `ContentModel.CheckRestriction` takes an optional interleaved wildcard for each side, adds it to the particles that can come next, and keeps the old state as an alternative after an element it accepts.
+- **Added open content.** A restriction that adds open content to a base without it is judged the same way, so it is invalid unless the base's content already covers it (`open016.bad` against `open022`). The old "not implemented" for this case is gone.
+- **`processContents`** of the open wildcards is compared by the existing wildcard-pair check.
+- **Mode and namespace rules.** The two checks from the earlier slice (a suffix base may not become interleaved unless the content is empty, and the derived wildcard must be a subset) stay as they were.
+
+**Known wrong verdict.** `Complex/complex018` (XSD 1.1) now reports "valid" where the suite expects "invalid". The base has `##any` open content and an optional element; the restriction has `##other` open content and no content model. The suite's note is "See spec bug 16786". I read the spec's content-type clauses (through a summary that could only quote short passages) and found nothing that makes this invalid, so I do not know the rule. It is covered by the `xsd/xsd11/*` wildcard in `tests/expected-failures.txt`.
+
+**Approximations.** For a derived wildcard that the base can match both as a particle and as interleaved open content, the pair check uses the base's open wildcard (otherwise `s3_4_1v05` is wrongly invalid). A derived element that could also be taken by the derived open wildcard is checked only against the element. Suffix open content is a plain trailing `wildcard*`, so the "no path in the particle" condition of §3.4.4.3 clause 2 is not enforced.
+
+**Result.** XSD 1.1: 41,022 of 41,614 pass (was 40,994); XSD 1.0 is unchanged at 39,102. No test that passed before fails now. Wrong verdicts: 274 in XSD 1.1 (was 273, `complex018`) and 127 in XSD 1.0. No test reports "restriction of a type with open content" any more. The XSD 1.1 floor in `SuiteTests` is now 41,015. Measured on net8.0 only.
