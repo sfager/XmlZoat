@@ -885,3 +885,17 @@ XSD 1.1 Part 1 §4.2.2. `ConditionalInclusion.Apply` runs at the start of `Regis
 - **Unverified.** The spec does not say which types and facets a processor "automatically knows", so the lists above follow the suite's tests and the datatypes this library implements. Unknown `vc:` attributes are ignored.
 
 **Result.** XSD 1.1: 40,745 of 41,614 pass (was 40,683); XSD 1.0: 39,047 of 39,410 (was 39,032). No test that passed before fails now, and the known wrong verdicts are unchanged (126 in XSD 1.0, 273 in XSD 1.1). The 8 `VC-saxonica` tests left in XSD 1.1 now fail on a different gap, assertions that need typed values the validator cannot annotate yet. The floors in `SuiteTests` are now 39,000 (XSD 1.0) and 40,730 (XSD 1.1).
+
+## Phase 7, slice 21: restriction check for redefined groups and attribute groups
+
+A redefined `xs:group` or `xs:attributeGroup` that does not refer to itself used to report "not implemented". It must instead restrict the component it replaces (XSD 1.0 Part 1 §4.2.2, src-redefine.6.2.2 and 7.2.2).
+
+- **Groups.** The redefinition and the original are each wrapped as a particle with `minOccurs` and `maxOccurs` 1 and compared with `ContentModel.CheckRestriction`, the check that complex type restriction uses (slice 7a), with the same `PairRestricts` for element and wildcard pairs.
+- **Attribute groups.** `CheckAttributeRestriction` now takes the base uses and wildcard directly, so complex types and attribute groups share it. A restricted complex type inherits the base attributes it does not mention; an attribute group does not, so a required attribute the original has must be repeated as required in the redefinition.
+- **One redefinition per name.** Redefining the same name twice in one `xs:redefine` is an error (`sch-props-correct.2`). Before, the second silently replaced the first.
+
+**Known wrong verdict.** `MS-Schema2006-07-15/schL5` in XSD 1.0 now reports "valid" where the suite expects "invalid". It redefines an `xs:all` group with the same elements in a different order. XSD 1.0 compares `xs:all` particles by an order-preserving mapping, while the comparison here is by accepted sequences, which is the XSD 1.1 rule (the suite marks the test valid in 1.1). I have not checked how many of the existing XSD 1.0 wrong verdicts share this cause. It is covered by the `xsd/xsd10/*` wildcard in `tests/expected-failures.txt`.
+
+**Not covered.** `schU3.i`, `schU4.i` and `schU5.i` are instance tests whose schema is now correctly found invalid, and they still report "not implemented" because the instance harness does not decide an invalid schema. The 10 or so tests of `xs:redefine` whose document cannot be read stay undecided (slice 6).
+
+**Result.** XSD 1.1: 40,939 of 41,614 pass (was 40,896 on `develop`); XSD 1.0: 39,089 of 39,410 (was 39,047). Wrong verdicts: 273 in XSD 1.1 (unchanged) and 127 in XSD 1.0 (was 126, the `schL5` above). The floors in `SuiteTests` are now 39,080 (XSD 1.0) and 40,930 (XSD 1.1). Measured on net8.0 only.

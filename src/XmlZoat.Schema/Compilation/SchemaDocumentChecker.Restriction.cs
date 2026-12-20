@@ -135,10 +135,17 @@ internal sealed partial class SchemaDocumentChecker
     private static string UseName(AttributeUse use) => CompiledSchema.Key(use.Declaration.TargetNamespace, use.Declaration.Name);
 
     /// <summary>XSD 1.1 Part 1 §3.4.6 clauses 2 and 3: every attribute use of the restriction matches one of the base's.</summary>
-    private void CheckAttributeRestriction(XElement at, List<AttributeUse> ownUses, Wildcard? wildcard, ComplexTypeDefinition baseType)
+    private void CheckAttributeRestriction(XElement at, List<AttributeUse> ownUses, Wildcard? wildcard, ComplexTypeDefinition baseType) =>
+        CheckAttributeRestriction(at, ownUses, wildcard, baseType.Attributes, baseType.AttributeWildcard, inherited: true, "derivation-ok-restriction");
+
+    /// <summary>
+    /// The attribute-use clauses of §3.4.6, against any base set of uses. A restriction of a complex type inherits the base uses it does not mention
+    /// (<paramref name="inherited"/>); a redefined attribute group has no inheritance, so it must also repeat every required use (XSD 1.0 Part 1 §4.2.2 src-redefine.7.2).
+    /// </summary>
+    private void CheckAttributeRestriction(XElement at, List<AttributeUse> ownUses, Wildcard? wildcard, IReadOnlyList<AttributeUse> baseAttributes, Wildcard? baseWildcard, bool inherited, string code)
     {
         var baseUses = new Dictionary<string, AttributeUse>(StringComparer.Ordinal);
-        foreach (AttributeUse use in baseType.Attributes)
+        foreach (AttributeUse use in baseAttributes)
         {
             baseUses[UseName(use)] = use;
         }
@@ -156,52 +163,51 @@ internal sealed partial class SchemaDocumentChecker
             {
                 if (original.Kind == AttributeUseKind.Prohibited)
                 {
-                    Error(at, "derivation-ok-restriction.2.1.1", "The attribute '" + use.Declaration.Name + "' is prohibited in the base type.");
+                    Error(at, code + ".2.1.1", "The attribute '" + use.Declaration.Name + "' is prohibited in the base type.");
                 }
                 else if (original.Kind == AttributeUseKind.Required && use.Kind != AttributeUseKind.Required)
                 {
-                    Error(at, "derivation-ok-restriction.2.1.1", "The attribute '" + use.Declaration.Name + "' is required in the base type.");
+                    Error(at, code + ".2.1.1", "The attribute '" + use.Declaration.Name + "' is required in the base type.");
                 }
 
                 if (use.Inheritable != original.Inheritable)
                 {
-                    Error(at, "derivation-ok-restriction.2.1.3", "The attribute '" + use.Declaration.Name + "' differs from the base type's in its inheritability.");
+                    Error(at, code + ".2.1.3", "The attribute '" + use.Declaration.Name + "' differs from the base type's in its inheritability.");
                 }
 
                 if (!use.Declaration.Type.IsValidlyDerivedFrom(original.Declaration.Type))
                 {
-                    Error(at, "derivation-ok-restriction.2.1.3", "The type of the attribute '" + use.Declaration.Name + "' is not derived from the base type's.");
+                    Error(at, code + ".2.1.3", "The type of the attribute '" + use.Declaration.Name + "' is not derived from the base type's.");
                 }
 
                 if (original.Fixed is not null && (use.Fixed is null || !FixedEqual(use.Declaration.Type, use.Fixed, original.Fixed)))
                 {
-                    Error(at, "derivation-ok-restriction.2.1.3", "The attribute '" + use.Declaration.Name + "' is fixed in the base type.");
+                    Error(at, code + ".2.1.3", "The attribute '" + use.Declaration.Name + "' is fixed in the base type.");
                 }
             }
-            else if (baseType.AttributeWildcard is null || !baseType.AttributeWildcard.Allows(use.Declaration.TargetNamespace, use.Declaration.Name))
+            else if (baseWildcard is null || !baseWildcard.Allows(use.Declaration.TargetNamespace, use.Declaration.Name))
             {
-                Error(at, "derivation-ok-restriction.2.2", "The attribute '" + use.Declaration.Name + "' is not allowed by the base type.");
+                Error(at, code + ".2.2", "The attribute '" + use.Declaration.Name + "' is not allowed by the base type.");
             }
         }
 
-        foreach (AttributeUse original in baseType.Attributes)
+        foreach (AttributeUse original in baseAttributes)
         {
             if (original.Kind == AttributeUseKind.Required && (!ownByName.TryGetValue(UseName(original), out AttributeUse? use) || use.Kind != AttributeUseKind.Required))
             {
                 // A base use that the restriction does not mention is inherited, so only a mention can lose the requirement.
-                if (use is not null)
+                if (use is not null || !inherited)
                 {
-                    Error(at, "derivation-ok-restriction.3", "The required attribute '" + original.Declaration.Name + "' is not required in the restriction.");
+                    Error(at, code + ".3", "The required attribute '" + original.Declaration.Name + "' is not required in the restriction.");
                 }
             }
         }
 
         if (wildcard is not null)
         {
-            Wildcard? baseWildcard = baseType.AttributeWildcard;
             if (baseWildcard is null || !wildcard.IsSubsetOf(baseWildcard) || wildcard.ProcessContents > baseWildcard.ProcessContents)
             {
-                Error(at, "derivation-ok-restriction.4", "The attribute wildcard of the restriction is not a subset of the base type's.");
+                Error(at, code + ".4", "The attribute wildcard of the restriction is not a subset of the base type's.");
             }
         }
     }
