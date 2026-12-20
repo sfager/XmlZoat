@@ -4,6 +4,7 @@
 #   test-id is suite/run/test-set/test-case, for example qt3/xp20/fn-abs/fn-abs-1.
 #   '*' matches any characters, so a whole run can be listed while its language is not built.
 #   Every entry needs a reason. Narrow wildcards as phases land; list remaining failures by exact id.
+#   A line may start with @net8.0 or @net48 to apply only on that runtime (a platform difference, not a bug).
 #
 # A failing test that is not listed fails CI. A test listed by exact id that passes also fails CI
 # until its line is removed.
@@ -1328,7 +1329,7 @@ xslt/xslt10/xml-version/xml-version-012 | The XML parser reads XML 1.0 only and 
 xslt/xslt10/xml-version/xml-version-020 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
 
 # xinclude: the remaining failures; none will be fixed in Phase 6 (docs/conformance.md).
-xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79 | EBCDIC needs a code page encoding, which net8.0 does not include without a runtime dependency (design.md Section 1: no dependencies beyond System.Memory, System.Buffers and System.Collections.Immutable)
+@net8.0 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79 | EBCDIC needs a code page encoding, which net8.0 does not include without a runtime dependency (design.md Section 1: no dependencies beyond System.Memory, System.Buffers and System.Collections.Immutable)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-87 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-88 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)

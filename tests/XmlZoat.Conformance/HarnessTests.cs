@@ -126,6 +126,30 @@ public class HarnessTests
     }
 
     [Test]
+    public void ExpectedFailures_RuntimePrefix_AppliesOnlyOnThatRuntime()
+    {
+        // Arrange
+        string[] lines = { "@net8.0 xinclude/x/a | needs a code page", "xinclude/x/b | always" };
+
+        // Act
+        var onCore = ExpectedFailures.Parse(lines, "net8.0");
+        var onFramework = ExpectedFailures.Parse(lines, "net48");
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(onCore.Find("xinclude/x/a").Kind, Is.EqualTo(ListingKind.Exact));
+            Assert.That(onFramework.Find("xinclude/x/a").Kind, Is.EqualTo(ListingKind.None));
+            Assert.That(onFramework.Find("xinclude/x/b").Kind, Is.EqualTo(ListingKind.Exact));
+        });
+    }
+
+    [Test]
+    public void ExpectedFailures_RuntimePrefixWithoutAnEntry_IsRejected()
+    {
+        Assert.That(() => ExpectedFailures.Parse(new[] { "@net8.0" }), Throws.InstanceOf<FormatException>());
+    }
+    [Test]
     public void ExpectedFailures_LineWithoutReason_IsRejected()
     {
         Assert.That(() => ExpectedFailures.Parse(new[] { "qt3/xp20/fn-demo/no-deps" }), Throws.InstanceOf<FormatException>());

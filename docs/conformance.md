@@ -840,3 +840,12 @@ At validation, when an element is entered, the first alternative whose test hold
 **Known gaps.** Hints with a non-`file:` URI are not fetched (nothing is fetched without a resolver that allows it), and one strict-wildcard test (`A schema location hint may decide this element`) is still undecided.
 
 **Result.** XSD 1.1: 40,683 of 41,614 pass (was 40,602 after 17a); XSD 1.0: 39,032 of 39,410 (was 38,955). Slice 17 as a whole: +213 in XSD 1.1 and +175 in XSD 1.0. Known wrong verdicts: 126 in XSD 1.0 (unchanged) and 273 in XSD 1.1 (was 275). The floors are 40,630 and 38,980.
+
+## net48 conformance fixes
+
+Two tests behaved differently on net48 and net8.0.
+
+- **`xslt/xslt20/format-number/format-number-044`.** `ExactDecimal.FromDouble` formatted with `ToString("R")`, which on .NET Framework gives 17 significant digits where the shortest round-trip has 16 (`1E100 div 3`). It now uses the `FloatingPoint.ToShortestRoundTrip` shim. This was a bug, not a deviation, and the test passes on both runtimes.
+- **`xinclude/xinclude10/Elliotte-Rusty-Harold/harold-79`.** EBCDIC needs a code page encoding. .NET Framework includes it and net8.0 does not (design.md Section 1: no runtime dependency for it), so the test passes on net48 and fails on net8.0. This is a platform difference. `tests/expected-failures.txt` lists it as `@net8.0 …`: the optional `@net8.0` or `@net48` prefix makes an entry apply only on that runtime, so net48 does not report an unexpected pass.
+
+`Grouping.cs` and `Keys.cs` also call `ToString("R")` directly, to build grouping and key strings. They were left alone, since only equality of the strings matters there.
