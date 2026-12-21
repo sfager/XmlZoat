@@ -199,11 +199,6 @@ internal sealed partial class SchemaDocumentChecker
             if (Is11)
             {
                 allowed.Add("targetNamespace");
-                if (element.Attribute("targetNamespace") is not null)
-                {
-                    decl.IsSupported = false;
-                    NotSupported("xs:element targetNamespace (Phase 7, slice 7)");
-                }
             }
         }
 
@@ -481,6 +476,54 @@ internal sealed partial class SchemaDocumentChecker
         }
     }
 
+    /// <summary>
+    /// The namespace a local element or attribute declaration takes from its <c>targetNamespace</c> attribute, or null
+    /// when it has none. XML Schema 1.1 Part 1 §3.3.2 (src-element.4) and §3.2.2 (src-attribute.4): the attribute
+    /// excludes <c>form</c>, and is allowed only inside a restriction of a base other than <c>xs:anyType</c>, or when it
+    /// repeats the schema's own target namespace.
+    /// </summary>
+    private string? LocalTargetNamespace(XElement declaration)
+    {
+        if (!Is11 || declaration.Attribute("targetNamespace") is not { } attribute)
+        {
+            return null;
+        }
+
+        string value = attribute.Value.Trim();
+        string code = declaration.Name.LocalName == "element" ? "src-element.4" : "src-attribute.4";
+        if (declaration.Attribute("form") is not null)
+        {
+            Error(declaration, code, "A declaration with a targetNamespace must not have a form.");
+        }
+
+        if (value != Tns(declaration))
+        {
+            XElement? type = declaration.Ancestors(XsNs + "complexType").FirstOrDefault();
+            XElement? derivation = (type?.Element(XsNs + "complexContent") ?? type?.Element(XsNs + "simpleContent"))?.Element(XsNs + "restriction");
+            if (derivation is null || BaseIsAnyType(derivation))
+            {
+                Error(declaration, code, "A targetNamespace that differs from the schema's is allowed only in a restriction of a type other than xs:anyType.");
+            }
+        }
+
+        return value;
+    }
+
+    private static bool BaseIsAnyType(XElement derivation)
+    {
+        string? text = ((string?)derivation.Attribute("base"))?.Trim();
+        if (text is null)
+        {
+            return false;
+        }
+
+        int colon = text.IndexOf(':');
+        string prefix = colon < 0 ? string.Empty : text.Substring(0, colon);
+        string local = colon < 0 ? text : text.Substring(colon + 1);
+        XNamespace? ns = colon < 0 ? derivation.GetDefaultNamespace() : derivation.GetNamespaceOfPrefix(prefix);
+        return local == "anyType" && ns == XsNs;
+    }
+
     private Particle? ParseElementParticle(XElement el, ParticleContext context)
     {
         if (!ParseOccurs(el, out int min, out int max))
@@ -534,9 +577,10 @@ internal sealed partial class SchemaDocumentChecker
             }
 
             bool qualified = form is null ? ElementsQualified(el) : form == "qualified";
+            string elementNamespace = LocalTargetNamespace(el) ?? (qualified ? Tns(el) : string.Empty);
             if (!_elementDecls.TryGetValue(el, out decl))
             {
-                decl = new ElementDeclaration(name, qualified ? Tns(el) : string.Empty);
+                decl = new ElementDeclaration(name, elementNamespace);
                 _elementDecls[el] = decl;
             }
 
@@ -1230,13 +1274,7 @@ internal sealed partial class SchemaDocumentChecker
             }
 
             bool qualified = form is null ? AttributesQualified(attribute) : form == "qualified";
-            if (Is11 && attribute.Attribute("targetNamespace") is not null)
-            {
-                NotSupported("xs:attribute targetNamespace (Phase 7, slice 7)");
-                return null;
-            }
-
-            decl = ParseAttributeDeclaration(attribute, name, qualified ? Tns(attribute) : string.Empty, isTopLevel: false);
+            decl = ParseAttributeDeclaration(attribute, name, LocalTargetNamespace(attribute) ?? (qualified ? Tns(attribute) : string.Empty), isTopLevel: false);
             if (decl is null)
             {
                 return null;
