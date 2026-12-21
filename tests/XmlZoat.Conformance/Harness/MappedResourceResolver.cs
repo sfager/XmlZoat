@@ -9,7 +9,7 @@ namespace XmlZoat.Conformance.Harness;
 /// imports a W3C schema document the suite does not ship (<c>xlink.xsd</c>, <c>xml.xsd</c>) runs without the network.
 /// The mapped files live in <c>tests/XmlZoat.Conformance/Fixtures</c>, outside the pinned suite.
 /// </summary>
-public sealed class MappedResourceResolver : IResourceResolver
+public sealed class MappedResourceResolver : IResourceResolver, IMissingResourceDetector
 {
     private readonly IResourceResolver _inner;
     private readonly Dictionary<string, string> _map;
@@ -41,5 +41,24 @@ public sealed class MappedResourceResolver : IResourceResolver
         }
 
         return _inner.Open(request);
+    }
+
+    /// <summary>
+    /// A mapped URI is missing when its file is. Any other <c>http</c> or <c>https</c> URI is missing too: the harness has no
+    /// network, so a schema document at such an address is one that cannot be found. Everything else is the inner resolver's call.
+    /// </summary>
+    public bool IsMissing(ResourceRequest request)
+    {
+        if (_map.TryGetValue(request.AbsoluteUri, out string? path))
+        {
+            return !File.Exists(path);
+        }
+
+        if (Uri.TryCreate(request.AbsoluteUri, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            return true;
+        }
+
+        return _inner is IMissingResourceDetector detector && detector.IsMissing(request);
     }
 }

@@ -251,7 +251,14 @@ internal sealed partial class SchemaDocumentChecker
         XDocument? document = Load(include, ctx, location, out string? uri);
         if (document?.Root is not { } root)
         {
-            NotSupported("xs:include whose document could not be read (Phase 7, slice 6)");
+            // A document that does not exist adds no components; a reference to a name it might have declared is reported as
+            // not supported where it is resolved (see IsUnloaded), as for an import without a document. A document the resolver
+            // would not open is not known to be missing, so the schema cannot be judged.
+            if (!_loadMissing)
+            {
+                NotSupported("xs:include whose document could not be read (Phase 7, slice 6)");
+            }
+
             _unloaded.Add(ctx.TargetNamespace);
             return;
         }
@@ -278,10 +285,8 @@ internal sealed partial class SchemaDocumentChecker
         RegisterDocument(root, uri, hasNamespace ? null : ctx.TargetNamespace);
     }
 
-
     /// <summary>The redefinition each redefining component replaces, so that its self-reference reaches the original (XSD 1.0 Part 1 §4.2.2).</summary>
     private readonly Dictionary<XElement, XElement> _originalOf = new();
-
 
     /// <summary>A reference inside a redefinition to its own name denotes the component it redefines, not the redefinition.</summary>
     private XElement Original(XElement scope, XElement declaration)
@@ -425,8 +430,42 @@ internal sealed partial class SchemaDocumentChecker
         XDocument? document = Load(redefine, ctx, location, out string? uri);
         if (document?.Root is not { } root)
         {
-            NotSupported("xs:redefine whose document could not be read (Phase 7, slice 6)");
+            // Without the document there is nothing to redefine, but the redefinitions can still be wrong in themselves
+            // (a notation in xs:redefine, a nameless component). Any that are well formed need the document, so they stay unsupported.
             _unloaded.Add(ctx.TargetNamespace);
+            if (!_loadMissing)
+            {
+                NotSupported("xs:redefine whose document could not be read (Phase 7, slice 6)");
+                return;
+            }
+
+            foreach (XElement child in redefine.Elements())
+            {
+                string kind = child.Name.LocalName;
+                if (child.Name.Namespace != XsNs || kind is not ("annotation" or "simpleType" or "complexType" or "group" or "attributeGroup"))
+                {
+                    Error(child, "s4s-elt-invalid-content", "xs:" + kind + " is not allowed in xs:redefine.");
+                }
+                else if (kind == "annotation")
+                {
+                    CheckAnnotation(child);
+                }
+                else
+                {
+                    // A group or attribute group can be checked on its own; a reference to the original reports "not supported".
+                    if (kind == "group")
+                    {
+                        BuildGroup(child);
+                    }
+                    else if (kind == "attributeGroup")
+                    {
+                        BuildAttributeGroup(child);
+                    }
+
+                    NotSupported("xs:redefine whose document could not be read (Phase 7, slice 6)");
+                }
+            }
+
             return;
         }
 
@@ -670,10 +709,14 @@ internal sealed partial class SchemaDocumentChecker
         }
     }
 
+    /// <summary>True when the last <see cref="Load"/> found nothing because the resource does not exist, as opposed to a resolver that would not open it.</summary>
+    private bool _loadMissing;
+
     /// <summary>Reads the document at <paramref name="location"/> relative to <paramref name="ctx"/>, through the resource resolver; null if it cannot be read.</summary>
     private XDocument? Load(XElement at, DocContext ctx, string location, out string? absoluteUri)
     {
         absoluteUri = null;
+        _loadMissing = false;
         if (_resolver is null || ctx.BaseUri is null)
         {
             return null;
@@ -685,9 +728,11 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         absoluteUri = uri.GetLeftPart(UriPartial.Query);
-        using Stream? stream = _resolver.Open(new ResourceRequest(absoluteUri));
+        var request = new ResourceRequest(absoluteUri);
+        using Stream? stream = _resolver.Open(request);
         if (stream is null)
         {
+            _loadMissing = _resolver is IMissingResourceDetector detector && detector.IsMissing(request);
             return null;
         }
 

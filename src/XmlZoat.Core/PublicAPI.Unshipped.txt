@@ -33,6 +33,9 @@ XmlZoat.XmlZoatTypeException.XmlZoatTypeException(XmlZoat.XdmQName! errorCode, s
 XmlZoat.FileSystemResourceResolver
 XmlZoat.FileSystemResourceResolver.FileSystemResourceResolver(params string![]! allowedDirectories) -> void
 XmlZoat.FileSystemResourceResolver.Open(XmlZoat.ResourceRequest! request) -> System.IO.Stream?
+XmlZoat.FileSystemResourceResolver.IsMissing(XmlZoat.ResourceRequest! request) -> bool
+XmlZoat.IMissingResourceDetector
+XmlZoat.IMissingResourceDetector.IsMissing(XmlZoat.ResourceRequest! request) -> bool
 XmlZoat.ICollectionResolver
 XmlZoat.ICollectionResolver.ResolveCollection(string? collectionUri) -> System.Collections.Generic.IReadOnlyList<string!>?
 XmlZoat.IResourceResolver
