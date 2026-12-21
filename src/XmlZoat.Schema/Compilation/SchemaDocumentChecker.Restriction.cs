@@ -415,11 +415,11 @@ internal sealed partial class SchemaDocumentChecker
             return;
         }
 
-        if (complexBase.Content != ContentKind.Simple)
+        // A mixed base is allowed only when its content is emptiable (XSD 1.1 Part 1 §3.4.2, src-ct.2.1 and the content type of
+        // a simple-content restriction); the type then takes the simpleType child as its content.
+        if (complexBase.Content != ContentKind.Simple && complexBase.Particle is not null && !ContentModel.IsNullable(ContentModel.Build(complexBase.Particle)))
         {
-            type.Base = complexBase;
-            type.DerivedBy = ComplexDerivation.Restriction;
-            NotSupported("xs:simpleContent restriction of a mixed type (Phase 7)");
+            Error(derivation, "src-ct.2.1", "The base of a simple content restriction must have simple content or be mixed with emptiable content.");
             return;
         }
 
@@ -428,7 +428,7 @@ internal sealed partial class SchemaDocumentChecker
             Error(derivation, "derivation-ok-restriction.1", "The base type " + complexBase.DisplayName + " is final for restriction.");
         }
 
-        SimpleTypeDefinition? simpleContent = BuildRestriction(derivation, null, null, complexBase.SimpleContent);
+        SimpleTypeDefinition? simpleContent = BuildRestriction(derivation, null, null, complexBase.Content == ContentKind.Simple ? complexBase.SimpleContent : BuiltInSimpleTypes.AnySimpleType);
         var ownUses = new List<AttributeUse>();
         var wild = new List<Wildcard>();
         foreach (XElement child in derivation.Elements())

@@ -973,3 +973,13 @@ A restriction whose base was `xs:anySimpleType` used to report "not implemented"
 - **Still not implemented.** Restriction of `xs:anyAtomicType` and of `xs:error` (XSD 1.1) are unchanged.
 
 **Result.** XSD 1.0: 39,180 of 39,410 pass (was 39,168). XSD 1.1: 41,165 of 41,614 (was 41,155). No test that passed before fails now, the wrong verdicts are unchanged (127 and 272), and no test reports "restriction of xs:anySimpleType" any more. The floors in `SuiteTests` are now 39,172 (XSD 1.0) and 41,155 (XSD 1.1). Measured on net8.0 only.
+
+## Phase 7, slice 28: `xs:simpleContent` restriction of a mixed type
+
+A simple-content restriction whose base is a mixed complex type used to report "not implemented". It is now built the same way as a restriction of simple content (XSD 1.1 Part 1 §3.4.2).
+
+- **Allowed** when the base's content model is emptiable (`ContentModel.IsNullable`). A base with element-only or empty content, or with mixed content that needs an element, is a schema error (`src-ct.2.1`, as before for the first two).
+- **Content.** The new type has simple content. Its simple type is the restriction's `xs:simpleType` child, with the restriction's facets on it; with no child, the base for the facets is `xs:anySimpleType`, so the rules of slice 27 apply (XSD 1.0 accepts it without facets, XSD 1.1 rejects it). That last case is inferred, not read from the specification, and no test in the suites exercises it.
+- **Attributes** are the restriction's own plus those of the base it does not redeclare, checked against the base as for other simple-content restrictions.
+
+**Result.** XSD 1.1: 41,179 of 41,614 pass (was 41,165); XSD 1.0 is unchanged (39,180). No test that passed before fails now, the wrong verdicts are unchanged (272 and 127), and no test reports "restriction of a mixed type" any more. The XSD 1.1 floor in `SuiteTests` is now 41,170. Measured on net8.0 only.
