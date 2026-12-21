@@ -188,6 +188,11 @@ internal static class InstanceValidator
         /// <summary>Starts validating <paramref name="element"/> against <paramref name="declaration"/>; null means no failure yet.</summary>
         private ValidationResult? Enter(XElement element, ElementDeclaration declaration)
         {
+            if (declaration.IsUnresolved)
+            {
+                return ValidationResult.Invalid("The declaration of " + element.Name.LocalName + " refers to a type or substitution group head that is not declared.");
+            }
+
             if (!declaration.IsSupported)
             {
                 return Unknown("The element declaration for " + element.Name.LocalName + " is not modelled yet.");

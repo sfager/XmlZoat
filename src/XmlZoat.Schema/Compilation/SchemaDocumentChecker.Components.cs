@@ -290,13 +290,14 @@ internal sealed partial class SchemaDocumentChecker
                 Error(element, "src-element.3", "An element has a type attribute and a type child.");
             }
 
-            Resolution r = Resolve(element, typeText, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, allowMissing: false);
+            Resolution r = Resolve(element, typeText, out SimpleTypeDefinition? simple, out ComplexTypeDefinition? complex, allowMissing: !Is11);
             RejectDirectNotation(element, simple);
             decl.SimpleType = simple;
             decl.ComplexType = complex;
             if (r is Resolution.Failed or Resolution.Unsupported)
             {
                 decl.IsSupported = false;
+                decl.IsUnresolved |= r == Resolution.Failed && !Is11;
             }
         }
         else if (typeChild is not null)

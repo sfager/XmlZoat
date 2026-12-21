@@ -706,11 +706,8 @@ internal sealed partial class SchemaDocumentChecker
         ns = Adopt(scope, ns);
         if (ns != Tns(scope) && !Ctx(scope).Imported.Contains(ns))
         {
-            if (!allowMissing)
-            {
-                Error(scope, "src-resolve", "The namespace '" + ns + "' of '" + qname + "' is neither the target namespace nor imported.");
-            }
-
+            // A namespace that is not imported is an error even where a missing component is not (src-resolve).
+            Error(scope, "src-resolve", "The namespace '" + ns + "' of '" + qname + "' is neither the target namespace nor imported.");
             return Resolution.Failed;
         }
 
