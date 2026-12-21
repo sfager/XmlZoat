@@ -985,6 +985,9 @@ internal static class InstanceValidator
             return element.Attribute(Xsi + "type") is { } laxType ? EnterByXsiType(element, laxType.Value) : null;
         }
 
+        /// <summary>The most alternatives an ambiguous content model may hold while an instance is validated; past it the verdict is left undecided.</summary>
+        private const int MaxFollowedAlternatives = 1024;
+
         private ValidationResult? Advance(Frame frame)
         {
             XNode? node = frame.Next;
@@ -1024,7 +1027,7 @@ internal static class InstanceValidator
                 }
 
                 frame.State = ContentModel.StepByName(frame.State, child.Name.NamespaceName, child.Name.LocalName);
-                if (frame.State is CmChoice { Items.Length: > 64 })
+                if (frame.State is CmChoice { Items.Length: > MaxFollowedAlternatives })
                 {
                     // An ambiguous content model has outgrown the exploration bound (a UPA-violating or pathological model).
                     return Unknown("The content model of " + frame.Element.Name.LocalName + " is too ambiguous to follow.");
