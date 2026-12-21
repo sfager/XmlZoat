@@ -36,8 +36,10 @@ internal sealed partial class SchemaDocumentChecker
                 }
                 else
                 {
-                    // A missing component is no error until it is used, as for a missing type (saxon missing001).
-                    decl.IsSupported = false;
+                    // A missing component is no error until it is used (saxon missing002). In XSD 1.0 the declaration then stands
+                    // on its own, with its own type or xs:anyType; XSD 1.1 leaves it undecided.
+                    decl.IsSupported &= !Is11;
+                    continue;
                 }
 
                 decl.IsSupported = false;

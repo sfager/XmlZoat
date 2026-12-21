@@ -213,6 +213,12 @@ internal sealed class ElementDeclaration : Term
     /// <summary>False when the declaration has features the validator does not model yet.</summary>
     public bool IsSupported { get; set; } = true;
 
+    /// <summary>
+    /// True when the declaration names a type or a substitution group head that no schema document declares (XSD 1.0
+    /// accepts such a schema, and an element that uses the declaration is invalid; XSD 1.0 Part 1 §5.3).
+    /// </summary>
+    public bool IsUnresolved { get; set; }
+
     public string? Default { get; set; }
 
     public string? Fixed { get; set; }
