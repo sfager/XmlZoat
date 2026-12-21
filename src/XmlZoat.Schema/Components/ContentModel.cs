@@ -728,6 +728,137 @@ internal static class ContentModel
     /// </summary>
     public static RestrictionResult CheckRestriction(ContentModelNode derived, ContentModelNode baseModel, Func<CmParticle, CmParticle, string?> pair, out string? reason, CmWildcard? derivedInterleave = null, CmWildcard? baseInterleave = null)
     {
+        RestrictionResult result = CheckRestrictionExact(derived, baseModel, pair, out reason, derivedInterleave, baseInterleave);
+        if (result != RestrictionResult.TooComplex)
+        {
+            return result;
+        }
+
+        // Each count of a large occurrence range is a state of its own, so models such as maxOccurs="9999999" cannot be explored.
+        // The large bounds are replaced by small ones that keep their order (see CompressBounds), and the models compared again.
+        return CompressBounds(derived, baseModel, out ContentModelNode? smallDerived, out ContentModelNode? smallBase)
+            ? CheckRestrictionExact(smallDerived!, smallBase!, pair, out reason, derivedInterleave, baseInterleave)
+            : RestrictionResult.TooComplex;
+    }
+
+    /// <summary>The largest occurrence bound <see cref="CompressBounds"/> leaves as it is.</summary>
+    private const int ExactBound = 16;
+
+    /// <summary>
+    /// Replaces each finite occurrence bound above <see cref="ExactBound"/>, in both models, by one of <c>ExactBound + 1</c>,
+    /// <c>ExactBound + 2</c>, ... in the order of the originals, so equal bounds stay equal and smaller ones stay smaller.
+    /// This is an approximation: it is exact while a count is decided by one bound at a time, but not where the bounds of
+    /// adjacent or nested repeats add up (<c>a{1000}a{1000}</c> against <c>a{1500,2500}</c>), so it declines when a repeat
+    /// with a large bound contains another one.
+    /// </summary>
+    private static bool CompressBounds(ContentModelNode derived, ContentModelNode baseModel, out ContentModelNode? smallDerived, out ContentModelNode? smallBase)
+    {
+        var bounds = new SortedSet<int>();
+        smallDerived = null;
+        smallBase = null;
+        if (!CollectLargeBounds(derived, false, bounds) || !CollectLargeBounds(baseModel, false, bounds) || bounds.Count == 0)
+        {
+            return false;
+        }
+
+        var map = new Dictionary<int, int>();
+        int next = ExactBound + 1;
+        foreach (int bound in bounds)
+        {
+            map[bound] = next++;
+        }
+
+        smallDerived = Compress(derived, map);
+        smallBase = Compress(baseModel, map);
+        return true;
+    }
+
+    /// <summary>Collects the large finite bounds; false when a repeat with a large bound contains another.</summary>
+    private static bool CollectLargeBounds(ContentModelNode node, bool insideLarge, SortedSet<int> into)
+    {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        switch (node)
+        {
+            case CmSequence sequence:
+                return AllCollect(sequence.Items, insideLarge, into);
+            case CmChoice choice:
+                return AllCollect(choice.Items, insideLarge, into);
+            case CmAll all:
+                return AllCollect(all.Items, insideLarge, into);
+            case CmRepeat repeat:
+                bool large = IsLarge(repeat.Min) || IsLarge(repeat.Max);
+                if (large)
+                {
+                    if (insideLarge)
+                    {
+                        return false;
+                    }
+
+                    if (IsLarge(repeat.Min))
+                    {
+                        into.Add(repeat.Min);
+                    }
+
+                    if (IsLarge(repeat.Max))
+                    {
+                        into.Add(repeat.Max);
+                    }
+                }
+
+                return CollectLargeBounds(repeat.Inner, insideLarge || large, into);
+            default:
+                return true;
+        }
+    }
+
+    private static bool AllCollect(ContentModelNode[] items, bool insideLarge, SortedSet<int> into)
+    {
+        foreach (ContentModelNode item in items)
+        {
+            if (!CollectLargeBounds(item, insideLarge, into))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsLarge(int bound) => bound != Particle.Unbounded && bound > ExactBound;
+
+    private static ContentModelNode Compress(ContentModelNode node, Dictionary<int, int> map)
+    {
+        switch (node)
+        {
+            case CmSequence sequence:
+                return new CmSequence(CompressAll(sequence.Items, map));
+            case CmChoice choice:
+                return new CmChoice(CompressAll(choice.Items, map));
+            case CmAll all:
+                return new CmAll(CompressAll(all.Items, map));
+            case CmRepeat repeat:
+                return new CmRepeat(
+                    Compress(repeat.Inner, map),
+                    map.TryGetValue(repeat.Min, out int min) ? min : repeat.Min,
+                    repeat.Max != Particle.Unbounded && map.TryGetValue(repeat.Max, out int max) ? max : repeat.Max);
+            default:
+                return node;
+        }
+    }
+
+    private static ContentModelNode[] CompressAll(ContentModelNode[] items, Dictionary<int, int> map)
+    {
+        var result = new ContentModelNode[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            result[i] = Compress(items[i], map);
+        }
+
+        return result;
+    }
+
+    private static RestrictionResult CheckRestrictionExact(ContentModelNode derived, ContentModelNode baseModel, Func<CmParticle, CmParticle, string?> pair, out string? reason, CmWildcard? derivedInterleave, CmWildcard? baseInterleave)
+    {
         const int Limit = 400;
         const int KeyBudget = 200000;
         int keyChars = 0;

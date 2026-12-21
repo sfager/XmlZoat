@@ -983,3 +983,13 @@ A simple-content restriction whose base is a mixed complex type used to report "
 - **Attributes** are the restriction's own plus those of the base it does not redeclare, checked against the base as for other simple-content restrictions.
 
 **Result.** XSD 1.1: 41,179 of 41,614 pass (was 41,165); XSD 1.0 is unchanged (39,180). No test that passed before fails now, the wrong verdicts are unchanged (272 and 127), and no test reports "restriction of a mixed type" any more. The XSD 1.1 floor in `SuiteTests` is now 41,170. Measured on net8.0 only.
+
+## Phase 7, slice 29: restriction of models with large occurrence bounds
+
+The restriction check explores the two content models together, one element at a time, and gave up ("restriction of a content model too large to compare") at 400 states. A range such as `maxOccurs="9999999"` is one state per count, so every such model gave up, valid or not.
+
+- **Fallback.** When the exact check gives up, `ContentModel.CheckRestriction` replaces each finite occurrence bound above 16, in both models, by 17, 18, ... in the order of the originals (`CompressBounds`), and checks again. Equal bounds stay equal and smaller bounds stay smaller, so "the derived range lies inside the base's range" gives the same answer.
+- **Approximation.** The answer is exact while one bound at a time decides a count. It is not exact where the bounds of adjacent repeats add up (`a{1000}` twice against `a{1500,2500}`). It declines when a repeat with a large bound contains another one, and then still reports "not implemented". The rule that the compression is safe is my own reasoning, not the specification's; the suites agree with it (15 tests in each version change from "not implemented" to the expected verdict, and none changes to a wrong one).
+- **Still giving up.** `particlesHb011`, `particlesT014`, `particlesV001` (both versions), and in XSD 1.1 `all225`, `all226` and `wild030`. These have a different cause (a choice repeated without limit around ranges, for example) and are untouched.
+
+**Result.** XSD 1.0: 39,195 of 39,410 pass (was 39,180). XSD 1.1: 41,194 of 41,614 (was 41,179). No test that passed before fails now, and the wrong verdicts are unchanged (127 and 272). The floors in `SuiteTests` are now 39,185 and 41,185. Measured on net8.0 only.
