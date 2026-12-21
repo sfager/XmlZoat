@@ -939,3 +939,13 @@ The instance validator reported "a constraint the validator does not model yet" 
 - **Not covered.** Unions with a QName member are not handled by this change (the facet is only recorded for atomic and list types), and I have not tested what they report.
 
 **Result.** XSD 1.1: 41,092 of 41,614 pass (was 41,022); XSD 1.0: 39,168 of 39,410 (was 39,102). No test that passed before fails now, and the wrong verdicts are unchanged (274 in XSD 1.1, 127 in XSD 1.0). No test reports the "does not model yet" message any more. The floors in `SuiteTests` are now 39,160 (XSD 1.0) and 41,085 (XSD 1.1). Measured on net8.0 only.
+
+## Phase 7, slice 25: `targetNamespace` on local elements and attributes (XSD 1.1)
+
+A local `xs:element` or `xs:attribute` with a `targetNamespace` attribute used to report "not implemented". It now takes that value as the namespace of the declaration, in place of the schema's target namespace and the `form` rules (XSD 1.1 Part 1 §3.3.2 and §3.2.2).
+
+- **Allowed when** `ref` and `form` are absent (a `form` is a schema error), and either the value equals the schema's own `targetNamespace`, or the declaration is inside an `xs:restriction` (complex or simple content) whose `base` is not `xs:anyType`. Anything else (an extension, a bare complex type, an attribute group, a restriction of `xs:anyType`) is a schema error. The two rules are inferred from the suite's descriptions (`s3_2_3si01` to `si09`, `target002`, `target004`), because the spec could only be read through a short-quote summary. They agree with every test in the suites.
+- **Restriction checking** needed no change: the derived particle and attribute carry the new namespace and are compared with the base's wildcard as before.
+- **XSD 1.0** still rejects the attribute as an unknown attribute.
+
+**Result.** XSD 1.1: 41,124 of 41,614 pass (was 41,092), and wrong verdicts fall from 274 to 272. XSD 1.0 is unchanged (39,168; 127). No test that passed before fails now, and no test reports "targetNamespace (Phase 7" any more. The XSD 1.1 floor in `SuiteTests` is now 41,115. Measured on net8.0 only.

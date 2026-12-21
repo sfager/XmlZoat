@@ -51,11 +51,11 @@ public class SchemaCheckerTests
     }
 
     [Test]
-    public void AttributeTargetNamespace_IsNotSupportedYet_NotGuessed()
+    public void AttributeTargetNamespace_OutsideARestriction_IsInvalid()
     {
         SchemaCheckResult result = Check("<xs:complexType name='c'><xs:attribute name='a' targetNamespace='urn:x'/></xs:complexType>");
 
-        Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.NotSupported));
+        Assert.That(result.Outcome, Is.EqualTo(SchemaCheckOutcome.Invalid));
     }
 
     [Test]
