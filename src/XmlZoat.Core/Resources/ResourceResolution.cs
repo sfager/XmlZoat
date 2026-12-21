@@ -38,6 +38,17 @@ public interface IResourceResolver
     Stream? Open(ResourceRequest request);
 }
 
+/// <summary>
+/// Optionally implemented by an <see cref="IResourceResolver"/> that can tell a resource that does not exist from one it will
+/// not open. <see cref="IResourceResolver.Open"/> returns null for both; a caller that treats a missing resource differently
+/// from a blocked one (for example a schema compiler, for an <c>xs:include</c> of a missing document) asks this after a null.
+/// </summary>
+public interface IMissingResourceDetector
+{
+    /// <summary>True only when the resolver would have opened the resource had it existed, and it does not.</summary>
+    bool IsMissing(ResourceRequest request);
+}
+
 /// <summary>Supplies the URIs of the documents in a collection, for <c>fn:collection</c>.</summary>
 public interface ICollectionResolver
 {
@@ -52,7 +63,7 @@ public interface ICollectionResolver
 /// Resolves <c>file:</c> URIs under a fixed set of allowed directories and nothing else, so a stylesheet or query
 /// cannot read outside them. Links inside an allowed directory that point elsewhere are followed by the operating system.
 /// </summary>
-public sealed class FileSystemResourceResolver : IResourceResolver
+public sealed class FileSystemResourceResolver : IResourceResolver, IMissingResourceDetector
 {
     private readonly string[] _directories;
 
@@ -96,6 +107,32 @@ public sealed class FileSystemResourceResolver : IResourceResolver
         }
 
         return null;
+    }
+
+    /// <inheritdoc />
+    public bool IsMissing(ResourceRequest request)
+    {
+        if (request is null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
+
+        if (!Uri.TryCreate(request.AbsoluteUri, UriKind.Absolute, out Uri? uri) || !uri.IsFile)
+        {
+            return false;
+        }
+
+        string path = Path.GetFullPath(uri.LocalPath);
+        StringComparison comparison = Path.DirectorySeparatorChar != '/' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (string directory in _directories)
+        {
+            if (path.StartsWith(directory, comparison))
+            {
+                return !File.Exists(path);
+            }
+        }
+
+        return false;
     }
 }
 
