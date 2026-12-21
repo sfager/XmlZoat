@@ -37,6 +37,12 @@ internal sealed class FacetSet
     /// <summary>The lexical forms of the <c>enumeration</c> facets of this step.</summary>
     public List<string> Enumeration { get; } = new();
 
+    /// <summary>
+    /// For a type of <c>xs:QName</c> or <c>xs:NOTATION</c> values (or a list of them), the expanded names (<c>{namespace}local</c>) of each <c>enumeration</c> value, one array per value and
+    /// aligned with <see cref="Enumeration"/>. A QName means what the in-scope namespaces of the facet element say (XSD 1.1 Part 2 Â§3.3.18), not what the instance's do; a null entry is a prefix that is not bound.
+    /// </summary>
+    public List<string?[]> EnumerationQNames { get; } = new();
+
     /// <summary>The names of the facets marked <c>fixed="true"</c>.</summary>
     public HashSet<string> Fixed { get; } = new();
 
