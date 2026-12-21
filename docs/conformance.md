@@ -949,3 +949,14 @@ A local `xs:element` or `xs:attribute` with a `targetNamespace` attribute used t
 - **XSD 1.0** still rejects the attribute as an unknown attribute.
 
 **Result.** XSD 1.1: 41,124 of 41,614 pass (was 41,092), and wrong verdicts fall from 274 to 272. XSD 1.0 is unchanged (39,168; 127). No test that passed before fails now, and no test reports "targetNamespace (Phase 7" any more. The XSD 1.1 floor in `SuiteTests` is now 41,115. Measured on net8.0 only.
+
+## Phase 7, slice 26: `ref` on `xs:unique`, `xs:key` and `xs:keyref` (XSD 1.1)
+
+An identity constraint with a `ref` used to report "not implemented". The reference now adds the named constraint to the referring element declaration (XSD 1.1 Part 1 §3.11.3).
+
+- **Resolved late.** References are resolved at the start of keyref resolution, once every named constraint of every loaded document is known, so a reference may come before the constraint it names.
+- **Same constraint, new scope.** The referring element evaluates the one constraint object against its own subtree. The validator keeps its key tables per scope element and constraint, so the original element and the referring one do not share rows.
+- **Errors.** A `ref` with a `name`, a `refer`, a selector or a field, or any child but an annotation; a name that no constraint has; and a constraint of another kind (`<key ref>` naming a unique or a keyref, and so on) are schema errors (`src-identity-constraint.2.1`, `.2.2`, `src-resolve`). The error codes are my labels; the suite checks only the verdict.
+- **Not covered.** A reference to a constraint in a document that is not loaded is reported as not supported. I have not tested a reference across `xs:import`.
+
+**Result.** XSD 1.1: 41,155 of 41,614 pass (was 41,124). XSD 1.0 is unchanged (39,168). No test that passed before fails now, the wrong verdicts are unchanged (272 and 127), and no test reports "ref (XSD 1.1" any more. The XSD 1.1 floor in `SuiteTests` is now 41,145. Measured on net8.0 only.
