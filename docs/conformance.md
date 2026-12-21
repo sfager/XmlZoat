@@ -960,3 +960,16 @@ An identity constraint with a `ref` used to report "not implemented". The refere
 - **Not covered.** A reference to a constraint in a document that is not loaded is reported as not supported. I have not tested a reference across `xs:import`.
 
 **Result.** XSD 1.1: 41,155 of 41,614 pass (was 41,124). XSD 1.0 is unchanged (39,168). No test that passed before fails now, the wrong verdicts are unchanged (272 and 127), and no test reports "ref (XSD 1.1" any more. The XSD 1.1 floor in `SuiteTests` is now 41,145. Measured on net8.0 only.
+
+## Phase 7, slice 27: restriction of `xs:anySimpleType`
+
+A restriction whose base was `xs:anySimpleType` used to report "not implemented". It now has a verdict.
+
+- **A simple type** (`<xs:simpleType><xs:restriction base="xs:anySimpleType">`, with or without facets) is a schema error in both versions: `xs:anySimpleType` has no variety, so cos-st-restricts.1 cannot hold (`stZ005`, `stZ006`, `stZ011`, `addB110`, `addB111`).
+- **The simple content of a complex type** that extends `xs:anySimpleType`:
+  - XSD 1.0: a restriction with no facets is valid and keeps `xs:anySimpleType` as the content type (`stZ007`, `stZ047`, `stZ055`, with instances). A restriction with a facet is a schema error (`stZ010`).
+  - XSD 1.1: any such restriction is a schema error (`stZ007`, `stZ047`, `stZ055`).
+  - **Inferred.** I could not read the clause behind the XSD 1.1 verdict through the spec summaries I can get, so the rule is inferred from those tests, and the error codes in the messages are my labels. The code comment says so.
+- **Still not implemented.** Restriction of `xs:anyAtomicType` and of `xs:error` (XSD 1.1) are unchanged.
+
+**Result.** XSD 1.0: 39,180 of 39,410 pass (was 39,168). XSD 1.1: 41,165 of 41,614 (was 41,155). No test that passed before fails now, the wrong verdicts are unchanged (127 and 272), and no test reports "restriction of xs:anySimpleType" any more. The floors in `SuiteTests` are now 39,172 (XSD 1.0) and 41,155 (XSD 1.1). Measured on net8.0 only.

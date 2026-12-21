@@ -340,7 +340,12 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
-        if (baseDef.Variety == TypeVariety.AnySimple || (baseDef.IsBuiltIn && baseDef.BuiltIn!.Code is TypeCodes.AnyAtomicType or TypeCodes.Error))
+        if (baseDef.Variety == TypeVariety.AnySimple)
+        {
+            return RestrictAnySimpleType(restriction, baseDef, contentBase is not null && inner is null, facetElements.Count > 0);
+        }
+
+        if (baseDef.IsBuiltIn && baseDef.BuiltIn!.Code is TypeCodes.AnyAtomicType or TypeCodes.Error)
         {
             NotSupported("restriction of " + baseDef.DisplayName);
             return null;
@@ -360,6 +365,36 @@ internal sealed partial class SchemaDocumentChecker
         new FacetChecker(this, def, baseDef).Apply(facetElements, restriction);
         CheckNotationDerivation(def, restriction);
         return def;
+    }
+
+    /// <summary>
+    /// A restriction whose base is <c>xs:anySimpleType</c> (XSD 1.0 Part 1 §3.14.6 cos-st-restricts.1; XSD 1.1 Part 1 §3.16.6).
+    /// <c>xs:anySimpleType</c> has no variety, so a simple type cannot restrict it. The simple content of a complex type
+    /// derived from it can be restricted without facets in XSD 1.0, and that keeps <c>xs:anySimpleType</c> as the
+    /// content type; XSD 1.1 and any facet reject it. The simple-content rules are inferred from the MS suite
+    /// (<c>stZ007</c>, <c>stZ010</c>, <c>stZ047</c>, <c>stZ055</c>), not read from the specification.
+    /// </summary>
+    private SimpleTypeDefinition? RestrictAnySimpleType(XElement restriction, SimpleTypeDefinition baseDef, bool isSimpleContent, bool hasFacets)
+    {
+        if (!isSimpleContent)
+        {
+            Error(restriction, "cos-st-restricts.1.1", "xs:anySimpleType has no variety, so a simple type cannot restrict it.");
+            return null;
+        }
+
+        if (Is11)
+        {
+            Error(restriction, "cos-ct-restricts", "The simple content of a type derived from xs:anySimpleType cannot be restricted in XSD 1.1.");
+            return null;
+        }
+
+        if (hasFacets)
+        {
+            Error(restriction, "cos-applicable-facets", "A facet cannot restrict xs:anySimpleType.");
+            return null;
+        }
+
+        return baseDef;
     }
 
     private SimpleTypeDefinition? BuildList(XElement list, string? name, string? targetNamespace)
