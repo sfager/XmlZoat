@@ -1007,3 +1007,13 @@ An `xs:include` or `xs:redefine` whose document could not be read made the whole
 - **Not covered.** Instance validation against a schema with a missing include: only `schD7.v` exercises it. I have not tested an instance whose elements only the missing file could declare.
 
 **Result.** XSD 1.0: 39,211 of 39,410 pass (was 39,195). XSD 1.1: 41,212 of 41,614 (was 41,194). No test that passed before fails now. Wrong verdicts: 128 in XSD 1.0 (was 127, `anyURI_a001_1336`) and 272 in XSD 1.1. No test reports an `xs:include` or `xs:redefine` that could not be read. The floors in `SuiteTests` are now 39,205 and 41,205. Measured on net8.0 only.
+
+## Phase 7, slice 31: ambiguous content models in instance validation
+
+The instance validator follows an ambiguous content model (one where several particles can accept the same element) through every state it can be in, and gave up ("the content model of doc is too ambiguous to follow") when that set passed 64 alternatives. A model such as `(a+){1,100} b (a+){1,100}` has about one state per element `a` read, so 65 elements in a row were enough.
+
+- **Change.** The bound is now `MaxFollowedAlternatives` = 1,024 in `InstanceValidator`. Equal states were already merged (`ContentModel.MakeChoice`), so the set holds only distinct states. The verdict past the bound is still "not implemented", as before. The figure is a size cap chosen from the suites, not from the specification, which sets no limit.
+- **Cost.** The work per element is proportional to the number of states, so a heavily ambiguous model is slower to validate; the cap bounds it.
+- **Still giving up.** `particlesZ035_a`, `particlesZ036_b1`, `particlesZ036_b2` and `particlesZ036_c` (both versions): their models have nested ranges with bounds in the thousands or millions, so the state set grows past the cap, not just past 64. Making them pass needs a counted-automaton representation instead of expanding each count, which this slice does not attempt.
+
+**Result.** XSD 1.0: 39,217 of 39,410 pass (was 39,211). XSD 1.1: 41,218 of 41,614 (was 41,212). Six tests in each version change from "not implemented" to the expected verdict, none that passed before fails now, and the wrong verdicts are unchanged (128 and 272). The floors in `SuiteTests` are now 39,211 and 41,212. Measured on net8.0 only.
