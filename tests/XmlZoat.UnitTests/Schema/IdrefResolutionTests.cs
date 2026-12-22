@@ -23,44 +23,44 @@ public class IdrefResolutionTests
         return InstanceValidator.Validate(check.Schema!, XDocument.Parse(instance), xsdVersion).Outcome.ToString();
     }
 
-    private const string TwoChildren =
+    private static string TwoChildren(string idType) =>
         "<xs:element name='root'><xs:complexType><xs:sequence>"
-        + "<xs:element name='id' type='{0}'/><xs:element name='ref' type='xs:IDREF'/></xs:sequence></xs:complexType></xs:element>";
+        + "<xs:element name='id' type='" + idType + "'/><xs:element name='ref' type='xs:IDREF'/></xs:sequence></xs:complexType></xs:element>";
 
     [TestCase("Xsd10")]
     [TestCase("Xsd11")]
     public void AnIdrefThatMatchesNoId_IsInvalid(string version)
     {
-        Assert.That(Validate(string.Format(TwoChildren, "xs:ID"), "<root><id>a</id><ref>b</ref></root>", version), Is.EqualTo("Invalid"));
+        Assert.That(Validate(TwoChildren("xs:ID"), "<root><id>a</id><ref>b</ref></root>", version), Is.EqualTo("Invalid"));
     }
 
     [TestCase("Xsd10")]
     [TestCase("Xsd11")]
     public void AnIdrefThatMatchesAnId_IsValid(string version)
     {
-        Assert.That(Validate(string.Format(TwoChildren, "xs:ID"), "<root><id>a</id><ref>a</ref></root>", version), Is.EqualTo("Valid"));
+        Assert.That(Validate(TwoChildren("xs:ID"), "<root><id>a</id><ref>a</ref></root>", version), Is.EqualTo("Valid"));
     }
 
     [TestCase("Xsd10")]
     [TestCase("Xsd11")]
     public void AnItemOfAListOfIds_IsAnId(string version)
     {
-        Assert.That(Validate(string.Format(TwoChildren, "ids"), "<root><id>a b c</id><ref>c</ref></root>", version), Is.EqualTo("Valid"));
-        Assert.That(Validate(string.Format(TwoChildren, "ids"), "<root><id>a b c</id><ref>d</ref></root>", version), Is.EqualTo("Invalid"));
+        Assert.That(Validate(TwoChildren("ids"), "<root><id>a b c</id><ref>c</ref></root>", version), Is.EqualTo("Valid"));
+        Assert.That(Validate(TwoChildren("ids"), "<root><id>a b c</id><ref>d</ref></root>", version), Is.EqualTo("Invalid"));
     }
 
     [TestCase("Xsd10")]
     [TestCase("Xsd11")]
     public void AUnionValueThatTheIdMemberTakes_IsAnId(string version)
     {
-        Assert.That(Validate(string.Format(TwoChildren, "idOrInt"), "<root><id>abc</id><ref>abc</ref></root>", version), Is.EqualTo("Valid"));
+        Assert.That(Validate(TwoChildren("idOrInt"), "<root><id>abc</id><ref>abc</ref></root>", version), Is.EqualTo("Valid"));
     }
 
     [TestCase("Xsd10")]
     [TestCase("Xsd11")]
     public void AUnionValueThatAnEarlierMemberTakes_IsNotAnId(string version)
     {
-        Assert.That(Validate(string.Format(TwoChildren, "idOrInt"), "<root><id>123</id><ref>123</ref></root>", version), Is.EqualTo("Invalid"));
+        Assert.That(Validate(TwoChildren("idOrInt"), "<root><id>123</id><ref>123</ref></root>", version), Is.EqualTo("Invalid"));
     }
 
     [TestCase("Xsd11")]
