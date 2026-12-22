@@ -916,7 +916,7 @@ internal static class ContentModel
                         continue;
                     }
 
-                    ContentModelNode nextBase = StepWithInterleave(state.Value, baseInterleave, symbol.Key, symbol.Value);
+                    ContentModelNode nextBase = StepWithInterleave(state.Value, baseInterleave, symbol.Key, symbol.Value, elementFirst: true);
                     if (nextBase is CmNull)
                     {
                         reason = "the base model does not allow " + (symbol.Value == WildcardName ? "every name the derived wildcard allows" : "'" + symbol.Value + "'");
@@ -963,12 +963,33 @@ internal static class ContentModel
         return RestrictionResult.Restriction;
     }
 
+    /// <summary>Whether <paramref name="winner"/> is the only element particle among the first particles of <paramref name="node"/> that accepts the name.</summary>
+    private static bool OnlyElementAccepting(ContentModelNode node, CmElement winner, string ns, string local)
+    {
+        var first = new List<CmParticle>();
+        CollectFirst(node, first);
+        foreach (CmParticle particle in first)
+        {
+            if (particle is CmElement element && !ReferenceEquals(element, winner) && element.Declaration.Matches(ns, local))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool Accepts(CmWildcard? wildcard, string ns, string local) => wildcard is not null && wildcard.Wildcard.Allows(ns, local);
 
     /// <summary>The model after one element, where <paramref name="interleaved"/> may also take it at any point without moving the model on (interleaved open content, XSD 1.1 Part 1 §3.4.4.3 clause 3).</summary>
-    private static ContentModelNode StepWithInterleave(ContentModelNode node, CmWildcard? interleaved, string ns, string local)
+    private static ContentModelNode StepWithInterleave(ContentModelNode node, CmWildcard? interleaved, string ns, string local, bool elementFirst = false)
     {
-        ContentModelNode next = StepByName(node, ns, local);
+        // An element declaration takes a name before a wildcard does, when one particle of each could (so the base of a restriction is followed
+        // down the one path a validator takes); where several elements accept it, every one is followed. This is inferred from saxon wild047,
+        // wild049 and wild050 and from the tighter matching rule for wildcards (wild069), not read from XSD 1.1 Part 1.
+        ContentModelNode next = elementFirst && interleaved is null && FindFirst(node, ns, local) is CmElement winner && OnlyElementAccepting(node, winner, ns, local)
+            ? Step(node, winner)
+            : StepByName(node, ns, local);
         return Accepts(interleaved, ns, local) ? MakeChoice(new List<ContentModelNode> { next, node }) : next;
     }
 
