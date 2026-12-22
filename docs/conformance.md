@@ -1106,3 +1106,12 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** The orders come from the schema-for-schemas grammar as I remember it and the tests' descriptions. The fixed-value rule is inferred from `ctZ013a` to `ctZ013e` (empty and `abc` valid, `def` and any child element invalid).
 
 **Result.** XSD 1.0: 39,289 of 39,410 pass (was 39,263). XSD 1.1: 41,345 of 41,614 (was 41,319). Wrong verdicts: 62 in XSD 1.0 (was 88) and 151 in XSD 1.1 (was 177). No test that passed before fails now. The floors in `SuiteTests` are now 39,287 and 41,343. Measured on net8.0 only.
+
+## Phase 7, slice 40: no value constraint on an ID element in XSD 1.0, and a default checked against the `xsi:type`
+
+- **A default or fixed value on an element of type ID** (XSD 1.0 only; `valueconstraint01001m2`, `m3`, `m5`, `m6`, `dtZ107447_a`, `elemZ032a` and `elemZ032b`). XSD 1.0 Part 1 §3.3.6 (e-props-correct.5) forbids a value constraint on an element whose type is ID, derived from ID, or has simple content of that kind. The check mirrors the one already made for attributes. XSD 1.1 allows it (the suite titles say "invalid schema in 1.0, becomes valid in 1.1"). A list or union that contains ID is not covered, because I have no test that does.
+- **An empty element takes its default or fixed value, and the value must be valid for the type in use** (`valueconstraint00501m3` and `m6`, `valueconstraint01101m2` and `m4`, both versions). The validator skipped the check, since the schema checker had already tried the value against the declared type. An `xsi:type` makes the type in use a different one, and the value has to suit it: `1.0E-3` against a type with another pattern, `-1` against `minInclusive` 0. The value is now validated like written content. A non-empty element is unchanged.
+
+**Result.** XSD 1.0: 39,300 of 39,410 pass (was 39,289). XSD 1.1: 41,349 of 41,614 (was 41,345). Wrong verdicts: 51 in XSD 1.0 (was 62) and 147 in XSD 1.1 (was 151). No test that passed before fails now. The floors in `SuiteTests` are now 39,298 and 41,347. Measured on net8.0 only.
+
+**Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
