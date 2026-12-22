@@ -1407,6 +1407,19 @@ internal sealed partial class SchemaDocumentChecker
                 return true;
             }
 
+            // The content of a reference is an optional annotation, and nothing else (msData attgD037 to attgD039, annotB010).
+            foreach (XElement inner in child.Elements())
+            {
+                if (inner.Name == XsNs + "annotation" && !inner.ElementsBeforeSelf().Any())
+                {
+                    CheckAnnotation(inner);
+                }
+                else
+                {
+                    Error(inner, "s4s-elt-invalid-content", "An attribute group reference may contain only one annotation.");
+                }
+            }
+
             if (!TryResolveName(child, reference, out string ns, out string local))
             {
                 return true;
