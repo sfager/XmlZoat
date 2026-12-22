@@ -1067,3 +1067,15 @@ Two unrelated checks that the suites showed to be too strict.
 - **`length` with `minLength` or `maxLength` in one XSD 1.0 derivation step** (`IDREFS_length006`, `NMTOKENS_length006`). The checker rejected every such step, as XSD 1.0 Part 2 §4.3.1.4 reads. These two tests expect it valid, with the suite's note "the specification has a special case which allows this". They are the only ones that repeat the base's own `minLength` (`xs:IDREFS` and `xs:NMTOKENS` have `minLength` 1), so the rule is now: in XSD 1.0 the combination is an error unless the `minLength` or `maxLength` equals the base type's. That is a guess from two tests, and a wider special case may exist. This reverses the earlier decision in the table above, and the two entries are gone from `tests/expected-failures.txt`.
 
 **Result.** XSD 1.0: 39,227 of 39,410 pass (was 39,224): `attZ015.v`, `IDREFS_length006_395` and `NMTOKENS_length006_438`. XSD 1.1: 41,234 (was 41,233): `attZ015.v`. Wrong verdicts: 124 in XSD 1.0 (was 127) and 262 in XSD 1.1 (was 263). No test that passed before fails now. The floors in `SuiteTests` are now 39,225 and 41,232. Measured on net8.0 only.
+
+## Phase 7, slice 37: wildcard `namespace` tokens and a second `xs:anyAttribute`
+
+Two schema-syntax checks the suites showed were missing.
+
+- **A `namespace` or `notNamespace` token that starts with `##` and is not a keyword** (`wildC035`, `wildC036`, `wildK002`, `wildK006`, `wildK007`, `wildK021`, `wildK022`, `wildK028`, `wildN001`, `wildN007`, `wildN008`, `wildN014`, `wildN016`). The attribute is a list of `xs:anyURI` values plus the keywords `##any`, `##other`, `##local` and `##targetNamespace`. Tokens such as `##target`, `##all` and `##anyAttribute` were taken as namespace names. They are now a `s4s-att-invalid-value` error. The test is narrow on purpose: only a leading `##` is refused, because a fragment cannot start with `#`. Other malformed URI references are still accepted, as they were.
+- **More than one `xs:anyAttribute` in a content** (`wildQ001`, and 21 `MS-ComplexType` tests such as `ctB044`, `ctG012` and `ctH081`). Each content allows at most one, and the second was silently ignored. It is now a `s4s-elt-invalid-content.1` error.
+- **Not read from the specification.** Both rules come from the test names and descriptions. I have not checked the error codes against the schema for schemas.
+
+`wildZ013` (XSD 1.0 only: attribute wildcard intersection under the errata) is still a wrong verdict.
+
+**Result.** XSD 1.0: 39,262 of 39,410 pass (was 39,227). XSD 1.1: 41,269 of 41,614 (was 41,234). Wrong verdicts: 89 in XSD 1.0 (was 124) and 227 in XSD 1.1 (was 262). No test that passed before fails now. The floors in `SuiteTests` are now 39,260 and 41,267. Measured on net8.0 only.
