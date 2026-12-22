@@ -1246,7 +1246,8 @@ internal static class InstanceValidator
             AttributeDeclaration? declaration = _schema.FindAttribute(attribute.Name.NamespaceName, attribute.Name.LocalName);
             if (declaration is not null)
             {
-                return CheckValue(declaration.Type, attribute.Value, new ElementNamespaces(element), declaration.Fixed, element);
+                return CheckValue(declaration.Type, attribute.Value, new ElementNamespaces(element), declaration.Fixed, element)
+                    ?? CountIdAttribute(declaration.Type);
             }
 
             if (wildcard.ProcessContents != ProcessContents.Strict)
@@ -1260,8 +1261,25 @@ internal static class InstanceValidator
                 : ValidationResult.Invalid("The attribute " + attribute.Name + " has no declaration, which a strict wildcard needs.");
         }
 
+        private int _idAttributes;
+
+        /// <summary>
+        /// XSD 1.0 allows at most one validated attribute of type ID on an element, declared or matched by a wildcard
+        /// (XSD 1.0 Part 1 §3.4.4 cvc-complex-type.5); XSD 1.1 lifts the limit (msData attZ014a, attZ014b).
+        /// </summary>
+        private ValidationResult? CountIdAttribute(SimpleTypeDefinition type)
+        {
+            if (!_multipleIds && IdKindOf(type) == TypeCodes.ID && ++_idAttributes > 1)
+            {
+                return ValidationResult.Invalid("An element has more than one attribute of type ID.");
+            }
+
+            return null;
+        }
+
         private ValidationResult? CheckAttributes(XElement element, ComplexTypeDefinition? type)
         {
+            _idAttributes = 0;
             List<AttributeUse>? uses = type?.Attributes;
             int required = 0;
             if (uses is not null)
@@ -1351,7 +1369,8 @@ internal static class InstanceValidator
                     _attributeTypes[a] = use.Declaration.Type;
                 }
 
-                ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element);
+                ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element)
+                    ?? CountIdAttribute(use.Declaration.Type);
                 if (failure is not null)
                 {
                     return failure;

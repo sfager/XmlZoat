@@ -1115,3 +1115,13 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 **Result.** XSD 1.0: 39,300 of 39,410 pass (was 39,289). XSD 1.1: 41,349 of 41,614 (was 41,345). Wrong verdicts: 51 in XSD 1.0 (was 62) and 147 in XSD 1.1 (was 151). No test that passed before fails now. The floors in `SuiteTests` are now 39,298 and 41,347. Measured on net8.0 only.
 
 **Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
+
+## Phase 7, slice 41: the content of an attribute group reference, and one ID attribute per element in XSD 1.0
+
+- **An `xs:attributeGroup` reference holds at most one annotation** (`attgD037`, `attgD038`, `attgD039`, `annotB010`, both versions). A reference with an `xs:attribute`, another `xs:attributeGroup`, an `xs:anyAttribute` or a second annotation inside it is now a `s4s-elt-invalid-content` error. The check already existed for a group reference (`xs:group ref`).
+- **At most one attribute of type ID per element in XSD 1.0** (`attZ014a.i`, `attZ014b.i`; XSD 1.0 only). cvc-complex-type.5 counts the attributes an element is validated with, declared or matched by a wildcard, and XSD 1.0 allows one of type ID. The count covers both ways of validating an attribute and starts again on each element. XSD 1.1 lifts the limit (the suite says "multiple ID attributes on an element become legal in XSD 1.1").
+- **Not read from the specification.** Both rules come from the test descriptions and the grammar as I remember it.
+
+**Still wrong in XSD 1.0 and left alone.** `addB118`, `schL5` and `groupH021v` are restrictions the suite calls invalid in XSD 1.0 and valid in 1.1 (the particle derivation differences). Their expectations carry no version, so the XSD 1.1 run is unaffected, and the XSD 1.0 rules for them (an occurrence range that a restriction narrows in a choice, and a redefined group's order) are not modelled.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (was 39,300). XSD 1.1: 41,353 of 41,614 (was 41,349). Wrong verdicts: 45 in XSD 1.0 (was 51) and 143 in XSD 1.1 (was 147). No test that passed before fails now. The floors in `SuiteTests` are now 39,304 and 41,351. Measured on net8.0 only.
