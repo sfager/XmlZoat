@@ -933,6 +933,7 @@ internal sealed partial class SchemaDocumentChecker
                         Error(el, "src-wildcard.1", "'" + token + "' is not allowed in notNamespace.");
                         break;
                     default:
+                        CheckNamespaceToken(el, token);
                         excluded.Add(token);
                         break;
                 }
@@ -969,12 +970,26 @@ internal sealed partial class SchemaDocumentChecker
                     Error(el, "src-wildcard.1", "'" + token + "' cannot be combined with other namespace tokens.");
                     break;
                 default:
+                    CheckNamespaceToken(el, token);
                     namespaces.Add(token);
                     break;
             }
         }
 
         return new Wildcard(NamespaceConstraintKind.Set, namespaces, process, disallowed);
+    }
+
+    /// <summary>
+    /// Reports a <c>namespace</c> or <c>notNamespace</c> token that is not a namespace name. The attribute is a list of
+    /// <c>xs:anyURI</c> values and the four keywords (XSD 1.1 Part 1 §3.10.2); a token that starts with <c>##</c> and is no keyword,
+    /// such as <c>##target</c> or <c>##anyAttribute</c>, is not a valid URI reference because a fragment cannot start with <c>#</c>.
+    /// </summary>
+    private void CheckNamespaceToken(XElement el, string token)
+    {
+        if (token.StartsWith("##", StringComparison.Ordinal))
+        {
+            Error(el, "s4s-att-invalid-value", "'" + token + "' is not a namespace name or one of the keywords ##any, ##other, ##local and ##targetNamespace.");
+        }
     }
 
     private ProcessContents ParseProcessContents(XElement el)
@@ -1415,6 +1430,11 @@ internal sealed partial class SchemaDocumentChecker
 
         if (child.Name == XsNs + "anyAttribute")
         {
+            if (child.ElementsBeforeSelf(XsNs + "anyAttribute").Any())
+            {
+                Error(child, "s4s-elt-invalid-content.1", "Only one xs:anyAttribute is allowed in a content.");
+            }
+
             Wildcard? attributeWildcard = ParseWildcard(child, isElement: false);
             if (attributeWildcard is not null)
             {
