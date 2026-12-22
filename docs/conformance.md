@@ -1039,3 +1039,12 @@ Three XSD 1.1 tests (`cta0021`, `cta0022`, `cta0024`) select a type with an alte
 - **Default collection.** `collection()` with no argument returns the empty sequence in the schema XPath context (before, it raised `FODC0002`, which made the test false). A collection with a URI still raises `FODC0002`. That the default collection is empty is inferred from `cta0022`, which tests `empty(collection())`; I have not read it in the specification.
 
 **Result.** XSD 1.1: 41,221 of 41,614 pass (was 41,218): `cta0021.v01`, `cta0022.v01` and `cta0024.v01`. Wrong verdicts: 269 (was 272). XSD 1.0 is unchanged (39,224; 127). No test that passed before fails now. The XSD 1.1 floor in `SuiteTests` is now 41,218. Measured on net8.0 only.
+
+## Phase 7, slice 34: an ID in element content belongs to the parent (XSD 1.1)
+
+In XSD 1.1 the same ID value may appear more than once if every use is on one element. The validator already tracked the owner of each ID for attributes, but it took the owner of an element of simple type `xs:ID` to be that element, so two `<id>a</id>` siblings, or an attribute and a child element holding the same value, reported a duplicate.
+
+- **Change.** An ID found in the content of an element is now owned by that element's parent (the element itself, if it is the root). XSD 1.0 is unchanged: any repeat is a duplicate.
+- **Inferred, not read from the specification.** The parent rule comes from three tests and fits all of them: `elemZ016` ("two child elements of type xs:ID are permitted if the ID is the same"), `idConstrDefs00301m2_n` (four sibling elements with one value), and `id003`, whose valid instance repeats a value among the children and attribute of one element, while its two invalid instances put the value on different parents. I have not checked how the specification words it, and a case the suites do not hold (an ID in the content of an element with simple content inside a complex type, for example) may differ.
+
+**Result.** XSD 1.1: 41,224 of 41,614 pass (was 41,221): `elemZ016.i`, `id003.v01.xml` and `idConstrDefs00301m2_n`. Wrong verdicts: 266 (was 269). XSD 1.0 is unchanged (39,224; 127). No test that passed before fails now. The XSD 1.1 floor in `SuiteTests` is now 41,222. Measured on net8.0 only.

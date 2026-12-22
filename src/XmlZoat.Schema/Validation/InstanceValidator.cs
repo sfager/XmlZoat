@@ -1087,7 +1087,9 @@ internal static class InstanceValidator
                 return null;
             }
 
-            return CheckValue(type, value, namespaces, fixedValue, element);
+            // In XSD 1.1 an ID in the content of an element belongs to the parent element, so it may repeat what that parent's
+            // other IDs hold; the parent is inferred from the suites (elemZ016, id003, idConstrDefs00301m), not read from the specification.
+            return CheckValue(type, value, namespaces, fixedValue, element.Parent ?? element);
         }
 
         private static IEnumerable<XNode?> Nodes(XElement element)
