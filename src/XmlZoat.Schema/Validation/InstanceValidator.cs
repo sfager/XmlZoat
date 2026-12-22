@@ -31,7 +31,7 @@ internal static class InstanceValidator
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
             using FileStream stream = File.OpenRead(path);
             using var reader = XmlReader.Create(stream, settings, new Uri(Path.GetFullPath(path)).AbsoluteUri);
-            document = XDocument.Load(reader);
+            document = XDocument.Load(reader, LoadOptions.SetBaseUri);
         }
         catch (XmlException e)
         {

@@ -78,7 +78,7 @@ internal sealed partial class SchemaDocumentChecker
             if (test is not null)
             {
                 string defaultNamespace = XPathDefaultNamespace(alternative);
-                compiled = SchemaXPath.Compile(test, alternative, defaultNamespace, declareValue: false, out string? xpathError, out bool gap);
+                compiled = SchemaXPath.Compile(test, alternative, defaultNamespace, declareValue: false, Ctx(alternative).BaseUri, out string? xpathError, out bool gap);
                 if (compiled is null)
                 {
                     if (gap)
@@ -155,7 +155,7 @@ internal sealed partial class SchemaDocumentChecker
             return null;
         }
 
-        SchemaXPath? compiled = SchemaXPath.Compile(test, assertion, XPathDefaultNamespace(assertion), declareValue, out string? xpathError, out bool gap);
+        SchemaXPath? compiled = SchemaXPath.Compile(test, assertion, XPathDefaultNamespace(assertion), declareValue, Ctx(assertion).BaseUri, out string? xpathError, out bool gap);
         if (compiled is null)
         {
             if (gap)
