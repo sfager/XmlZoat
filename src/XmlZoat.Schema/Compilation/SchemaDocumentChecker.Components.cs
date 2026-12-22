@@ -1399,7 +1399,15 @@ internal sealed partial class SchemaDocumentChecker
 
             if (group is not null)
             {
-                uses.AddRange(group);
+                // A prohibited attribute does not count among the uses an attribute group contributes: it does not remove the
+                // attribute a restriction inherits (msData attZ015).
+                foreach (AttributeUse use in group)
+                {
+                    if (use.Kind != AttributeUseKind.Prohibited)
+                    {
+                        uses.Add(use);
+                    }
+                }
             }
 
             return true;
