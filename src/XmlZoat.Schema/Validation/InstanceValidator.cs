@@ -1112,9 +1112,10 @@ internal static class InstanceValidator
             var namespaces = new ElementNamespaces(element);
             if (value.Length == 0 && (defaultValue is not null || fixedValue is not null))
             {
-                // The default or fixed value stands for the empty content, so an ID or IDREF in it counts (msData idIDREF s3_3_4v11).
-                RecordIdentity(type, defaultValue ?? fixedValue!, element.Parent ?? _noOwner);
-                return null;
+                // The default or fixed value stands for the empty content, so it must be valid for the type in use, which an xsi:type can
+                // make a different type from the declared one (sunData ElemDecl valueconstraint00501m3, 01101m2), and an ID or IDREF in
+                // it counts (msData idIDREF s3_3_4v11).
+                return CheckValue(type, defaultValue ?? fixedValue!, namespaces, null, element.Parent ?? _noOwner);
             }
 
             // In XSD 1.1 an ID in the content of an element belongs to the parent element, so it may repeat what that parent's

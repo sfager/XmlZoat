@@ -371,7 +371,13 @@ internal sealed partial class SchemaDocumentChecker
             }
         }
 
-        if (type is not null)
+        if (type is not null && !Is11 && IsIdType(type))
+        {
+            // XSD 1.0 Part 1 §3.3.6 e-props-correct.5: no value constraint on an element of type ID, or with simple content of type ID.
+            // XSD 1.1 drops the rule (sunData ElemDecl valueconstraint01001m2, m3, m5, m6).
+            Error(element, "e-props-correct.5", "An element of type ID cannot have a default or fixed value.");
+        }
+        else if (type is not null)
         {
             CheckValueAgainstType(element, type, value, "e-props-correct.2");
         }
