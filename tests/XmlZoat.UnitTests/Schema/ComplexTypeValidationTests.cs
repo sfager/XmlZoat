@@ -109,8 +109,8 @@ public class ComplexTypeValidationTests
     }
 
     [TestCase("Xsd10", "Invalid")]
-    [TestCase("Xsd11", "Valid")]
-    public void Idref_MustMatchAnIdOnlyInXsd10(string versionName, string expected)
+    [TestCase("Xsd11", "Invalid")]
+    public void Idref_MustMatchAnId_InBothVersions(string versionName, string expected)
     {
         const string schema =
             "<xs:element name='r'><xs:complexType><xs:attribute name='ref' type='xs:IDREF'/></xs:complexType></xs:element>";
