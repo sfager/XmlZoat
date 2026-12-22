@@ -1093,3 +1093,16 @@ The validator resolved an `IDREF` only in XSD 1.0, so a dangling reference was v
 The remaining `ID_IDREF` and `Id` wrong verdicts are the `ENTITY` and `ENTITIES` default tests (`id017` to `id021`), which are about entity declarations and not IDs.
 
 **Result.** XSD 1.0: 39,263 of 39,410 pass (was 39,262). XSD 1.1: 41,319 of 41,614 (was 41,269). Wrong verdicts: 88 in XSD 1.0 (was 89) and 177 in XSD 1.1 (was 227). No test that passed before fails now. The floors in `SuiteTests` are now 39,261 and 41,317. Measured on net8.0 only.
+
+## Phase 7, slice 39: child order in complex types, an empty mixed extension, and a fixed value on a mixed type
+
+Three syntax and validation checks the `MS-ComplexType` tests showed were missing (21 of them were wrong verdicts in each version).
+
+- **Attributes after `xs:anyAttribute`** (`ctB121` to `ctB124`, `ctE016`, `ctG077` to `ctG080`, `ctH077` to `ctH080`). The content is attributes and attribute groups, then at most one `xs:anyAttribute`, then (XSD 1.1) assertions. An `xs:attribute` or `xs:attributeGroup` after an `xs:anyAttribute`, or after an `xs:assert`, is now a `s4s-elt-invalid-content` error, in a complex type, an extension, a restriction and an attribute group.
+- **Children after the derivation in `xs:simpleContent`** (`ctC010`, `ctC011`). Only an annotation may come first; an annotation or anything else after the extension or restriction is now an error. (`xs:complexContent` already had this check for an extension.)
+- **A facet after an attribute in a simple content restriction** (`ctD042`, `ctD043`). The facets come before the attributes.
+- **An empty extension with `mixed="true"` of an element-only base** (`ctF008`). `mixed="true"` makes the explicit content type mixed even when there is no particle, so it has to match the base's: `cos-ct-extends.1.4.3.2.2.1`, which was checked only when the extension added a particle.
+- **A fixed value on an element of mixed type** (`ctZ013c` to `ctZ013e`). The element may have no element children, and its text is empty or equals the fixed value (cvc-elt, "fixed" with mixed content). The text is compared as written, not as a typed value, since a mixed type has no simple type.
+- **Not read from the specification.** The orders come from the schema-for-schemas grammar as I remember it and the tests' descriptions. The fixed-value rule is inferred from `ctZ013a` to `ctZ013e` (empty and `abc` valid, `def` and any child element invalid).
+
+**Result.** XSD 1.0: 39,289 of 39,410 pass (was 39,263). XSD 1.1: 41,345 of 41,614 (was 41,319). Wrong verdicts: 62 in XSD 1.0 (was 88) and 151 in XSD 1.1 (was 177). No test that passed before fails now. The floors in `SuiteTests` are now 39,287 and 41,343. Measured on net8.0 only.

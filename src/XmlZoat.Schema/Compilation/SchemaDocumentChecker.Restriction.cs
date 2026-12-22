@@ -431,13 +431,21 @@ internal sealed partial class SchemaDocumentChecker
         SimpleTypeDefinition? simpleContent = BuildRestriction(derivation, null, null, complexBase.Content == ContentKind.Simple ? complexBase.SimpleContent : BuiltInSimpleTypes.AnySimpleType);
         var ownUses = new List<AttributeUse>();
         var wild = new List<Wildcard>();
+        var sawAttributes = false;
         foreach (XElement child in derivation.Elements())
         {
             if (child.Name == XsNs + "annotation" || child.Name == XsNs + "simpleType" || (child.Name.Namespace == XsNs && IsFacetName(child.Name.LocalName)))
             {
+                // The facets come before the attributes (msData ctD042).
+                if (sawAttributes && child.Name != XsNs + "annotation")
+                {
+                    Error(child, "s4s-elt-invalid-content", "xs:" + child.Name.LocalName + " cannot follow an attribute in xs:restriction.");
+                }
+
                 continue;
             }
 
+            sawAttributes = true;
             if (!CollectAttributeChild(child, ownUses, wild))
             {
                 if (Is11 && child.Name == XsNs + "assert")

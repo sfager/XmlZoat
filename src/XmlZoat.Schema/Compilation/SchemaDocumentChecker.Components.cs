@@ -1365,6 +1365,20 @@ internal sealed partial class SchemaDocumentChecker
     /// <summary>Adds the uses an <c>xs:attribute</c>, <c>xs:attributeGroup</c> reference or <c>xs:anyAttribute</c> child contributes. Returns false for any other element.</summary>
     private bool CollectAttributeChild(XElement child, List<AttributeUse> uses, List<Wildcard> wildcards)
     {
+        // The content is (attribute | attributeGroup)*, anyAttribute?, assert* (XSD 1.1 Part 1 §3.4.2), so neither may follow xs:anyAttribute.
+        // XSD 1.0 has the same order without the assertions (msData ctB121, ctE016, ctG077, ctH077).
+        if (child.Name == XsNs + "attribute" || child.Name == XsNs + "attributeGroup")
+        {
+            if (child.ElementsBeforeSelf(XsNs + "anyAttribute").Any())
+            {
+                Error(child, "s4s-elt-invalid-content", "xs:" + child.Name.LocalName + " cannot follow xs:anyAttribute.");
+            }
+            else if (child.ElementsBeforeSelf(XsNs + "assert").Any())
+            {
+                Error(child, "s4s-elt-invalid-content", "xs:" + child.Name.LocalName + " cannot follow xs:assert.");
+            }
+        }
+
         if (child.Name == XsNs + "attribute")
         {
             AttributeUse? use = ParseAttributeUse(child);
@@ -1791,6 +1805,11 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         XElement derivation = children[index];
+        if (index + 1 < children.Count)
+        {
+            Error(children[index + 1], "s4s-elt-invalid-content", "Nothing may follow xs:" + derivation.Name.LocalName + " in xs:simpleContent (msData ctC010, ctC011).");
+        }
+
         if (derivation.Name == XsNs + "restriction")
         {
             CompleteSimpleRestriction(type, content, derivation);
@@ -2031,6 +2050,12 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         bool baseHasParticle = complexBase.Particle is not null && !(complexBase.Particle.Term is ModelGroup { Particles.Count: 0 });
+        if (ownEmpty && mixed && baseHasParticle && complexBase.Content != ContentKind.Mixed)
+        {
+            // mixed="true" makes the explicit content type mixed even without a particle, so it must match the base (msData ctF008).
+            Error(derivation, "cos-ct-extends.1.4.3.2.2.1", "A type and its extension must both be mixed or both element-only.");
+        }
+
         if (!ownEmpty && baseHasParticle)
         {
             if ((complexBase.Content == ContentKind.Mixed) != mixed)
