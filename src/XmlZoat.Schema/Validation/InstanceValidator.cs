@@ -915,6 +915,30 @@ internal static class InstanceValidator
                 return CheckNilEmpty(element);
             }
 
+            if (declaration?.Fixed is { } mixedFixed && type.Content == ContentKind.Mixed)
+            {
+                // A fixed value on an element of mixed type: the element has no element children and its text is empty or the fixed value
+                // (XSD 1.1 Part 1 §3.3.4 cvc-elt.5.2.2; msData ctZ013c, ctZ013d, ctZ013e).
+                var text = new StringBuilder();
+                for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+                {
+                    if (n is XElement)
+                    {
+                        return ValidationResult.Invalid("The element " + element.Name.LocalName + " has a fixed value and element children.");
+                    }
+
+                    if (n is XText t)
+                    {
+                        text.Append(t.Value);
+                    }
+                }
+
+                if (text.Length > 0 && text.ToString() != mixedFixed)
+                {
+                    return ValidationResult.Invalid("The content of " + element.Name.LocalName + " differs from its fixed value '" + mixedFixed + "'.");
+                }
+            }
+
             switch (type.Content)
             {
                 case ContentKind.Empty when type.Open is null:
