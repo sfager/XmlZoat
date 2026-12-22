@@ -42,7 +42,7 @@ public class SuiteTests
     public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0", minimumPassed: 39220);
 
     [Test]
-    public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1", minimumPassed: 41212);
+    public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1", minimumPassed: 41218);
 
     private static void Run(RunProfile profile, string docSuiteCell, string docFilterCell, int minimumPassed = 0)
     {

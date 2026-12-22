@@ -21,6 +21,14 @@ internal sealed class SchemaXPath
     private readonly CompiledExpression _compiled;
     private readonly int _valueSlot;
 
+    /// <summary>The default collection of a schema XPath context is empty; no other collection exists.</summary>
+    private sealed class EmptyDefaultCollection : ICollectionResolver
+    {
+        public static readonly EmptyDefaultCollection Instance = new();
+
+        public IReadOnlyList<string>? ResolveCollection(string? collectionUri) => collectionUri is null ? Array.Empty<string>() : null;
+    }
+
     /// <summary>The source text, trimmed; two type tables are alike only when their tests have the same text.</summary>
     public string Text { get; }
 
@@ -37,12 +45,13 @@ internal sealed class SchemaXPath
     /// <summary>
     /// Compiles <paramref name="xpath"/> with the namespaces in scope at <paramref name="scope"/>. A static error returns null
     /// with <paramref name="error"/> set; a failure that is not an XPath static error sets <paramref name="gap"/> instead.
+    /// <paramref name="baseUri"/> is the static base URI: that of the schema document that holds the expression, or null if unknown.
     /// </summary>
-    public static SchemaXPath? Compile(string xpath, XElement scope, string defaultElementNamespace, bool declareValue, out string? error, out bool gap)
+    public static SchemaXPath? Compile(string xpath, XElement scope, string defaultElementNamespace, bool declareValue, string? baseUri, out string? error, out bool gap)
     {
         error = null;
         gap = false;
-        var context = new StaticContext { Level = LanguageLevel.XPath20, DefaultElementNamespace = defaultElementNamespace };
+        var context = new StaticContext { Level = LanguageLevel.XPath20, DefaultElementNamespace = defaultElementNamespace, BaseUri = baseUri };
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (XElement? e = scope; e is not null; e = e.Parent)
         {
@@ -89,6 +98,7 @@ internal sealed class SchemaXPath
         {
             DynamicContext dynamicContext = _compiled.CreateDynamicContext();
             dynamicContext.EnsureSlots(_compiled.SlotCount);
+            dynamicContext.CollectionResolver = EmptyDefaultCollection.Instance;
             if (context is not null)
             {
                 dynamicContext.SetFocus(context, 1, 1);

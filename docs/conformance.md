@@ -1029,3 +1029,13 @@ An element declaration whose `type` names a type that no schema document declare
 - **`notQName` and `notNamespace` on `xs:any` and `xs:anyAttribute` in XSD 1.0** (`s3_10_6ii01`, `s3_10_6ii02`, `s3_10_6ii04`, `s3_10_1ii08`, `s3_10_1ii09`) are not fixable here. The suite lists those XSD 1.1 schemas in test groups with no version, so the XSD 1.0 run expects them valid, but they use XSD 1.1 attributes that XSD 1.0 does not allow. I have not touched the expectations.
 
 **Result.** XSD 1.0: 39,224 of 39,410 pass (was 39,217): eight tests that failed now pass and `idB005` fails. Wrong verdicts: 127 (was 128; `missing001.xsd` and `missing003.xsd` are gone, `idB005` is new). XSD 1.1 is unchanged (41,218; 272). The XSD 1.0 floor in `SuiteTests` is now 39,220. Measured on net8.0 only.
+
+## Phase 7, slice 33: the context of a type alternative's test
+
+Three XSD 1.1 tests (`cta0021`, `cta0022`, `cta0024`) select a type with an alternative whose `test` reads the base URI. The validator picked the `xs:error` alternative in each, because the XPath context lacked three things:
+
+- **Instance base URI.** `InstanceValidator.ValidateFile` read the instance without recording its base URI, so `base-uri(.)` was empty. It now loads with `LoadOptions.SetBaseUri`.
+- **Static base URI.** `SchemaXPath.Compile` takes the base URI of the schema document that holds the expression, and the alternative's `test` and the assertion's `test` pass it, so `static-base-uri()` returns the document's address. It is the document's URI, not one adjusted by `xml:base` on enclosing elements, which I have not modelled. A schema loaded from a string has no URI, and the function then returns the empty sequence.
+- **Default collection.** `collection()` with no argument returns the empty sequence in the schema XPath context (before, it raised `FODC0002`, which made the test false). A collection with a URI still raises `FODC0002`. That the default collection is empty is inferred from `cta0022`, which tests `empty(collection())`; I have not read it in the specification.
+
+**Result.** XSD 1.1: 41,221 of 41,614 pass (was 41,218): `cta0021.v01`, `cta0022.v01` and `cta0024.v01`. Wrong verdicts: 269 (was 272). XSD 1.0 is unchanged (39,224; 127). No test that passed before fails now. The XSD 1.1 floor in `SuiteTests` is now 41,218. Measured on net8.0 only.
