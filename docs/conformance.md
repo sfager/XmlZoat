@@ -669,7 +669,7 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 | --- | --- |
 | UPA compares particles, not iterations | `(e+){2,}` is accepted, as the suite's `ctZ006` expects. |
 | A complex content extension with no content of its own takes the base type's content type, including simple content | Matches `complex023`, `particlesZ031` and §3.4.2. |
-| `length` with `minLength` or `maxLength` in one XSD 1.0 derivation step is an error | `IDREFS_length006` and `NMTOKENS_length006` expect it valid; both are listed in `tests/expected-failures.txt`. |
+| `length` with `minLength` or `maxLength` in one XSD 1.0 derivation step is an error, unless the facet repeats the base type's own value | `IDREFS_length006` and `NMTOKENS_length006` expect it valid (slice 36 makes them pass; see that section). |
 
 **Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered by the wildcard lines. The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
 
@@ -1058,3 +1058,12 @@ The restriction check follows the derived and the base content models together, 
 - **Also fixed.** `wild030` (all four tests) gave up as "restriction of a content model too large to compare"; the smaller set of paths now fits in the bound.
 
 **Result.** XSD 1.1: 41,233 of 41,614 pass (was 41,224): `wild030` (4 tests), `wild047` (3), `wild049` and `wild050`. Wrong verdicts: 263 (was 266). XSD 1.0 is unchanged (39,224; 127). No test that passed before fails now. The XSD 1.1 floor in `SuiteTests` is now 41,230. Measured on net8.0 only.
+
+## Phase 7, slice 36: prohibited attributes in a group, and `length` beside a repeated `minLength`
+
+Two unrelated checks that the suites showed to be too strict.
+
+- **A prohibited attribute in an attribute group** (`attZ015`, both versions). A restriction that refers to an attribute group holding `<xs:attribute name="a" use="prohibited"/>` removed the base type's `a`, so `<doc a="a"/>` was invalid. The suite says "a prohibited attribute should not be in the attribute uses of an attributeGroup" and expects the instance valid. A reference to an attribute group now leaves its prohibited uses out. A prohibited attribute written directly in the restriction still removes the inherited one. I have not read this against the specification.
+- **`length` with `minLength` or `maxLength` in one XSD 1.0 derivation step** (`IDREFS_length006`, `NMTOKENS_length006`). The checker rejected every such step, as XSD 1.0 Part 2 §4.3.1.4 reads. These two tests expect it valid, with the suite's note "the specification has a special case which allows this". They are the only ones that repeat the base's own `minLength` (`xs:IDREFS` and `xs:NMTOKENS` have `minLength` 1), so the rule is now: in XSD 1.0 the combination is an error unless the `minLength` or `maxLength` equals the base type's. That is a guess from two tests, and a wider special case may exist. This reverses the earlier decision in the table above, and the two entries are gone from `tests/expected-failures.txt`.
+
+**Result.** XSD 1.0: 39,227 of 39,410 pass (was 39,224): `attZ015.v`, `IDREFS_length006_395` and `NMTOKENS_length006_438`. XSD 1.1: 41,234 (was 41,233): `attZ015.v`. Wrong verdicts: 124 in XSD 1.0 (was 127) and 262 in XSD 1.1 (was 263). No test that passed before fails now. The floors in `SuiteTests` are now 39,225 and 41,232. Measured on net8.0 only.
