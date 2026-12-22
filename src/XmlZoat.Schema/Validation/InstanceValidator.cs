@@ -78,6 +78,10 @@ internal static class InstanceValidator
         private readonly Dictionary<string, XElement> _ids = new(StringComparer.Ordinal);
         private readonly bool _multipleIds;
         private readonly List<string> _idrefs = new();
+
+        // The owner of an ID in the content of the root element: it has no parent, so the ID denotes no element and no IDREF resolves to it
+        // (msData idIDREF s3_3_4ii26 and s3_3_4ii27, "ID on root does not denote any element"). Inferred from those two tests.
+        private readonly XElement _noOwner = new("noOwner");
         private readonly bool _checkIdrefs;
         private bool _unknown;
         private string? _unknownReason;
@@ -87,7 +91,7 @@ internal static class InstanceValidator
             _schema = schema;
             _simple = new SimpleTypeValidator(version);
             _version = version;
-            _checkIdrefs = version == XsdVersion.Xsd10;
+            _checkIdrefs = true;
             _multipleIds = version != XsdVersion.Xsd10;
         }
 
@@ -148,7 +152,7 @@ internal static class InstanceValidator
 
             foreach (string reference in _checkIdrefs ? _idrefs : new List<string>())
             {
-                if (!_ids.ContainsKey(reference))
+                if (!_ids.TryGetValue(reference, out XElement? idOwner) || ReferenceEquals(idOwner, _noOwner))
                 {
                     return ValidationResult.Invalid("The IDREF '" + reference + "' matches no ID.");
                 }
@@ -1084,12 +1088,14 @@ internal static class InstanceValidator
             var namespaces = new ElementNamespaces(element);
             if (value.Length == 0 && (defaultValue is not null || fixedValue is not null))
             {
+                // The default or fixed value stands for the empty content, so an ID or IDREF in it counts (msData idIDREF s3_3_4v11).
+                RecordIdentity(type, defaultValue ?? fixedValue!, element.Parent ?? _noOwner);
                 return null;
             }
 
             // In XSD 1.1 an ID in the content of an element belongs to the parent element, so it may repeat what that parent's
             // other IDs hold; the parent is inferred from the suites (elemZ016, id003, idConstrDefs00301m), not read from the specification.
-            return CheckValue(type, value, namespaces, fixedValue, element.Parent ?? element);
+            return CheckValue(type, value, namespaces, fixedValue, element.Parent ?? _noOwner);
         }
 
         private static IEnumerable<XNode?> Nodes(XElement element)
@@ -1125,11 +1131,27 @@ internal static class InstanceValidator
 
         private void RecordIdentity(SimpleTypeDefinition type, string value, XElement owner)
         {
-            if (type.Variety == TypeVariety.List && type.ItemType is { } item && IdKindOf(item) == TypeCodes.IDREF)
+            if (type.Variety == TypeVariety.List && type.ItemType is { } item)
             {
+                // Every item of a list is an ID or IDREF of its own (XSD 1.1 Part 1 §3.17.5.2, "lists of ID"; msData idIDREF s3_3_4v10).
                 foreach (string token in value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    _idrefs.Add(token);
+                    RecordIdentity(item, token, owner);
+                }
+
+                return;
+            }
+
+            if (type.Variety == TypeVariety.Union)
+            {
+                // The value counts as an ID or IDREF when the member type that validates it, the first in order, is one.
+                foreach (SimpleTypeDefinition member in type.MemberTypes)
+                {
+                    if (_simple.Validate(member, value, null).Outcome == ValidationOutcome.Valid)
+                    {
+                        RecordIdentity(member, value, owner);
+                        return;
+                    }
                 }
 
                 return;
@@ -1308,6 +1330,19 @@ internal static class InstanceValidator
                 if (failure is not null)
                 {
                     return failure;
+                }
+            }
+
+            if (uses is not null)
+            {
+                // A default or fixed value supplied for an absent attribute is an ID or IDREF like a written one (msData idIDREF s3_3_4v26).
+                foreach (AttributeUse u in uses)
+                {
+                    string? supplied = u.Fixed ?? u.Default;
+                    if (supplied is not null && u.Kind != AttributeUseKind.Prohibited && element.Attribute(XName.Get(u.Declaration.Name, u.Declaration.TargetNamespace ?? string.Empty)) is null)
+                    {
+                        RecordIdentity(u.Declaration.Type, supplied, element);
+                    }
                 }
             }
 

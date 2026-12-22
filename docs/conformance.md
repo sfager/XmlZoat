@@ -659,7 +659,7 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 
 **Content models.** A model compiles to an immutable tree (`CmElement`, `CmSequence`, `CmChoice`, `CmAll`, `CmRepeat`) and is matched by derivatives: one step per child element, with `minOccurs`/`maxOccurs` carried as counters in `CmRepeat`, so `maxOccurs="100000"` costs no more than `maxOccurs="2"`. Derivatives are nondeterministic (`MakeChoice` flattens and de-duplicates the union), and a state that grows past 64 alternatives gives "not implemented" instead of an answer. Unique Particle Attribution (`cos-nonambig`) is checked by a bounded search over derivative states, treating two particles as ambiguous if they are different particles that accept the same name from one state; a model needing more than 300 states is accepted unchecked. The validator walks the document with an explicit frame stack, so nesting depth cannot overflow the call stack (a 20,000-deep test covers it).
 
-**Supported.** `xs:element` (global, local, `ref`, `default`, `fixed`, `nillable` read but not applied), `xs:attribute` and `use` (`optional`, `required`, `prohibited`), `xs:attributeGroup`, `xs:group`, `xs:sequence`, `xs:choice`, `xs:all`, occurrence ranges, empty, simple, element-only and mixed content, `xs:simpleContent` and `xs:complexContent` extension, `ID` uniqueness and `IDREF` resolution (XSD 1.0 only resolves `IDREF`; XSD 1.1 allows several `ID` attributes and duplicate `ID` values on one element). Circular groups and attribute groups are errors (an attribute group may refer to itself in XSD 1.1), but a group may contain itself through an element's type.
+**Supported.** `xs:element` (global, local, `ref`, `default`, `fixed`, `nillable` read but not applied), `xs:attribute` and `use` (`optional`, `required`, `prohibited`), `xs:attributeGroup`, `xs:group`, `xs:sequence`, `xs:choice`, `xs:all`, occurrence ranges, empty, simple, element-only and mixed content, `xs:simpleContent` and `xs:complexContent` extension, `ID` uniqueness and `IDREF` resolution (XSD 1.1 allows several `ID` attributes and duplicate `ID` values on one element). Circular groups and attribute groups are errors (an attribute group may refer to itself in XSD 1.1), but a group may contain itself through an element's type.
 
 **Still "not implemented" (slices 4b to 7).** `xs:any` and `xs:anyAttribute`, `substitutionGroup`, restriction of complex types and simple content, extension of `xs:anyType` or of an `xs:all` group, elements of type `xs:anyType` (no type given), `xsi:type`, `xsi:nil`, identity constraints, `block` and `final` on use, XSD 1.1 `openContent`, `defaultAttributes`, type alternatives, assertions and `targetNamespace` on a local element or attribute.
 
@@ -1079,3 +1079,17 @@ Two schema-syntax checks the suites showed were missing.
 `wildZ013` (XSD 1.0 only: attribute wildcard intersection under the errata) is still a wrong verdict.
 
 **Result.** XSD 1.0: 39,262 of 39,410 pass (was 39,227). XSD 1.1: 41,269 of 41,614 (was 41,234). Wrong verdicts: 89 in XSD 1.0 (was 124) and 227 in XSD 1.1 (was 262). No test that passed before fails now. The floors in `SuiteTests` are now 39,260 and 41,267. Measured on net8.0 only.
+
+## Phase 7, slice 38: IDREF resolution in XSD 1.1, and IDs from lists, unions and defaults
+
+The validator resolved an `IDREF` only in XSD 1.0, so a dangling reference was valid in XSD 1.1 (about 50 `ID_IDREF` and `Id` tests expected invalid). Turning the check on for XSD 1.1 exposed three places where an ID or IDREF was not recorded, so all four changes belong together.
+
+- **IDREF resolution** now runs in both versions.
+- **Lists.** Every item of a list is recorded as an ID or an IDREF of its own, whatever the item type (before, only a list of `xs:IDREF` was). `s3_3_4v10`, `v14` and others.
+- **Unions.** A union value counts as an ID or IDREF when the first member type that accepts it is one. A value an earlier member takes (`123` against `xs:integer xs:ID`) is not an ID. Members are tried without a namespace resolver, so a `QName` member never picks up a value that needs a prefix.
+- **Defaults.** A default or fixed value that stands in for an empty element, or for an absent attribute, is recorded as an ID or IDREF like a written one (`s3_3_4v11`, `v26`).
+- **An ID in the content of the root element** (slice 34 made it belong to the parent) has no parent, so it denotes no element and no `IDREF` resolves to it. It still counts for uniqueness. This is inferred from `s3_3_4ii26` and `s3_3_4ii27` ("ID on root does not denote any element") and applies to both versions. I have not read it against the specification.
+
+The remaining `ID_IDREF` and `Id` wrong verdicts are the `ENTITY` and `ENTITIES` default tests (`id017` to `id021`), which are about entity declarations and not IDs.
+
+**Result.** XSD 1.0: 39,263 of 39,410 pass (was 39,262). XSD 1.1: 41,319 of 41,614 (was 41,269). Wrong verdicts: 88 in XSD 1.0 (was 89) and 177 in XSD 1.1 (was 227). No test that passed before fails now. The floors in `SuiteTests` are now 39,261 and 41,317. Measured on net8.0 only.
