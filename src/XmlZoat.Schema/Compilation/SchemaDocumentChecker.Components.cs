@@ -1746,7 +1746,7 @@ internal sealed partial class SchemaDocumentChecker
         {
             type.Model = ContentModel.Build(particle);
             // XSD 1.1 still forbids two elements competing for one name (saxon subsgroup902, 903; sg-abstract-upa) but lets an element and a wildcard overlap (Part 1 §3.8.6).
-            string? ambiguous = ContentModel.FindAmbiguity(type.Model, elementsOnly: Is11);
+            string? ambiguous = ContentModel.FindAmbiguity(type.Model, elementMayOverlapWildcard: Is11);
             if (ambiguous is not null)
             {
                 Error(at, "cos-nonambig", "The content model of " + type.DisplayName + " is ambiguous on the element '" + ambiguous + "'.");

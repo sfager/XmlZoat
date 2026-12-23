@@ -552,9 +552,9 @@ internal static class ContentModel
     /// <summary>
     /// Checks Unique Particle Attribution: from every reachable state at most one particle may accept a given element name.
     /// Returns the name of an ambiguous element, or null. A model with more reachable states than the exploration limit is
-    /// accepted unchecked.
+    /// accepted unchecked. With <paramref name="elementMayOverlapWildcard"/> (XSD 1.1) an element and a wildcard may compete, but two wildcards may not.
     /// </summary>
-    public static string? FindAmbiguity(ContentModelNode root, bool elementsOnly = false)
+    public static string? FindAmbiguity(ContentModelNode root, bool elementMayOverlapWildcard = false)
     {
         const int Limit = 300;
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -571,7 +571,7 @@ internal static class ContentModel
             {
                 for (int j = i + 1; j < first.Count; j++)
                 {
-                    string? clash = first[i].Id == first[j].Id || (elementsOnly && (first[i] is CmWildcard || first[j] is CmWildcard)) ? null : Conflict(first[i], first[j]);
+                    string? clash = first[i].Id == first[j].Id || (elementMayOverlapWildcard && (first[i] is CmWildcard ^ first[j] is CmWildcard)) ? null : Conflict(first[i], first[j]);
                     if (clash is not null)
                     {
                         return clash;
