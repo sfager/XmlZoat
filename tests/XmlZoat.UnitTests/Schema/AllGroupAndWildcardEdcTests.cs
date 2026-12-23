@@ -78,4 +78,42 @@ public class AllGroupAndWildcardEdcTests
 
         Assert.That(Validate("xs:date", "xs:date", instance, "Xsd11"), Is.EqualTo("Valid"));
     }
+
+    private static bool CompilesWithAlternatives(string localElement, string globalElement, string wildcardAttributes)
+    {
+        string body = "<xs:complexType name='zing'><xs:sequence>" + localElement + "<xs:any " + wildcardAttributes + "/></xs:sequence></xs:complexType>"
+            + "<xs:element name='root' type='zing'/>" + globalElement;
+
+        return Check(body, "Xsd11").Schema is not null;
+    }
+
+    [TestCase("<xs:element name='a'/>", "<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "namespace='##local' processContents='strict'", false)]
+    [TestCase("<xs:element name='a'/>", "<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "namespace='##local' processContents='lax'", false)]
+    [TestCase("<xs:element name='a'/>", "<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "namespace='##local' processContents='skip'", true)]
+    [TestCase("<xs:element name='a'/>", "<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "namespace='urn:other' processContents='strict'", true)]
+    [TestCase("<xs:element name='a'><xs:alternative test='0 = 1' type='xs:integer'/><xs:alternative type='xs:date'/></xs:element>", "<xs:element name='a' type='xs:date'/>", "namespace='##local'", false)]
+    [TestCase("<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "<xs:element name='a'><xs:alternative type='xs:integer'/></xs:element>", "namespace='##local'", true)]
+    [TestCase("<xs:element name='a'/>", "<xs:element name='a'/>", "namespace='##local'", true)]
+    public void AWildcardThatCouldMatchAGlobalElement_NeedsTheSameTypeTable(string local, string global, string wildcard, bool expected)
+    {
+        Assert.That(CompilesWithAlternatives(local, global, wildcard), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TheDeclaredTypeMayComeFromABaseTypeOfARestriction()
+    {
+        const string body =
+            "<xs:complexType name='zing'><xs:sequence><xs:element name='e' minOccurs='0'><xs:simpleType><xs:union memberTypes='xs:date xs:time'/></xs:simpleType></xs:element>"
+            + "<xs:element name='f' type='xs:integer'/><xs:any namespace='##local' processContents='lax'/></xs:sequence></xs:complexType>"
+            + "<xs:complexType name='zang'><xs:complexContent><xs:restriction base='zing'><xs:sequence><xs:element name='f' type='xs:integer'/><xs:any namespace='##local' processContents='lax'/></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>"
+            + "<xs:element name='doc' type='zang'/><xs:element name='e' type='xs:duration'/>";
+        SchemaCheckResult check = Check(body, "Xsd11");
+        Assert.That(check.Schema, Is.Not.Null, string.Join("; ", check.Errors));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(InstanceValidator.Validate(check.Schema!, XDocument.Parse("<doc><f>42</f><e>PT12H</e></doc>"), XsdVersion.Xsd11).Outcome.ToString(), Is.EqualTo("Invalid"));
+            Assert.That(InstanceValidator.Validate(check.Schema!, XDocument.Parse("<doc><f>42</f><g>PT12H</g></doc>"), XsdVersion.Xsd11).Outcome.ToString(), Is.EqualTo("Valid"));
+        });
+    }
 }

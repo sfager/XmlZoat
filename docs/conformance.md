@@ -1178,3 +1178,11 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** Both rules come from the suite's expectations.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,430 of 41,614 (was 41,427): 3 tests. Wrong verdicts in XSD 1.1: 66 (was 69). No test that passed before fails now. The three tests are out of `tests/expected-failures.txt`. The XSD 1.1 floor is 41,428.
+
+## Phase 7, slice 48: Element Declarations Consistent for wildcards, and the dynamic check through base types
+
+- **Type tables against a wildcard** (`wild078`, `wild079`, `wild081`; XSD 1.1 only). When a strict or lax wildcard in a content model could match a global element, and the model also has an element of that name, the two must have the same type table (the same alternatives in order, and the same default). A wildcard with `processContents="skip"` is ignored. Only the type table is compared here; the type itself is still checked against the instance's governing type (slice 42).
+- **The declared type may come from a base type** (`wild068`). The dynamic check of slice 42 looked only at the type's own content model. It now walks up through the base types and takes the nearest local declaration of the name, which matters for a restriction that drops the element and keeps the wildcard.
+- **Not read from the specification.** Both rules come from the suite's expectations and the comments in the schemas. A wildcard that matches only substitution group members is not considered.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,434 of 41,614 (was 41,430): 4 tests. Wrong verdicts in XSD 1.1: 62 (was 66). No test that passed before fails now. The XSD 1.1 floor is 41,432.
