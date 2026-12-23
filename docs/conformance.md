@@ -1153,3 +1153,10 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Corrects slices 42 and 43.** They called `mgA018` to `mgA020` and `mgQ010` to `mgQ013` suite quirks that XSD 1.1 dropped on purpose. They were not; the slice 42 note is wrong.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,414 of 41,614 (was 41,399): 15 tests. Wrong verdicts in XSD 1.1: 82 (was 97). No test that passed before fails now. The XSD 1.1 floor is 41,412.
+
+## Phase 7, slice 45: overlapping wildcards in XSD 1.1
+
+- **Two wildcards may not compete.** Slice 43 let a wildcard overlap anything in XSD 1.1. Now only an element and a wildcard may compete; two wildcards that can accept the same name are a Unique Particle Attribution error, as in XSD 1.0 (`wildI009`, `wildI010`, `wildI013`, `wildI014`, `addB177`, `particlesZ022`). `all243` already needed this for `xs:all`.
+- **Not read from the specification.** The rule is inferred from these tests, and no test that passed before fails. Their expectations carry no version, so a version-specific reading of the specification could still differ.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,420 of 41,614 (was 41,414): 6 tests. Wrong verdicts in XSD 1.1: 76 (was 82). No test that passed before fails now. The XSD 1.1 floor is 41,418.
