@@ -10,6 +10,11 @@ internal sealed class FacetSet
 {
     public BigInteger? Length { get; set; }
 
+    /// <summary>Whether any facet narrows the type: a length, a digit count, a bound, a pattern, an enumeration, an assertion or an explicit time zone.</summary>
+    public bool HasAny =>
+        Length is not null || MinLength is not null || MaxLength is not null || TotalDigits is not null || FractionDigits is not null || ExplicitTimezone is not null
+        || MinInclusive is not null || MaxInclusive is not null || MinExclusive is not null || MaxExclusive is not null || Patterns.Count > 0 || Enumeration.Count > 0 || AssertionTests.Count > 0;
+
     public BigInteger? MinLength { get; set; }
 
     public BigInteger? MaxLength { get; set; }
