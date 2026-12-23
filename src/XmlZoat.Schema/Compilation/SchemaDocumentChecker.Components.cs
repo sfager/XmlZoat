@@ -469,7 +469,7 @@ internal sealed partial class SchemaDocumentChecker
             case "choice":
                 return ParseModelGroup(el, context == ParticleContext.InAll ? ParticleContext.InAll : ParticleContext.Nested);
             case "all":
-                if (context != ParticleContext.Top && !Is11)
+                if (context != ParticleContext.Top)
                 {
                     Error(el, "cos-all-limited.1.2", "xs:all is only allowed as the whole content model.");
                 }
@@ -644,7 +644,7 @@ internal sealed partial class SchemaDocumentChecker
             }
             else
             {
-                if (group.Compositor == Compositor.All && !Is11 && child.Name != XsNs + "element")
+                if (group.Compositor == Compositor.All && (!Is11 ? child.Name != XsNs + "element" : child.Name == XsNs + "sequence" || child.Name == XsNs + "choice" || child.Name == XsNs + "all"))
                 {
                     Error(child, "cos-all-limited.1.2", "An xs:all group may contain only elements.");
                 }
@@ -713,9 +713,17 @@ internal sealed partial class SchemaDocumentChecker
             return null;
         }
 
-        if (group.Compositor == Compositor.All && context != ParticleContext.Top && !Is11)
+        if (group.Compositor == Compositor.All && context != ParticleContext.Top && (!Is11 || context == ParticleContext.Nested))
         {
-            Error(el, "cos-all-limited.1.2", "A reference to an xs:all group is only allowed as the whole content model.");
+            Error(el, "cos-all-limited.1.2", "A reference to an xs:all group is only allowed as the whole content model" + (Is11 ? " or inside another xs:all (msData mgA020)." : "."));
+        }
+        else if (Is11 && group.Compositor != Compositor.All && context == ParticleContext.InAll)
+        {
+            Error(el, "cos-all-limited.1.2", "A group reference inside xs:all must refer to an xs:all group (saxon all008 to all011).");
+        }
+        else if (Is11 && context == ParticleContext.InAll && (min != 1 || max != 1))
+        {
+            Error(el, "cos-all-limited.1.2", "A group reference inside xs:all must have minOccurs and maxOccurs 1 (saxon all009, all010).");
         }
 
         return new Particle(min, max, group);
@@ -1746,6 +1754,10 @@ internal sealed partial class SchemaDocumentChecker
 
             var byName = new Dictionary<string, ElementDeclaration>(StringComparer.Ordinal);
             CheckElementConsistency(particle, byName, at);
+            if (Is11)
+            {
+                CheckAllWildcards(particle, at);
+            }
         });
     }
 
@@ -1794,6 +1806,36 @@ internal sealed partial class SchemaDocumentChecker
         foreach (Particle child in group.Particles)
         {
             CheckElementConsistency(child, byName, at);
+        }
+    }
+
+    /// <summary>Two wildcards of one xs:all group may not accept the same name; XSD 1.1 Part 1 §3.8.6 cos-nonambig applies to an xs:all group as to any other (saxon all243).</summary>
+    private void CheckAllWildcards(Particle particle, XElement at)
+    {
+        if (particle.Term is not ModelGroup group)
+        {
+            return;
+        }
+
+        if (group.Compositor == Compositor.All)
+        {
+            for (int i = 0; i < group.Particles.Count; i++)
+            {
+                for (int j = i + 1; j < group.Particles.Count; j++)
+                {
+                    string? clash = ContentModel.FindOverlap(ContentModel.Build(group.Particles[i]), ContentModel.Build(group.Particles[j]), wildcardsOnly: true);
+                    if (clash is not null)
+                    {
+                        Error(at, "cos-nonambig", "Two wildcards of one xs:all group accept the same name.");
+                        return;
+                    }
+                }
+            }
+        }
+
+        foreach (Particle child in group.Particles)
+        {
+            CheckAllWildcards(child, at);
         }
     }
 
