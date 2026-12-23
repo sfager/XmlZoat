@@ -45,6 +45,29 @@ public class Xsd11SchemaRuleTests
         Assert.That(Compiles(body, version), Is.EqualTo(expected));
     }
 
+    [TestCase("[--z]*", false)]
+    [TestCase("[!--]*", false)]
+    [TestCase("[a-z-[aeiou]]", true)]
+    [TestCase("[-a-z]", true)]
+    [TestCase("[a-z-]", true)]
+    [TestCase("[\\--z]", true)]
+    public void Xsd11_AnUnescapedHyphenCannotStartOrEndARange(string pattern, bool expected)
+    {
+        string body = "<xs:simpleType name='s'><xs:restriction base='xs:string'><xs:pattern value='" + pattern + "'/></xs:restriction></xs:simpleType>";
+
+        Assert.That(Compiles(body, "Xsd11"), Is.EqualTo(expected));
+    }
+
+    [TestCase("<xs:attribute name='a' type='u'/>", false)]
+    [TestCase("<xs:element name='e' type='u'/>", false)]
+    [TestCase("", true)]
+    public void Xsd11_AUnionWithBareNotationCannotTypeADeclaration(string declaration, bool expected)
+    {
+        string body = "<xs:simpleType name='u'><xs:union memberTypes='xs:QName xs:NOTATION'/></xs:simpleType>" + declaration;
+
+        Assert.That(Compiles(body, "Xsd11"), Is.EqualTo(expected));
+    }
+
     [TestCase("")]
     [TestCase("<xs:sequence><xs:element name='c' minOccurs='0'/></xs:sequence>")]
     public void Xsd11_OpenContentInARestriction_NeedsAContentModel(string model)

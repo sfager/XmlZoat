@@ -488,6 +488,7 @@ internal sealed partial class SchemaDocumentChecker
                 // Part 2 §2.4.1 note, as the suite puts it: xs:anySimpleType is not allowed as a member type of a union in XSD 1.1 (msData stE053).
                 Error(at, "cos-st-restricts.3.1", "The member type of a union must not be xs:anySimpleType in XSD 1.1.");
             }
+
         }
 
         string? memberText = (string?)union.Attribute("memberTypes");
@@ -597,6 +598,24 @@ internal sealed partial class SchemaDocumentChecker
         {
             Error(scope, "cos-nt-notation", "xs:NOTATION must not be used directly; derive a type from it with an enumeration.");
         }
+        else if (Is11 && type is { Variety: TypeVariety.Union } && ContainsBareNotation(type))
+        {
+            // Declaring something of a union that has xs:NOTATION itself as a member (saxon simple093); declaring the union alone is allowed (msData particlesZ007).
+            Error(scope, "cos-nt-notation", "A union with xs:NOTATION itself as a member cannot be the type of an element or attribute.");
+        }
+    }
+
+    private static bool ContainsBareNotation(SimpleTypeDefinition union)
+    {
+        foreach (SimpleTypeDefinition member in union.MemberTypes)
+        {
+            if ((member is { IsBuiltIn: true } && member.BuiltIn!.Code == TypeCodes.Notation) || (member.Variety == TypeVariety.Union && ContainsBareNotation(member)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>An enumeration value of a NOTATION type must be the QName of a declared notation (XSD 1.1 Part 2 §3.3.19).</summary>

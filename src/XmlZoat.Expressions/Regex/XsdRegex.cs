@@ -74,7 +74,7 @@ internal sealed class XsdRegex
             return cached;
         }
 
-        var translator = new Translator(pattern, false, false, false, false, schema: true) { StrictHyphens = !xsd11 };
+        var translator = new Translator(pattern, false, false, false, false, schema: true) { StrictHyphens = !xsd11, StrictRangeHyphens = xsd11 };
         string translated = "\\A(?:" + translator.Translate() + ")\\z";
         XsdRegex created;
         try
@@ -146,6 +146,9 @@ internal sealed class XsdRegex
 
         /// <summary>XSD 1.0 only: a hyphen inside a character class must be first, last or escaped.</summary>
         public bool StrictHyphens { get; init; }
+
+        /// <summary>Whether an unescaped '-' may not be the start or end of a range, as in <c>[--z]</c> or <c>[!--]</c> (XSD 1.1; saxon simple041, simple042).</summary>
+        public bool StrictRangeHyphens { get; init; }
 
         public Translator(string pattern, bool dotAll, bool multiline, bool ignoreCase, bool extended, bool schema = false)
         {
@@ -671,6 +674,7 @@ internal sealed class XsdRegex
                 // A leading '-' or one just before ']' is a literal hyphen.
                 CodePointSet? multi = null;
                 int lo = -1;
+                bool bareHyphen = c == '-';
                 if (c == '\\')
                 {
                     _pos++;
@@ -701,6 +705,11 @@ internal sealed class XsdRegex
                 {
                     _pos++;
                     int hi;
+                    if (StrictRangeHyphens && (bareHyphen || _p[_pos] == '-'))
+                    {
+                        throw Error("a '-' cannot start or end a range unless it is escaped");
+                    }
+
                     if (_p[_pos] == '\\')
                     {
                         _pos++;

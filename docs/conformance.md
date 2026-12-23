@@ -1170,3 +1170,11 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** All four are taken from the suite's expectations and notes.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,427 of 41,614 (was 41,420): 7 tests. Wrong verdicts in XSD 1.1: 69 (was 76). No test that passed before fails now. The XSD 1.1 floor is 41,425.
+
+## Phase 7, slice 47: hyphen ranges in a pattern, and a union with `xs:NOTATION` in XSD 1.1
+
+- **An unescaped `-` cannot start or end a range in an XSD 1.1 pattern** (`simple041`, `simple042`: `[--z]` and `[!--]`). A hyphen first, last, before a subtraction, or escaped is still a literal. XSD 1.0 keeps its stricter rule about hyphens inside a class. Only the schema pattern facet is affected; the F&O regex functions are not.
+- **A union with `xs:NOTATION` itself as a member cannot be the type of an element or attribute** in XSD 1.1 (`simple093`), the same rule as for `xs:NOTATION` used directly. The union alone is still allowed, because `particlesZ007` (a union of just `xs:NOTATION`, never used) is valid. The suite never says which of the two a "union with `xs:NOTATION` is invalid" refers to, so this is the reading that satisfies both tests.
+- **Not read from the specification.** Both rules come from the suite's expectations.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,430 of 41,614 (was 41,427): 3 tests. Wrong verdicts in XSD 1.1: 66 (was 69). No test that passed before fails now. The three tests are out of `tests/expected-failures.txt`. The XSD 1.1 floor is 41,428.
