@@ -481,6 +481,15 @@ internal sealed partial class SchemaDocumentChecker
         var members = new List<SimpleTypeDefinition>();
         bool failed = false;
         int declared = 0;
+        void CheckUnionMember(XElement at, SimpleTypeDefinition member)
+        {
+            if (Is11 && member.Variety == TypeVariety.AnySimple)
+            {
+                // Part 2 §2.4.1 note, as the suite puts it: xs:anySimpleType is not allowed as a member type of a union in XSD 1.1 (msData stE053).
+                Error(at, "cos-st-restricts.3.1", "The member type of a union must not be xs:anySimpleType in XSD 1.1.");
+            }
+        }
+
         string? memberText = (string?)union.Attribute("memberTypes");
         if (memberText is not null)
         {
@@ -499,6 +508,7 @@ internal sealed partial class SchemaDocumentChecker
                 }
                 else
                 {
+                    CheckUnionMember(union, member);
                     members.Add(member);
                 }
             }
@@ -521,6 +531,7 @@ internal sealed partial class SchemaDocumentChecker
                 }
                 else
                 {
+                    CheckUnionMember(union, member);
                     members.Add(member);
                 }
             }

@@ -1317,6 +1317,12 @@ internal sealed partial class SchemaDocumentChecker
             Error(attribute, "src-attribute.2", "An attribute with a default must have use 'optional'.");
         }
 
+        if (Is11 && fixedValue is not null && kind == AttributeUseKind.Prohibited)
+        {
+            // XSD 1.1 only: a prohibited use may not carry a fixed value (msData attKb009, attKc009, attP029, attP031; "bug 14245").
+            Error(attribute, "src-attribute.2", "An attribute with use 'prohibited' cannot have a fixed value in XSD 1.1.");
+        }
+
         CheckInheritableValue(attribute);
         bool useInheritable = attribute.Attribute("ref") is not null && attribute.Attribute("inheritable") is { } inheritableAttribute && TryParseBoolean(inheritableAttribute.Value, out bool declared) ? declared : decl.Inheritable;
         if (useInheritable)
@@ -2105,6 +2111,13 @@ internal sealed partial class SchemaDocumentChecker
         bool ownEmpty = ContentModel.Build(own) is CmEmpty;
         if (complexBase.Content == ContentKind.Simple)
         {
+            if (Is11)
+            {
+                // XSD 1.0 accepts an empty complex content extension of a simple content type; XSD 1.1 does not (msData particlesZ031).
+                Error(derivation, "cos-ct-extends.1.4.3.2", "A complex content extension cannot extend a type with simple content.");
+                return;
+            }
+
             if (!ownEmpty)
             {
                 Error(derivation, "cos-ct-extends.1.4.3.2", "A complex content extension cannot add element content to a type with simple content.");

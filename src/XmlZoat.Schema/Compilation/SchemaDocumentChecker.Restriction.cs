@@ -70,6 +70,11 @@ internal sealed partial class SchemaDocumentChecker
             own = ParseParticle(derivedChildren[i], ParticleContext.Top);
             i++;
         }
+        else if (openElement is not null)
+        {
+            // The schema for schemas does not let xs:openContent stand without a content model in a restriction (saxon complex018, spec bug 16786).
+            Error(openElement, "s4s-elt-invalid-content", "An xs:openContent in an xs:restriction must be followed by a content model.");
+        }
 
         var ownUses = new List<AttributeUse>();
         var wild = new List<Wildcard>();
