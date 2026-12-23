@@ -1849,7 +1849,7 @@ internal sealed partial class SchemaDocumentChecker
 
         foreach (ElementDeclaration local in locals)
         {
-            if (!_elementIndex.TryGetValue(CompiledSchema.Key(local.TargetNamespace, local.Name), out XElement? element) || !_elementDecls.TryGetValue(element, out ElementDeclaration? global) || ReferenceEquals(global, local))
+            if (!_elementIndex.TryGetValue(CompiledSchema.Key(local.TargetNamespace ?? string.Empty, local.Name), out XElement? element) || !_elementDecls.TryGetValue(element, out ElementDeclaration? global) || ReferenceEquals(global, local))
             {
                 continue;
             }
