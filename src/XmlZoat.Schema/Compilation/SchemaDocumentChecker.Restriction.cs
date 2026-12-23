@@ -337,6 +337,15 @@ internal sealed partial class SchemaDocumentChecker
             return "the element '" + dd.Name + "' is fixed in the base type";
         }
 
+        if (Is11 && bd.Alternatives.Count > 0)
+        {
+            string? tableProblem = TypeTableRestricts(dd, bd);
+            if (tableProblem is not null)
+            {
+                return tableProblem;
+            }
+        }
+
         if (bd.ComplexType is { IsAnyType: true })
         {
             return null;
@@ -361,6 +370,53 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         return "the type of the element '" + dd.Name + "' is not derived from the base type's";
+    }
+
+    /// <summary>
+    /// The type table of a restricting element against the base element's (XSD 1.1 Part 1 §3.9.6.2 Particle Valid (Restriction), the type table clause;
+    /// inferred from the saxon test <c>cta0043</c>): the same tests in the same order, each with a type derived from the base alternative's.
+    /// </summary>
+    private static string? TypeTableRestricts(ElementDeclaration dd, ElementDeclaration bd)
+    {
+        if (dd.Alternatives.Count != bd.Alternatives.Count)
+        {
+            return "the type table of the element '" + dd.Name + "' does not have the base type's alternatives";
+        }
+
+        for (int i = 0; i < bd.Alternatives.Count; i++)
+        {
+            TypeAlternative r = dd.Alternatives[i];
+            TypeAlternative b = bd.Alternatives[i];
+            if (!string.Equals(r.Test?.Text, b.Test?.Text, StringComparison.Ordinal) || !AlternativeDerived(r, b))
+            {
+                return "an alternative of the element '" + dd.Name + "' is not a restriction of the base type's alternative";
+            }
+        }
+
+        if (bd.DefaultAlternative is not null && dd.DefaultAlternative is not null && !AlternativeDerived(dd.DefaultAlternative, bd.DefaultAlternative))
+        {
+            return "the default type of the element '" + dd.Name + "' is not derived from the base type's";
+        }
+
+        return null;
+    }
+
+    private static bool AlternativeDerived(TypeAlternative r, TypeAlternative b)
+    {
+        if (b.SimpleType is not null)
+        {
+            return r.SimpleType is not null && r.SimpleType.IsValidlyDerivedFrom(b.SimpleType);
+        }
+
+        for (ComplexTypeDefinition? t = r.ComplexType; t is not null; t = t.Base)
+        {
+            if (ReferenceEquals(t, b.ComplexType))
+            {
+                return true;
+            }
+        }
+
+        return b.ComplexType is { IsAnyType: true };
     }
 
     /// <summary>Whether two fixed values denote the same value of <paramref name="type"/>.</summary>
