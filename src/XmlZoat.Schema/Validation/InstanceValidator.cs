@@ -3,6 +3,7 @@ using XmlZoat.Core.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using XmlZoat.Core.Types;
@@ -38,7 +39,38 @@ internal static class InstanceValidator
             return new ValidationResult(ValidationOutcome.Unknown, "The instance is not readable: " + e.Message);
         }
 
-        return Validate(schema, document, version);
+        return new Run(schema, version).Validate(document, ReadUnparsedEntities(path));
+    }
+
+    /// <summary>
+    /// The unparsed entities the internal subset of the document at <paramref name="path"/> declares. The instance itself is read with DTDs ignored, which drops the
+    /// document type, so the subset is read separately and no external resource is fetched.
+    /// </summary>
+    private static HashSet<string> ReadUnparsedEntities(string path)
+    {
+        try
+        {
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1000000 };
+            using FileStream stream = File.OpenRead(path);
+            using var reader = XmlReader.Create(stream, settings, new Uri(Path.GetFullPath(path)).AbsoluteUri);
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.DocumentType)
+                {
+                    return Run.UnparsedEntitiesIn(reader.Value);
+                }
+
+                if (reader.NodeType == XmlNodeType.Element)
+                {
+                    break;
+                }
+            }
+        }
+        catch (XmlException)
+        {
+        }
+
+        return new HashSet<string>(StringComparer.Ordinal);
     }
 
     /// <summary>Validates <paramref name="document"/>.</summary>
@@ -95,7 +127,26 @@ internal static class InstanceValidator
             _multipleIds = version != XsdVersion.Xsd10;
         }
 
-        public ValidationResult Validate(XDocument document)
+        private static readonly Regex UnparsedEntity = new(@"<!ENTITY\s+([^\s%]+)\s+(?:SYSTEM|PUBLIC)\s+(?:""[^""]*""|'[^']*')(?:\s+(?:""[^""]*""|'[^']*'))?\s+NDATA\b", RegexOptions.CultureInvariant);
+
+        /// <summary>The names of the unparsed entities (those with NDATA) that the internal subset of the document type declares. An external subset is not read.</summary>
+        private static HashSet<string> UnparsedEntitiesOf(XDocument document) => UnparsedEntitiesIn(document.DocumentType?.InternalSubset);
+
+        public static HashSet<string> UnparsedEntitiesIn(string? subset)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            if (subset is not null)
+            {
+                foreach (Match match in UnparsedEntity.Matches(subset))
+                {
+                    names.Add(match.Groups[1].Value);
+                }
+            }
+
+            return names;
+        }
+
+        public ValidationResult Validate(XDocument document, ICollection<string>? unparsedEntities = null)
         {
             XElement? root = document.Root;
             if (root is null)
@@ -103,6 +154,7 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("The document has no element.");
             }
 
+            _simple.UnparsedEntities = unparsedEntities ?? UnparsedEntitiesOf(document);
             if (_schema.ConflictingHintNamespace is { } conflicting)
             {
                 return ValidationResult.Invalid("The schema location hints give the namespace '" + conflicting + "' more than one document.");
@@ -1219,6 +1271,29 @@ internal static class InstanceValidator
             return null;
         }
 
+        private static bool InvolvesEntity(SimpleTypeDefinition type)
+        {
+            if (type.Variety == TypeVariety.List)
+            {
+                return type.ItemType is { } item && InvolvesEntity(item);
+            }
+
+            if (type.Variety == TypeVariety.Union)
+            {
+                foreach (SimpleTypeDefinition member in type.MemberTypes ?? new List<SimpleTypeDefinition>())
+                {
+                    if (InvolvesEntity(member))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            return type.NearestBuiltIn?.BuiltIn?.Code == TypeCodes.ENTITY;
+        }
+
         private void RecordIdentity(SimpleTypeDefinition type, string value, XElement owner)
         {
             if (type.Variety == TypeVariety.List && type.ItemType is { } item)
@@ -1450,6 +1525,14 @@ internal static class InstanceValidator
                     string? supplied = u.Fixed ?? u.Default;
                     if (supplied is not null && u.Kind != AttributeUseKind.Prohibited && element.Attribute(XName.Get(u.Declaration.Name, u.Declaration.TargetNamespace ?? string.Empty)) is null)
                     {
+                        // The schema checked the default already, but an ENTITY needs this document's unparsed entities (saxon id017, id018).
+                        // Only a type that involves ENTITY is checked again: a QName default is resolved in the schema's scope, not this element's.
+                        ValidationResult? supplyCheck = InvolvesEntity(u.Declaration.Type) ? _simple.Validate(u.Declaration.Type, supplied, new ElementNamespaces(element)) : null;
+                        if (supplyCheck is { Outcome: ValidationOutcome.Invalid })
+                        {
+                            return supplyCheck;
+                        }
+
                         RecordIdentity(u.Declaration.Type, supplied, element);
                     }
                 }

@@ -57,6 +57,12 @@ internal sealed class SimpleTypeValidator
         _version = version;
     }
 
+    /// <summary>
+    /// The unparsed entities the instance document declares. When it is set, an <c>xs:ENTITY</c> value must name one of them (XSD 1.1 Part 2 §3.3.11
+    /// "ENTITY"; saxon id017 to id021). It is left null where no instance is being validated, so a default in a schema is not checked against any document.
+    /// </summary>
+    public ICollection<string>? UnparsedEntities { get; set; }
+
     /// <summary>Validates <paramref name="text"/>; <paramref name="namespaces"/> resolves prefixes for QName values.</summary>
     public ValidationResult Validate(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
     {
@@ -126,10 +132,24 @@ internal sealed class SimpleTypeValidator
         ValidationResult rb = Validate(typeB, b, namespacesB);
         if (ra.Value is not null && rb.Value is not null)
         {
+            // A date or time with a time zone and one without are never equal: the two are not comparable in the value space (saxon zone206).
+            if (typeA.Primitive?.BuiltIn?.Code is TypeCodes.DateTime or TypeCodes.Time or TypeCodes.Date or TypeCodes.GYearMonth or TypeCodes.GYear or TypeCodes.GMonthDay or TypeCodes.GDay or TypeCodes.GMonth
+                && HasTimeZone(a) != HasTimeZone(b))
+            {
+                return false;
+            }
+
             return SameValue(ra.Value, rb.Value);
         }
 
         return string.Equals(Whitespace.Normalize(a, EffectiveWhitespace(typeA)), Whitespace.Normalize(b, EffectiveWhitespace(typeB)), StringComparison.Ordinal);
+    }
+
+    private static bool HasTimeZone(string lexical)
+    {
+        string s = lexical.Trim();
+        int n = s.Length;
+        return (n > 0 && s[n - 1] == 'Z') || (n >= 6 && (s[n - 6] == '+' || s[n - 6] == '-') && s[n - 3] == ':' && char.IsDigit(s[n - 5]) && char.IsDigit(s[n - 4]) && char.IsDigit(s[n - 2]) && char.IsDigit(s[n - 1]));
     }
 
     private static string? SingleToken(string list)
@@ -194,6 +214,11 @@ internal sealed class SimpleTypeValidator
         if (!isQName && !AtomicCaster.TryCastString(s, target, fromUntyped: true, new CastContext(_version, namespaces), out value, out CastFailure failure))
         {
             return ValidationResult.Invalid("'" + text + "' is not a valid " + type.DisplayName + ": " + failure.Message);
+        }
+
+        if (UnparsedEntities is not null && builtIn.Code == TypeCodes.ENTITY && !UnparsedEntities.Contains(s))
+        {
+            return ValidationResult.Invalid("'" + text + "' is not the name of an unparsed entity declared in the document.");
         }
 
         var unknown = false;

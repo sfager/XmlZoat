@@ -219,6 +219,7 @@ xslt/xslt20/copy/copy-5031 | Needs schema import, validation or schema-typed val
 xslt/xslt20/copy/copy-5032 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/copy/copy-5033 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
 xslt/xslt20/copy/copy-5034 | Needs schema import, validation or schema-typed values; blocked on Phases 7 and 8 (XML Schema and schema-aware integration)
+xslt/xslt20/date/date-018 | Time bomb in the test: it compares current-dateTime() with 2026-12-23T13:13:00 and expects that moment to be in the future; it has passed, so the expectation is out of date (the engine result is correct)
 xslt/xslt20/date/date-053 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/date/date-064 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/disable-output-escaping/doe-0176 | disable-output-escaping is not implemented; see the Phase 5 close-out in docs/conformance.md

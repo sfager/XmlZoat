@@ -1195,3 +1195,13 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** The rule is inferred from the saxon tests and their titles.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,438 of 41,614 (was 41,434): 4 tests (`simple014`, `simple015`, `simple016.n01`, `stZ073b.i`). Wrong verdicts in XSD 1.1: 58 (was 62). No test that passed before fails now. The XSD 1.1 floor is 41,436.
+
+## Phase 7, slice 50: `xs:ENTITY` values, and time zones in key equality
+
+- **An `xs:ENTITY` value must name an unparsed entity of the document** (`id017` to `id021`). The names come from the `<!ENTITY name SYSTEM|PUBLIC ... NDATA ...>` declarations in the internal subset of the document type. An external subset is not read, so an entity that only an external subset declares counts as undeclared. A document with no document type has none. `xs:ENTITIES`, and any type derived from either, follow the same rule through their items.
+- **How the subset is read.** The instance is still loaded with DTDs ignored, which drops the document type. `InstanceValidator.ValidateFile` makes a second pass over the file's first nodes with `DtdProcessing.Parse`, `XmlResolver` null and a cap on entity expansion, and reads only the document type node. No external resource is fetched. `Validate(schema, document, version)` reads the subset from the `XDocument` instead, when one is present.
+- **A default is checked again.** A defaulted attribute of an ENTITY type is validated against the document's entities when the default is supplied, since the schema could not know them. Other defaults are not re-validated: a QName default is resolved in the schema's scope, not the element's (`complex004`).
+- **Not read from the specification.** Both rules are inferred from the saxon tests. Only `id017` to `id021` exercise the entity rule, so a union with an ENTITY member and an element default of an ENTITY type are not covered by any test and the latter is not re-checked.
+- **A time zone decides equality in keys** (`zone206`). In `xs:key`, `xs:unique` and `xs:keyref`, a date or time value with a time zone is never equal to one without, for `dateTime`, `time`, `date` and the `g...` types. The comparison used the XPath rules, which treat a missing zone as UTC.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,448 of 41,614 (was 41,438): 10 tests (`id017.n01`, `id018.n01`, `id018.n02`, `id019.n01`, `id019.n02`, `id020.n01`, `id020.n02`, `id021.n01`, `id021.n02`, `zone206.n01`). Wrong verdicts in XSD 1.1: 48 (was 58). No test that passed before fails now. The XSD 1.1 floor is 41,446.
