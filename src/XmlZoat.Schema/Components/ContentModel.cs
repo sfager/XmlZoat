@@ -597,7 +597,7 @@ internal static class ContentModel
     /// The name that a particle of <paramref name="first"/> and a particle of <paramref name="second"/> can both accept, or null. It tells whether
     /// two <c>xs:all</c> groups an extension joins (XSD 1.1 Part 1 §3.4.2.3.3 clause 4.2.3.2) have disjoint names, elements, substitution groups and wildcards alike.
     /// </summary>
-    public static string? FindOverlap(ContentModelNode first, ContentModelNode second)
+    public static string? FindOverlap(ContentModelNode first, ContentModelNode second, bool wildcardsOnly = false)
     {
         var a = new List<CmParticle>();
         var b = new List<CmParticle>();
@@ -607,7 +607,7 @@ internal static class ContentModel
         {
             foreach (CmParticle y in b)
             {
-                string? clash = Conflict(x, y);
+                string? clash = wildcardsOnly && !(x is CmWildcard && y is CmWildcard) ? null : Conflict(x, y);
                 if (clash is not null)
                 {
                     return clash;
