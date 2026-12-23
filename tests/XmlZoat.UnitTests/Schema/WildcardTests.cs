@@ -97,7 +97,23 @@ public class WildcardTests
     }
 
     [Test]
-    public void Xsd11_AllowsAnAmbiguousModelAndFollowsEveryPath()
+    public void Xsd11_AllowsAnElementAndAWildcardToCompeteAndFollowsEveryPath()
+    {
+        const string schema =
+            "<xs:element name='r'><xs:complexType><xs:sequence>"
+            + "<xs:element name='a' type='xs:string' minOccurs='0'/><xs:any namespace='##targetNamespace' processContents='skip'/></xs:sequence></xs:complexType></xs:element>";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/></r>"), Is.EqualTo("Valid"));
+            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/><a/></r>"), Is.EqualTo("Valid"));
+            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/><a/><a/></r>"), Is.EqualTo("Invalid"));
+            Assert.That(Check(schema, XsdVersion.Xsd10), Is.EqualTo(SchemaCheckOutcome.Invalid));
+        });
+    }
+
+    [Test]
+    public void Xsd11_StillRejectsTwoElementsThatCompeteForOneName()
     {
         const string schema =
             "<xs:element name='r'><xs:complexType><xs:sequence>"
@@ -105,9 +121,7 @@ public class WildcardTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/></r>"), Is.EqualTo("Valid"));
-            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/><a/></r>"), Is.EqualTo("Valid"));
-            Assert.That(Validate(schema, "<r xmlns='urn:t'><a/><a/><a/></r>"), Is.EqualTo("Invalid"));
+            Assert.That(Check(schema, XsdVersion.Xsd11), Is.EqualTo(SchemaCheckOutcome.Invalid));
             Assert.That(Check(schema, XsdVersion.Xsd10), Is.EqualTo(SchemaCheckOutcome.Invalid));
         });
     }
