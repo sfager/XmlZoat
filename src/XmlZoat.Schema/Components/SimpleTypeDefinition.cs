@@ -86,16 +86,26 @@ internal sealed class SimpleTypeDefinition
             return true;
         }
 
-        for (SimpleTypeDefinition? b = other; b is not null; b = b.BaseType)
+        // A union derived from another by restriction has the same members, but once a facet narrows it none of them may stand for it;
+        // a restriction with no facets still can (saxon simple012, simple014, simple015, simple016).
+        SimpleTypeDefinition? union = other;
+        while (union is not null && union.Variety == TypeVariety.Union && !(union.MemberTypes is not null && union.BaseType is { Variety: TypeVariety.AnySimple }))
         {
-            if (b.Variety == TypeVariety.Union && b.MemberTypes is not null)
+            if (union.Facets.HasAny)
             {
-                foreach (SimpleTypeDefinition member in b.MemberTypes)
+                return false;
+            }
+
+            union = union.BaseType;
+        }
+
+        if (union is { Variety: TypeVariety.Union, MemberTypes: not null })
+        {
+            foreach (SimpleTypeDefinition member in union.MemberTypes)
+            {
+                if (IsValidlyDerivedFrom(member))
                 {
-                    if (IsValidlyDerivedFrom(member))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
         }

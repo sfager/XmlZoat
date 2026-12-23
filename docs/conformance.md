@@ -1186,3 +1186,12 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** Both rules come from the suite's expectations and the comments in the schemas. A wildcard that matches only substitution group members is not considered.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,434 of 41,614 (was 41,430): 4 tests. Wrong verdicts in XSD 1.1: 62 (was 66). No test that passed before fails now. The XSD 1.1 floor is 41,432.
+
+## Phase 7, slice 49: a member type does not stand for a narrowed union
+
+- **The rule** (`simple014`, `simple015`, `simple016`, and `stZ073b` as a side effect). A type derived from a member of a union may stand for the union (as the declared type of a restriction, or as an `xsi:type`) only while no restriction between the union and its declaration has narrowed it with a facet. A union restricted with no facets counts as the union itself (`simple012`, which already passed). Before, the walk went up the union's base types and accepted the members of any union above it, whatever facets sat between.
+- **Facets that count** are length, minLength, maxLength, totalDigits, fractionDigits, the four bounds, explicitTimezone, pattern, enumeration and assertion. `whiteSpace` is not counted because a union has none.
+- **Both versions.** The check is in the shared derivation test, so XSD 1.0 gets it too; no XSD 1.0 test changed.
+- **Not read from the specification.** The rule is inferred from the saxon tests and their titles.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,438 of 41,614 (was 41,434): 4 tests (`simple014`, `simple015`, `simple016.n01`, `stZ073b.i`). Wrong verdicts in XSD 1.1: 58 (was 62). No test that passed before fails now. The XSD 1.1 floor is 41,436.
