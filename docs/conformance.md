@@ -1160,3 +1160,13 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** The rule is inferred from these tests, and no test that passed before fails. Their expectations carry no version, so a version-specific reading of the specification could still differ.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,420 of 41,614 (was 41,414): 6 tests. Wrong verdicts in XSD 1.1: 76 (was 82). No test that passed before fails now. The XSD 1.1 floor is 41,418.
+
+## Phase 7, slice 46: four schema rules that differ in XSD 1.1
+
+- **A prohibited attribute use with a `fixed` value** is an error in XSD 1.1 only (`attKb009`, `attKc009`, `attP029`, `attP031`; the suite cites bug 14245). `default` was already an error with any use but optional.
+- **`xs:anySimpleType` as a union member** is an error in XSD 1.1 only (`stE053`; the suite's note says "xs:simpleType" but the schema uses `xs:anySimpleType`, and that is what is rejected).
+- **A complex content extension of a simple content type** is an error in XSD 1.1 only (`particlesZ031`), even when the extension adds nothing but attributes. XSD 1.0 accepts it, as the suite expects.
+- **`xs:openContent` in a restriction with no content model** is an error, as the schema for schemas has it (`complex018`, spec bug 16786). The same shape in an extension is left alone because no test covers it.
+- **Not read from the specification.** All four are taken from the suite's expectations and notes.
+
+**Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,427 of 41,614 (was 41,420): 7 tests. Wrong verdicts in XSD 1.1: 69 (was 76). No test that passed before fails now. The XSD 1.1 floor is 41,425.
