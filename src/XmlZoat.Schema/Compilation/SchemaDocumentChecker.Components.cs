@@ -1763,6 +1763,10 @@ internal sealed partial class SchemaDocumentChecker
             if (Is11)
             {
                 CheckAllWildcards(particle, at);
+                var locals = new List<ElementDeclaration>();
+                var wildcards = new List<Wildcard>();
+                CollectElementsAndWildcards(particle, locals, wildcards);
+                CheckWildcardConsistency(locals, wildcards, at);
             }
         });
     }
@@ -1812,6 +1816,52 @@ internal sealed partial class SchemaDocumentChecker
         foreach (Particle child in group.Particles)
         {
             CheckElementConsistency(child, byName, at);
+        }
+    }
+
+    private static void CollectElementsAndWildcards(Particle particle, List<ElementDeclaration> locals, List<Wildcard> wildcards)
+    {
+        switch (particle.Term)
+        {
+            case ElementDeclaration declaration:
+                locals.Add(declaration);
+                break;
+            case Wildcard wildcard when wildcard.ProcessContents != ProcessContents.Skip:
+                wildcards.Add(wildcard);
+                break;
+            case ModelGroup group:
+                foreach (Particle child in group.Particles)
+                {
+                    CollectElementsAndWildcards(child, locals, wildcards);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>A strict or lax wildcard that could match a global element must find the same type table as a like-named element of the model (XSD 1.1 Part 1 §3.8.6 Element Declarations Consistent; saxon wild078, wild079, wild081). Types are checked dynamically, not here.</summary>
+    private void CheckWildcardConsistency(List<ElementDeclaration> locals, List<Wildcard> wildcards, XElement at)
+    {
+        if (wildcards.Count == 0)
+        {
+            return;
+        }
+
+        foreach (ElementDeclaration local in locals)
+        {
+            if (!_elementIndex.TryGetValue(CompiledSchema.Key(local.TargetNamespace ?? string.Empty, local.Name), out XElement? element) || !_elementDecls.TryGetValue(element, out ElementDeclaration? global) || ReferenceEquals(global, local))
+            {
+                continue;
+            }
+
+            foreach (Wildcard wildcard in wildcards)
+            {
+                if (wildcard.Allows(local.TargetNamespace ?? string.Empty, local.Name) && !SameTypeTable(local, global))
+                {
+                    Error(at, "cos-element-consistent", "A wildcard can match the global element '" + local.Name + "', whose type table differs from that of the element of the same name in this content model.");
+                    return;
+                }
+            }
         }
     }
 

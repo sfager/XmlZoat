@@ -987,9 +987,16 @@ internal static class InstanceValidator
         /// </summary>
         private ValidationResult? EnterWildcardIn(Frame frame, XElement child, Wildcard wildcard)
         {
-            if (_version != XsdVersion.Xsd10 && wildcard.ProcessContents != ProcessContents.Skip && frame.Type.Particle is { } model)
+            if (_version != XsdVersion.Xsd10 && wildcard.ProcessContents != ProcessContents.Skip)
             {
-                ElementDeclaration? local = FindLocalElement(model, child.Name.NamespaceName, child.Name.LocalName);
+                // The declared type may come from the type's own model or from a base type's (saxon wild068); the nearest one wins.
+                ElementDeclaration? local = null;
+                int depth = 0;
+                for (ComplexTypeDefinition? level = frame.Type; local is null && level is not null && depth < 64; level = level.Base, depth++)
+                {
+                    local = level.Particle is { } model ? FindLocalElement(model, child.Name.NamespaceName, child.Name.LocalName) : null;
+                }
+
                 if (local is not null)
                 {
                     SimpleTypeDefinition? simple = null;
