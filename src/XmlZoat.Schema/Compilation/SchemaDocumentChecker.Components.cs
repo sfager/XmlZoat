@@ -622,7 +622,8 @@ internal sealed partial class SchemaDocumentChecker
             "choice" => Compositor.Choice,
             _ => Compositor.All,
         };
-        if (compositor == Compositor.All && !Is11 && (min > 1 || max != 1))
+        // XSD 1.0 needs maxOccurs 1 exactly; XSD 1.1 also takes 0, which removes the group, but not more than 1 (msData mgC013, mgP039, mgO001).
+        if (compositor == Compositor.All && (min > 1 || (Is11 ? max > 1 : max != 1)))
         {
             Error(el, "cos-all-limited.1.2", "An xs:all group must have minOccurs 0 or 1 and maxOccurs 1.");
         }

@@ -980,6 +980,64 @@ internal static class InstanceValidator
             return null;
         }
 
+        /// <summary>
+        /// Validates a child that a wildcard of <paramref name="frame"/>'s content model matched. In XSD 1.1 the type that governs it must be
+        /// the type of an element declared with the same name in that content model, or validly derived from it, if there is one: the "dynamic EDC" constraint
+        /// (XSD 1.1 Part 1 §3.4.4 Element Locally Valid (Complex Type), clause 5; saxon Wild wild061 to wild076).
+        /// </summary>
+        private ValidationResult? EnterWildcardIn(Frame frame, XElement child, Wildcard wildcard)
+        {
+            if (_version != XsdVersion.Xsd10 && wildcard.ProcessContents != ProcessContents.Skip && frame.Type.Particle is { } model)
+            {
+                ElementDeclaration? local = FindLocalElement(model, child.Name.NamespaceName, child.Name.LocalName);
+                if (local is not null)
+                {
+                    SimpleTypeDefinition? simple = null;
+                    ComplexTypeDefinition? complex = null;
+                    bool governed = false;
+                    if (child.Attribute(Xsi + "type") is { } xsiType)
+                    {
+                        governed = ResolveXsiType(child, xsiType.Value, out simple, out complex) is null;
+                    }
+                    else if (_schema.FindElement(child.Name.NamespaceName, child.Name.LocalName) is { } global)
+                    {
+                        simple = global.SimpleType;
+                        complex = global.ComplexType;
+                        governed = true;
+                    }
+
+                    if (governed && (simple is not null || complex is not null)
+                        && TypeDerivation.Check(local.SimpleType, local.ComplexType, simple, complex, null, useTypeBlock: false) is not null)
+                    {
+                        return ValidationResult.Invalid("The wildcard validates " + child.Name.LocalName + " with a type other than the one the content model declares for it.");
+                    }
+                }
+            }
+
+            return EnterWildcard(child, wildcard);
+        }
+
+        private static ElementDeclaration? FindLocalElement(Particle particle, string ns, string local)
+        {
+            switch (particle.Term)
+            {
+                case ElementDeclaration declaration:
+                    return declaration.Name == local && (declaration.TargetNamespace ?? string.Empty) == ns ? declaration : null;
+                case ModelGroup group:
+                    foreach (Particle inner in group.Particles)
+                    {
+                        if (FindLocalElement(inner, ns, local) is { } found)
+                        {
+                            return found;
+                        }
+                    }
+
+                    return null;
+                default:
+                    return null;
+            }
+        }
+
         /// <summary>Validates an element a wildcard matched, as its {process contents} says (XSD 1.1 Part 1 §3.10.4).</summary>
         private ValidationResult? EnterWildcard(XElement element, Wildcard wildcard)
         {
@@ -1051,7 +1109,7 @@ internal static class InstanceValidator
                         frame.InSuffix = true;
                     }
 
-                    return EnterWildcard(child, ContentModel.EffectiveOpenWildcard(frame.Type));
+                    return EnterWildcardIn(frame, child, ContentModel.EffectiveOpenWildcard(frame.Type));
                 }
 
                 if (match is null)
@@ -1078,7 +1136,7 @@ internal static class InstanceValidator
                     return Enter(child, actual);
                 }
 
-                return EnterWildcard(child, ((CmWildcard)match).Wildcard);
+                return EnterWildcardIn(frame, child, ((CmWildcard)match).Wildcard);
             }
 
             if (node is XText text && (frame.Type.Content == ContentKind.ElementOnly || (frame.Type.Content == ContentKind.Empty && frame.Type.Open is not null)) && !IsWhitespace(text.Value))
