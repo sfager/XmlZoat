@@ -317,6 +317,12 @@ internal sealed partial class SchemaDocumentChecker
             {
                 return null;
             }
+
+            // The simpleType child of a simple content restriction must be derived from the base's simple content (msData particlesZ018).
+            if (inner is not null && contentBase.Variety != TypeVariety.AnySimple && !baseDef.IsValidlyDerivedFrom(contentBase))
+            {
+                Error(inner, "derivation-ok-restriction.5.2.2.1", "The simple type of a simple content restriction must be validly derived from the simple content of the base.");
+            }
         }
         else if (baseText is not null)
         {
