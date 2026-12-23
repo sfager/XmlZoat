@@ -1737,8 +1737,8 @@ internal sealed partial class SchemaDocumentChecker
         _deferred.Add(() =>
         {
             type.Model = ContentModel.Build(particle);
-            // XSD 1.1 dropped Unique Particle Attribution; only Element Declarations Consistent remains (Part 1 §3.8.6).
-            string? ambiguous = Is11 ? null : ContentModel.FindAmbiguity(type.Model);
+            // XSD 1.1 still forbids two elements competing for one name (saxon subsgroup902, 903; sg-abstract-upa) but lets an element and a wildcard overlap (Part 1 §3.8.6).
+            string? ambiguous = ContentModel.FindAmbiguity(type.Model, elementsOnly: Is11);
             if (ambiguous is not null)
             {
                 Error(at, "cos-nonambig", "The content model of " + type.DisplayName + " is ambiguous on the element '" + ambiguous + "'.");
@@ -1773,23 +1773,14 @@ internal sealed partial class SchemaDocumentChecker
 
     private void CheckElementConsistency(Particle particle, Dictionary<string, ElementDeclaration> byName, XElement at)
     {
-        if (particle.Term is ElementDeclaration decl)
+        if (particle.Term is ElementDeclaration head)
         {
-            string key = CompiledSchema.Key(decl.TargetNamespace, decl.Name);
-            if (byName.TryGetValue(key, out ElementDeclaration? other))
+            // An element that heads a substitution group stands for its members too, so a member must agree with any
+            // same-named declaration elsewhere in the model (Part 1 §3.8.6 Element Declarations Consistent; saxon subsgroup901).
+            CheckDeclarationConsistency(head, byName, at);
+            foreach (ElementDeclaration member in head.Members)
             {
-                if (!ReferenceEquals(other, decl) && (!ReferenceEquals(other.SimpleType, decl.SimpleType) || !ReferenceEquals(other.ComplexType, decl.ComplexType)))
-                {
-                    Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different types.");
-                }
-                else if (!ReferenceEquals(other, decl) && !SameTypeTable(other, decl))
-                {
-                    Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different type tables.");
-                }
-            }
-            else
-            {
-                byName[key] = decl;
+                CheckDeclarationConsistency(member, byName, at);
             }
 
             return;
@@ -1803,6 +1794,23 @@ internal sealed partial class SchemaDocumentChecker
         foreach (Particle child in group.Particles)
         {
             CheckElementConsistency(child, byName, at);
+        }
+    }
+
+    private void CheckDeclarationConsistency(ElementDeclaration decl, Dictionary<string, ElementDeclaration> byName, XElement at)
+    {
+        string key = CompiledSchema.Key(decl.TargetNamespace, decl.Name);
+        if (!byName.TryGetValue(key, out ElementDeclaration? other))
+        {
+            byName[key] = decl;
+        }
+        else if (!ReferenceEquals(other, decl) && (!ReferenceEquals(other.SimpleType, decl.SimpleType) || !ReferenceEquals(other.ComplexType, decl.ComplexType)))
+        {
+            Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different types.");
+        }
+        else if (!ReferenceEquals(other, decl) && !SameTypeTable(other, decl))
+        {
+            Error(at, "cos-element-consistent", "Two elements named '" + decl.Name + "' in one content model have different type tables.");
         }
     }
 

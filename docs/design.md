@@ -263,7 +263,7 @@ XmlZoat includes its own XSD 1.0 and 1.1 processor rather than using `System.Xml
 - A full component model: element and attribute declarations, simple and complex types, model groups, wildcards, identity constraints, notations, attribute groups, and type alternatives (1.1).
 - Schema document assembly: `xs:include`, `xs:import`, `xs:redefine`, and `xs:override` (1.1), with chameleon includes.
 - A `SchemaSet` is compiled once, checked against every schema component constraint, then frozen and shared across threads.
-- Content models compile to deterministic finite automata. Unique Particle Attribution is enforced in 1.0 mode; 1.1 mode applies the relaxed wildcard rules.
+- Content models compile to deterministic finite automata. Unique Particle Attribution is enforced in 1.0 mode; 1.1 mode enforces it between elements only and lets a wildcard overlap an element or another wildcard (slice 43).
 - `minOccurs`/`maxOccurs` counters are handled with counting automata, not state explosion.
 - All facets are implemented, including `xs:assertion` and `xs:explicitTimezone` (1.1). `xs:pattern` uses the XSD regex translator shared with F&O (Section 9).
 - XSD 1.1 assertions, conditional type assignment and `xs:assert` compile through the shared XPath 2.0 engine. That reuse is a strong argument for building the expression engine first.

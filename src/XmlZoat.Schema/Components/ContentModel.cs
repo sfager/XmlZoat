@@ -554,7 +554,7 @@ internal static class ContentModel
     /// Returns the name of an ambiguous element, or null. A model with more reachable states than the exploration limit is
     /// accepted unchecked.
     /// </summary>
-    public static string? FindAmbiguity(ContentModelNode root)
+    public static string? FindAmbiguity(ContentModelNode root, bool elementsOnly = false)
     {
         const int Limit = 300;
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -571,7 +571,7 @@ internal static class ContentModel
             {
                 for (int j = i + 1; j < first.Count; j++)
                 {
-                    string? clash = first[i].Id == first[j].Id ? null : Conflict(first[i], first[j]);
+                    string? clash = first[i].Id == first[j].Id || (elementsOnly && (first[i] is CmWildcard || first[j] is CmWildcard)) ? null : Conflict(first[i], first[j]);
                     if (clash is not null)
                     {
                         return clash;
