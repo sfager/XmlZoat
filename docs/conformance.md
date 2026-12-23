@@ -1205,3 +1205,11 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **A time zone decides equality in keys** (`zone206`). In `xs:key`, `xs:unique` and `xs:keyref`, a date or time value with a time zone is never equal to one without, for `dateTime`, `time`, `date` and the `g...` types. The comparison used the XPath rules, which treat a missing zone as UTC.
 
 **Result.** XSD 1.0: 39,306 of 39,410 pass (unchanged). XSD 1.1: 41,448 of 41,614 (was 41,438): 10 tests (`id017.n01`, `id018.n01`, `id018.n02`, `id019.n01`, `id019.n02`, `id020.n01`, `id020.n02`, `id021.n01`, `id021.n02`, `zone206.n01`). Wrong verdicts in XSD 1.1: 48 (was 58). No test that passed before fails now. The XSD 1.1 floor is 41,446.
+
+## Phase 7, slice 51: content limits on all-group references and simple content restrictions
+
+- **A reference to an `xs:all` group needs `maxOccurs` 1 as the whole content model** (`particlesEa025`, both versions). The direct `xs:all` form already had this limit; a `xs:group ref` to an all group, used as a complex type's content, now has the same one. `minOccurs` may be 0 or 1.
+- **The `simpleType` child of a simple content restriction derives from the base's simple content** (`particlesZ018`, both versions). A list of `xs:int` cannot restrict a base whose content is `xs:decimal`. A restriction with only facets, or one whose base content is `xs:anySimpleType`, is not affected.
+- **Not read from the specification.** Both rules are inferred from the two tests and their schema comments.
+
+**Result.** XSD 1.0: 39,308 of 39,410 pass (was 39,306): 2 tests. XSD 1.1: 41,450 of 41,614 (was 41,448): 2 tests. Wrong verdicts: 43 in XSD 1.0 (was 45) and 46 in XSD 1.1 (was 48). No test that passed before fails now. The floors are 39,306 and 41,448.

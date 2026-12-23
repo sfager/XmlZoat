@@ -717,6 +717,10 @@ internal sealed partial class SchemaDocumentChecker
         {
             Error(el, "cos-all-limited.1.2", "A reference to an xs:all group is only allowed as the whole content model" + (Is11 ? " or inside another xs:all (msData mgA020)." : "."));
         }
+        else if (group.Compositor == Compositor.All && context == ParticleContext.Top && (min > 1 || max > 1))
+        {
+            Error(el, "cos-all-limited.1.2", "A reference to an xs:all group used as the whole content model must have maxOccurs 1 (msData particlesEa025).");
+        }
         else if (Is11 && group.Compositor != Compositor.All && context == ParticleContext.InAll)
         {
             Error(el, "cos-all-limited.1.2", "A group reference inside xs:all must refer to an xs:all group (saxon all008 to all011).");
