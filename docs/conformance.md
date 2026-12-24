@@ -1213,3 +1213,10 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** Both rules are inferred from the two tests and their schema comments.
 
 **Result.** XSD 1.0: 39,308 of 39,410 pass (was 39,306): 2 tests. XSD 1.1: 41,450 of 41,614 (was 41,448): 2 tests. Wrong verdicts: 43 in XSD 1.0 (was 45) and 46 in XSD 1.1 (was 48). No test that passed before fails now. The floors are 39,306 and 41,448.
+
+## Phase 7, slice 52: type tables in a restriction
+
+- **A restricted element keeps the base element's type table** (`cta0043`; XSD 1.1 only). When the base type's element has type alternatives, the restricting element must have the same number of alternatives with the same test text in the same order, and each alternative's type must be validly derived from the base alternative's type. A default alternative on both sides is compared the same way. A base element with no alternatives is not checked.
+- **Not read from the specification.** The rule is inferred from `cta0043`, where a restriction replaces a `dateTimeStamp`-based alternative with a looser `dateTime`-based one. The test and the comparison of the default alternative are provisional; the XPath tests are compared as text, not by equivalence.
+
+**Result.** XSD 1.0: 39,308 of 39,410 pass (unchanged). XSD 1.1: 41,451 of 41,614 (was 41,450): `cta0043`. Wrong verdicts in XSD 1.1: 45 (was 46). No test that passed before fails now. The XSD 1.1 floor is 41,449.
