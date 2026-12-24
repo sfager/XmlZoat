@@ -738,7 +738,7 @@ internal sealed partial class SchemaDocumentChecker
 
         try
         {
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1000000 };
             using var reader = XmlReader.Create(stream, settings, absoluteUri);
             return XDocument.Load(reader, LoadOptions.SetLineInfo);
         }

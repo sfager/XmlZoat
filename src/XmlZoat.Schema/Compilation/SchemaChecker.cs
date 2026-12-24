@@ -59,7 +59,8 @@ internal static class SchemaChecker
             buffered.Position = 0;
             try
             {
-                var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
+                // The internal subset is read so that its entities expand, as in msData and wgData schemas that declare pattern pieces as entities (wgData iri-001); nothing external is fetched.
+                var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1000000 };
                 using var reader = XmlReader.Create(buffered, settings, uri);
                 roots.Add(new SchemaSource(XDocument.Load(reader, LoadOptions.SetLineInfo), uri));
             }
