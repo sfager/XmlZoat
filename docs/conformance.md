@@ -1220,3 +1220,21 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 - **Not read from the specification.** The rule is inferred from `cta0043`, where a restriction replaces a `dateTimeStamp`-based alternative with a looser `dateTime`-based one. The test and the comparison of the default alternative are provisional; the XPath tests are compared as text, not by equivalence.
 
 **Result.** XSD 1.0: 39,308 of 39,410 pass (unchanged). XSD 1.1: 41,451 of 41,614 (was 41,450): `cta0043`. Wrong verdicts in XSD 1.1: 45 (was 46). No test that passed before fails now. The XSD 1.1 floor is 41,449.
+
+## Phase 7, slice 53: the conformance suites on net48
+
+A check, not a feature: the whole conformance project was run on net48 (Release) after slice 52, since CI runs the suites on net8.0 only. No source changed.
+
+| Suite | Passed on net48 | Unexpected failures | Unexpected passes |
+| --- | --- | --- | --- |
+| QT3 XPath 2.0 | 15,307 | 0 | 0 |
+| QT3 XQuery 1.0 | 21,505 | 0 | 0 |
+| XInclude 1.0 | 168 | 0 | 0 |
+| XML Schema 1.0 | 39,308 | 0 | 0 |
+| XML Schema 1.1 | 41,451 | 0 | 0 |
+| XSLT 1.0 | 1,894 | 0 | 0 |
+| XSLT 2.0 | 5,531 | 0 | 0 |
+
+- **XSD results are the same as on net8.0.** The per-test status of every XSD 1.0 and 1.1 test matches the net8.0 run of slice 52.
+- **XInclude passes one test more on net48** (168 against 167): `harold-79` needs an EBCDIC code page that net8.0 does not include, and is listed with `@net8.0` in `tests/expected-failures.txt`.
+- **QT3 XQuery 1.0 passes 21,505 locally on both runtimes**; CI's net8.0 run before slice 51 reported 21,508. The same figure came from `develop` before slice 51, so the difference is in the machine, not the code, and it is not yet explained.
