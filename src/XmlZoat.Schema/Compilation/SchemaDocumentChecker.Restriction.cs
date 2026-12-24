@@ -282,10 +282,80 @@ internal sealed partial class SchemaDocumentChecker
             case ContentModel.RestrictionResult.TooComplex:
                 NotSupported("restriction of a content model too large to compare (Phase 7)");
                 break;
+            default:
+                if (!Is11 && derivedParticle is not null && baseType.Particle is not null && !KeepsOrder(derivedParticle, baseType.Particle))
+                {
+                    Error(at, "rcase-Recurse", "XSD 1.0 maps the particles of a restriction in the base type's order; the content model is reordered.");
+                }
+
+                break;
         }
     }
 
     private static int Strength(ProcessContents p) => (int)p;
+
+    /// <summary>
+    /// XSD 1.0 maps the particles of a restricting group onto the base group's in order (Part 1 §3.9.6 "Particle Valid (Restriction)", Recurse and
+    /// RecurseLax; XSD 1.1 replaced the mapping with language containment). Two groups of the same kind must list the shared particles in the same order;
+    /// a particle with no counterpart is left to the language check. Inferred from msData particlesS002, particlesT002 and particlesT009.
+    /// </summary>
+    private static bool KeepsOrder(Particle derived, Particle baseParticle)
+    {
+        if (derived.Term is not ModelGroup d || baseParticle.Term is not ModelGroup b || d.Compositor != b.Compositor)
+        {
+            return true;
+        }
+
+        int next = 0;
+        foreach (Particle child in d.Particles)
+        {
+            int found = -1;
+            bool counterpart = false;
+            for (int j = next; j < b.Particles.Count && found < 0; j++)
+            {
+                if (SameTerm(child, b.Particles[j]))
+                {
+                    counterpart = true;
+                    if (KeepsOrder(child, b.Particles[j]))
+                    {
+                        found = j;
+                    }
+                }
+            }
+
+            if (found >= 0)
+            {
+                next = found + 1;
+                continue;
+            }
+
+            if (counterpart)
+            {
+                // A group of the same kind is there, but the particles inside it are reordered.
+                return false;
+            }
+
+            for (int j = 0; j < next; j++)
+            {
+                if (SameTerm(child, b.Particles[j]))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameTerm(Particle x, Particle y)
+    {
+        if (x.Term is ElementDeclaration ex && y.Term is ElementDeclaration ey)
+        {
+            return ReferenceEquals(ex, ey) || (ex.Name == ey.Name && (ex.TargetNamespace ?? string.Empty) == (ey.TargetNamespace ?? string.Empty));
+        }
+
+        return x.Term is ModelGroup gx && y.Term is ModelGroup gy && gx.Compositor == gy.Compositor;
+    }
 
     /// <summary>Whether an element or wildcard of a restriction may stand for the base's particle that accepts the same names.</summary>
     private string? PairRestricts(CmParticle derived, CmParticle baseParticle)

@@ -1238,3 +1238,13 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **XSD results are the same as on net8.0.** The per-test status of every XSD 1.0 and 1.1 test matches the net8.0 run of slice 52.
 - **XInclude passes one test more on net48** (168 against 167): `harold-79` needs an EBCDIC code page that net8.0 does not include, and is listed with `@net8.0` in `tests/expected-failures.txt`.
 - **QT3 XQuery 1.0 passes 21,505 locally on both runtimes**; CI's net8.0 run before slice 51 reported 21,508. The same figure came from `develop` before slice 51, so the difference is in the machine, not the code, and it is not yet explained.
+
+## Phase 7, slice 54: XSD 1.0 maps restricted particles in order
+
+- **XSD 1.0 only** (`particlesS002`, `particlesT002`, `particlesT009`). A restriction was compared with its base by language containment, which is how XSD 1.1 defines it. XSD 1.0 maps the particles of a restricting group onto the base group's in order, so a reordered `xs:all`, or a reordered choice inside a sequence, is not a restriction even when the languages match. After the language check, two groups of the same kind must now list the particles they share in the base's order, and this goes down through nested groups of the same kind. A particle with no counterpart in the base group is left to the language check.
+- **XSD 1.1 is unchanged**, as these three tests expect it to accept the reordering.
+- **Not read from the specification.** The rule is inferred from the three tests. Groups of the same kind are paired greedily, so a restriction that needs a different pairing than the first fitting group could be rejected wrongly; no suite test does this.
+
+**Known wrong verdicts left.** `particlesHb008` (a restricting sequence inside a choice with a narrower element count), `particlesHa161`, `particlesZ023`, `particlesZ024`, `particlesZ028`, `particlesIj008`, `particlesK006` and `particlesZ033_c`.
+
+**Result.** XSD 1.0: 39,311 of 39,410 pass (was 39,308): 3 tests. XSD 1.1: 41,451 of 41,614 (unchanged). Wrong verdicts in XSD 1.0: 40 (was 43). No test that passed before fails now. The XSD 1.0 floor is 39,309.
