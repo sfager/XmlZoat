@@ -209,7 +209,12 @@ internal sealed partial class SchemaDocumentChecker
             }
             else if (Ctx(element).FinalDefault.Length > 0)
             {
-                final = ParseDerivationTokens(Ctx(element).FinalDefault, out _) & ~DerivationSet.Extension;
+                // XSD 1.0 leaves extension out of a simple type's defaulted final; XSD 1.1 keeps it (spec bug 2074; saxon simple005).
+                final = ParseDerivationTokens(Ctx(element).FinalDefault, out _);
+                if (!Is11)
+                {
+                    final &= ~DerivationSet.Extension;
+                }
             }
         }
 
