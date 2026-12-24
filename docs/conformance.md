@@ -1272,3 +1272,10 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The annotation follows XSD 1.1 Part 1 §3.13.4.1 as the suite uses it; the cases come from the saxon tests.
 
 **Result.** XSD 1.0: 39,312 of 39,410 pass (unchanged). XSD 1.1: 41,492 of 41,614 (was 41,465): 27 tests. Wrong verdicts in XSD 1.1: 43 (unchanged), "not implemented" down by 27. No test that passed before fails now. The XSD 1.1 floor is 41,490.
+
+## Phase 7, slice 58: extension of xs:anyType
+
+- **A complex type can extend `xs:anyType`** (`annotZ002`, `ctZ010`, `ctZ012a`; both versions). The checker stopped at such an extension with "not implemented". `xs:anyType` already has a content model (a lax `any` repeated, mixed) and an attribute wildcard, so the general extension code applies unchanged: the type keeps the base's mixed content of any elements, the wildcard stays open to any attribute, and the attributes the extension declares are added. An extension that adds its own element content follows the same rules as for any mixed base.
+- **Not read from the specification.** The behaviour is the general extension rule applied to `xs:anyType` as XSD 1.1 Part 1 §3.4.7 defines it; the three tests only check that these schemas are valid.
+
+**Result.** XSD 1.0: 39,315 of 39,410 pass (was 39,312): 3 tests. XSD 1.1: 41,495 of 41,614 (was 41,492): 3 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,313 and 41,493.
