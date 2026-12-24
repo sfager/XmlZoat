@@ -851,6 +851,12 @@ internal static class InstanceValidator
         /// <summary>The built-in type code a node of <paramref name="type"/> carries, or -1 for list, union, QName and NOTATION types.</summary>
         private static int AnnotationCode(SimpleTypeDefinition type)
         {
+            if (type.Variety == TypeVariety.AnySimple)
+            {
+                // xs:anySimpleType itself, the type of an attribute or element declared with no type (XSD 1.1 Part 1 §3.13.4.1).
+                return TypeCodes.AnySimpleType;
+            }
+
             if (type.Variety != TypeVariety.Atomic || type.NearestBuiltIn?.BuiltIn is not AtomicType builtIn)
             {
                 return -1;
