@@ -1256,3 +1256,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Duplicate declarations.** The first declaration of an entity wins, as XML requires; the suite's type library declares some entities twice.
 
 **Result.** XSD 1.0: 39,311 of 39,410 pass (unchanged). XSD 1.1: 41,464 of 41,614 (was 41,451): `iri-001` and its 12 instance tests. Wrong verdicts in XSD 1.1: 44 (was 45). No test that passed before fails now. The XSD 1.1 floor is 41,462.
+
+## Phase 7, slice 56: finalDefault of extension on simple types, and redefined group order
+
+- **`finalDefault="extension"` reaches simple types in XSD 1.1** (`simple005`). XSD 1.0 left `extension` out of a simple type's defaulted `final`, because a simple type cannot be extended. XSD 1.1 keeps it (spec bug 2074), so a `xs:simpleContent` extension of a top-level simple type with no `final` of its own is an error under such a default. An explicit `final="extension"` already worked in both versions.
+- **A redefined group keeps the original's order in XSD 1.0** (`schL5`). The order rule of slice 54 now applies to a redefined group too, since `xs:redefine` checks the new group as a restriction of the original. XSD 1.1 accepts a reordering.
+- **Not read from the specification.** The first rule follows the test's comment on spec bug 2074; the second follows `schL5`.
+
+**Result.** XSD 1.0: 39,312 of 39,410 pass (was 39,311): `schL5`. XSD 1.1: 41,465 of 41,614 (was 41,464): `simple005`. Wrong verdicts: 39 in XSD 1.0 (was 40) and 43 in XSD 1.1 (was 44). No test that passed before fails now. The floors are 39,310 and 41,463.

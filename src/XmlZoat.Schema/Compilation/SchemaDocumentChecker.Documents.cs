@@ -577,6 +577,13 @@ internal sealed partial class SchemaDocumentChecker
                 case ContentModel.RestrictionResult.TooComplex:
                     NotSupported("restriction of a content model too large to compare (Phase 7)");
                     break;
+                default:
+                    if (!Is11 && !KeepsOrder(new Particle(1, 1, derived), new Particle(1, 1, baseGroup)))
+                    {
+                        Error(redefinition, "src-redefine.6.2.2", "XSD 1.0 maps the particles of a redefined group in the original's order; the group is reordered (msData schL5).");
+                    }
+
+                    break;
             }
 
             return;
