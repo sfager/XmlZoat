@@ -2096,12 +2096,6 @@ internal sealed partial class SchemaDocumentChecker
             return;
         }
 
-        if (complexBase.IsAnyType)
-        {
-            NotSupported("extension of xs:anyType (Phase 7, slice 4b)");
-            return;
-        }
-
         if (circular)
         {
             Error(derivation, "ct-props-correct.3", "The type " + type.DisplayName + " is derived from itself.");
