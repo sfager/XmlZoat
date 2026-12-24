@@ -1264,3 +1264,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The first rule follows the test's comment on spec bug 2074; the second follows `schL5`.
 
 **Result.** XSD 1.0: 39,312 of 39,410 pass (was 39,311): `schL5`. XSD 1.1: 41,465 of 41,614 (was 41,464): `simple005`. Wrong verdicts: 39 in XSD 1.0 (was 40) and 43 in XSD 1.1 (was 44). No test that passed before fails now. The floors are 39,310 and 41,463.
+
+## Phase 7, slice 57: assertions on untyped attributes and elements
+
+- **`xs:anySimpleType` can be annotated** (27 tests: `assert001` to `assert005`, `assert012`, `assert023`, `vc001`, `vc008`, `vc009`, `vc024-11` and others; XSD 1.1 only, as assertions are). An attribute or element declared with no type has the type `xs:anySimpleType`. The validator gave such a node no type annotation, so any assertion on a type with one in its subtree reported "an assertion needs a typed value the validator cannot annotate yet". The node now carries `xs:anySimpleType`, and its value is untyped, so `@x > 300` compares the number 300 with the attribute's text as a double.
+- **Still not annotated:** list, union, QName and NOTATION types. The remaining "needs a typed value" case is `assert024.v1`. Four `d4_3_15*` tests and `assert_035_2` and `_3` report that an assertion could not be evaluated, which is a different gap.
+- **Not read from the specification.** The annotation follows XSD 1.1 Part 1 §3.13.4.1 as the suite uses it; the cases come from the saxon tests.
+
+**Result.** XSD 1.0: 39,312 of 39,410 pass (unchanged). XSD 1.1: 41,492 of 41,614 (was 41,465): 27 tests. Wrong verdicts in XSD 1.1: 43 (unchanged), "not implemented" down by 27. No test that passed before fails now. The XSD 1.1 floor is 41,490.
