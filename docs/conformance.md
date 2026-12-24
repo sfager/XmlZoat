@@ -1248,3 +1248,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 **Known wrong verdicts left.** `particlesHb008` (a restricting sequence inside a choice with a narrower element count), `particlesHa161`, `particlesZ023`, `particlesZ024`, `particlesZ028`, `particlesIj008`, `particlesK006` and `particlesZ033_c`.
 
 **Result.** XSD 1.0: 39,311 of 39,410 pass (was 39,308): 3 tests. XSD 1.1: 41,451 of 41,614 (unchanged). Wrong verdicts in XSD 1.0: 40 (was 43). No test that passed before fails now. The XSD 1.0 floor is 39,309.
+
+## Phase 7, slice 55: entities in the internal subset of a schema document
+
+- **Schema documents are read with their internal DTD subset** (`iri-001` and its 12 instance tests; XSD 1.1 suite, but the loader is shared). The loader used `DtdProcessing.Ignore`, so a schema that declares pattern pieces as entities (`<!ENTITY URI "...">`, then `value="&URI;"`) failed as not well-formed. It now uses `DtdProcessing.Parse` with `XmlResolver = null` and `MaxCharactersFromEntities = 1000000`, for the root documents and for documents reached through `xs:include`, `xs:import` and `xs:redefine`.
+- **Still no external access.** An external subset (`<!DOCTYPE ... SYSTEM "x.dtd">`) is not read, so an entity declared only there is undeclared and the schema is invalid, as before. An expansion past the character limit is a not-well-formed schema, not a hang. Instance documents were already read this way in slice 50.
+- **Duplicate declarations.** The first declaration of an entity wins, as XML requires; the suite's type library declares some entities twice.
+
+**Result.** XSD 1.0: 39,311 of 39,410 pass (unchanged). XSD 1.1: 41,464 of 41,614 (was 41,451): `iri-001` and its 12 instance tests. Wrong verdicts in XSD 1.1: 44 (was 45). No test that passed before fails now. The XSD 1.1 floor is 41,462.
