@@ -330,12 +330,6 @@ internal sealed partial class SchemaDocumentChecker
 
         if (alternativeElements.Count > 0)
         {
-            if (heads.Count > 0 && typeText is null && typeChild is null)
-            {
-                NotSupported("type alternatives on a substitution group member that takes its head's type table (Phase 7)");
-                decl.IsSupported = false;
-            }
-
             ParseAlternatives(decl, element, alternativeElements);
         }
 
