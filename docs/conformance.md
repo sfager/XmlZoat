@@ -1331,3 +1331,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** Both rules follow the tests' titles ("anyAtomicType allows anything" and "cannot use xs:anyAtomicType as the base type of a restriction").
 
 **Result.** XSD 1.0: 39,317 of 39,410 pass (unchanged). XSD 1.1: 41,518 of 41,614 (was 41,514): 4 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,516.
+
+## Phase 7, slice 65: identity-constraint fields on wildcard attributes
+
+- **A field that selects a skipped attribute is an error** (`idZ015.i`; both versions). An attribute matched by a wildcard with `processContents="skip"`, or by a lax wildcard with no declaration for it, has no simple type, and a field needs one. The validator answered "a field selects an attribute whose type is not known" (undecided); such an attribute is now remembered as untyped and the field is invalid, for key, unique and keyref alike.
+- **A wildcard attribute that has a declaration now has its declared type for a field.** Before, only attributes matched by a declared use had one, so a field on a lax or strict wildcard attribute was undecided. Its value is also compared by that type.
+- **Not read from the specification.** The "no type is an error" rule is inferred from the expected result of `idZ015.i`; I have applied it to every identity-constraint category, and no suite test that passed before fails.
+
+**Result.** XSD 1.0: 39,318 of 39,410 pass (was 39,317). XSD 1.1: 41,519 of 41,614 (was 41,518). Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,316 and 41,517.

@@ -385,6 +385,7 @@ internal static class InstanceValidator
         private readonly Dictionary<ComplexTypeDefinition, List<SchemaXPath>> _assertionCache = new();
         private readonly Dictionary<XElement, SimpleTypeDefinition> _elementTypes = new();
         private readonly Dictionary<XAttribute, SimpleTypeDefinition> _attributeTypes = new();
+        private readonly HashSet<XAttribute> _untypedAttributes = new();
         private readonly HashSet<XElement> _nilled = new();
         private readonly HashSet<XElement> _assessed = new();
         private readonly HashSet<XElement> _skipped = new();
@@ -719,7 +720,10 @@ internal static class InstanceValidator
                 case XAttribute attribute:
                     if (!_attributeTypes.TryGetValue(attribute, out SimpleTypeDefinition? attributeType))
                     {
-                        return Unknown("A field selects an attribute whose type is not known.");
+                        // A wildcard that skips an attribute, or finds no declaration for it, leaves it with no type, and a field needs one (suite idZ015).
+                        return _untypedAttributes.Contains(attribute)
+                            ? ValidationResult.Invalid("A field of an identity constraint selects the attribute " + attribute.Name + ", which has no type.")
+                            : Unknown("A field selects an attribute whose type is not known.");
                     }
 
                     field = new KeyField(attributeType, attribute.Value, attribute.Parent!);
@@ -1406,18 +1410,34 @@ internal static class InstanceValidator
         {
             if (wildcard.ProcessContents == ProcessContents.Skip)
             {
+                if (Track)
+                {
+                    _untypedAttributes.Add(attribute);
+                }
+
                 return null;
             }
 
             AttributeDeclaration? declaration = _schema.FindAttribute(attribute.Name.NamespaceName, attribute.Name.LocalName);
             if (declaration is not null)
             {
-                return CheckValue(declaration.Type, attribute.Value, new ElementNamespaces(element), declaration.Fixed, element)
+                ValidationResult? failure = CheckValue(declaration.Type, attribute.Value, new ElementNamespaces(element), declaration.Fixed, element)
                     ?? CountIdAttribute(declaration.Type);
+                if (failure is null && Track)
+                {
+                    _attributeTypes[attribute] = declaration.Type;
+                }
+
+                return failure;
             }
 
             if (wildcard.ProcessContents != ProcessContents.Strict)
             {
+                if (Track)
+                {
+                    _untypedAttributes.Add(attribute);
+                }
+
                 return null;
             }
 
