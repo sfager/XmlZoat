@@ -1156,8 +1156,9 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("No element declaration for " + element.Name + ", which a strict wildcard needs.");
             }
 
-            // Lax without a declaration: the element and its content are not assessed, unless xsi:type names a type.
-            return element.Attribute(Xsi + "type") is { } laxType ? EnterByXsiType(element, laxType.Value) : null;
+            // Lax without a declaration: xsi:type names the type if there is one, and otherwise the element is assessed against xs:anyType, whose
+            // lax wildcard in turn assesses any descendant a declaration exists for (suntest idc006.nogen).
+            return element.Attribute(Xsi + "type") is { } laxType ? EnterByXsiType(element, laxType.Value) : EnterTyped(element, null, null, ComplexTypeDefinition.AnyType);
         }
 
         /// <summary>The most alternatives an ambiguous content model may hold while an instance is validated; past it the verdict is left undecided.</summary>

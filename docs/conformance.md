@@ -1315,3 +1315,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** Both follow XSD 1.1 Part 1 §3.13.4.1 as the tests use it.
 
 **Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,512 of 41,614 (was 41,508): 4 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,510.
+
+## Phase 7, slice 63: a lax wildcard assesses an undeclared element against xs:anyType
+
+- **An undeclared element that a lax wildcard matches is validated as `xs:anyType`** (`idc006.nogen.v00`, `idc006.nogen.n01`; both versions). The validator left such an element and everything inside it unassessed, so an identity constraint that selected a declared descendant (`.//keys/a/*/b`, where `a` has no declaration and `b` is global) answered "an identity constraint selects an element that is not assessed". The element is now entered with `xs:anyType`, as it is when `xsi:type="xs:anyType"` names it, so its lax wildcard in turn assesses each descendant that has a declaration. Descendants with no declaration are still left alone, and a `skip` wildcard still skips its whole subtree.
+- **A behaviour change beyond the suite.** A declared descendant of an undeclared lax element is now checked against its declaration, so an instance with one that breaks its type is invalid where it was accepted before. This is how I read the lax rule for wildcards (an element with no declaration is assessed against `xs:anyType`), and no suite test that passed before now fails.
+- **Not read from the specification.** The rule is inferred from the test's description (".//a/*/b") and its expected results.
+
+**Result.** XSD 1.0: 39,317 of 39,410 pass (was 39,315): 2 tests. XSD 1.1: 41,514 of 41,614 (was 41,512): 2 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,315 and 41,512.
