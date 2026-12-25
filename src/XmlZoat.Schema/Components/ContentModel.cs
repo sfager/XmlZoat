@@ -237,6 +237,68 @@ internal static class ContentModel
         return MakeRepeat(term, particle.Min, particle.Max);
     }
 
+    /// <summary>The largest finite <c>maxOccurs</c> in the model, or 0 if every repeat is unbounded or none repeats.</summary>
+    public static int LargestFiniteMax(ContentModelNode node)
+    {
+        switch (node)
+        {
+            case CmSequence sequence:
+                return MaxOf(sequence.Items);
+            case CmChoice choice:
+                return MaxOf(choice.Items);
+            case CmAll all:
+                return MaxOf(all.Items);
+            case CmRepeat repeat:
+                return Math.Max(repeat.Max == Particle.Unbounded ? 0 : repeat.Max, LargestFiniteMax(repeat.Inner));
+            default:
+                return 0;
+        }
+
+        static int MaxOf(ContentModelNode[] items)
+        {
+            int largest = 0;
+            foreach (ContentModelNode item in items)
+            {
+                largest = Math.Max(largest, LargestFiniteMax(item));
+            }
+
+            return largest;
+        }
+    }
+
+    /// <summary>
+    /// The model with every finite <c>maxOccurs</c> above <paramref name="limit"/> made unbounded. Words of at most <paramref name="limit"/> elements
+    /// are accepted by both, so an element with no more children than that is judged the same, and the counters of a huge bound no longer
+    /// multiply the states that follow an ambiguous model.
+    /// </summary>
+    public static ContentModelNode CapBounds(ContentModelNode node, int limit)
+    {
+        switch (node)
+        {
+            case CmSequence sequence:
+                return new CmSequence(CapAll(sequence.Items, limit));
+            case CmChoice choice:
+                return new CmChoice(CapAll(choice.Items, limit));
+            case CmAll all:
+                return new CmAll(CapAll(all.Items, limit));
+            case CmRepeat repeat:
+                return new CmRepeat(CapBounds(repeat.Inner, limit), repeat.Min, repeat.Max != Particle.Unbounded && repeat.Max > limit ? Particle.Unbounded : repeat.Max);
+            default:
+                return node;
+        }
+
+        static ContentModelNode[] CapAll(ContentModelNode[] items, int limit)
+        {
+            var capped = new ContentModelNode[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                capped[i] = CapBounds(items[i], limit);
+            }
+
+            return capped;
+        }
+    }
+
     private static ContentModelNode MakeRepeat(ContentModelNode inner, int min, int max)
     {
         if (max == 0 || inner is CmEmpty)

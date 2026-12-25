@@ -1044,9 +1044,40 @@ internal static class InstanceValidator
 
                     return ValidateSimpleContent(element, type.SimpleContent!, declaration?.Default, declaration?.Fixed);
                 default:
-                    _frames.Push(new Frame(element, type, type.Model ??= ContentModel.Build(type.Particle)) { Declaration = declaration });
+                    _frames.Push(new Frame(element, type, StartModel(element, type)) { Declaration = declaration });
                     return null;
             }
+        }
+
+        private readonly Dictionary<ComplexTypeDefinition, int> _largestMax = new();
+
+        /// <summary>
+        /// The content model an element starts from. A bound larger than the element's number of children cannot be reached, so it is treated as
+        /// unbounded: that keeps an ambiguous model with huge counters from spawning one state per count (MS particlesZ035_a).
+        /// </summary>
+        private ContentModelNode StartModel(XElement element, ComplexTypeDefinition type)
+        {
+            ContentModelNode model = type.Model ??= ContentModel.Build(type.Particle);
+            if (!_largestMax.TryGetValue(type, out int largest))
+            {
+                _largestMax[type] = largest = ContentModel.LargestFiniteMax(model);
+            }
+
+            if (largest <= 1)
+            {
+                return model;
+            }
+
+            int children = 0;
+            for (XNode? n = element.FirstNode; n is not null; n = n.NextNode)
+            {
+                if (n is XElement)
+                {
+                    children++;
+                }
+            }
+
+            return largest > children ? ContentModel.CapBounds(model, children) : model;
         }
 
         private static ValidationResult? CheckNilEmpty(XElement element)

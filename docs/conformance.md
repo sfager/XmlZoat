@@ -1373,3 +1373,12 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **A judgement, not a rule from the specification.** Hints are advisory, and the given documents win a clash; I have not checked that against the specification text.
 
 **Result.** XSD 1.0: 39,332 of 39,410 pass (was 39,331). XSD 1.1: 41,529 of 41,614 (was 41,528). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,330 and 41,527.
+
+## Phase 7, slice 70: huge occurrence bounds in an ambiguous model
+
+- **A bound the element cannot reach is treated as unbounded** (`particlesZ035_a.i`, `particlesZ036_b1.i`, `particlesZ036_b2.i`, `particlesZ036_c.v`; both versions). These models are ambiguous and have huge counters, for example `(sequence(a{1..100000000}){1..100000000} | b)*`: every `a` may continue the inner run or start a new one. The validator follows an ambiguous model by keeping every alternative; with counters that large the alternatives differ by count, so after a thousand elements the exploration bound was hit and the verdict was left undecided ("too ambiguous to follow").
+- **How.** When an element's content frame starts, the model's finite `maxOccurs` values that exceed the element's number of child elements are replaced by unbounded. Those bounds cannot be reached by that element, so the element is accepted or rejected exactly as before, but the states that differed only in a count now coincide. The cap is made only when the type has a finite `maxOccurs` above 1, and the model itself is not changed (the cap is per element). `minOccurs` is never touched, so a minimum above the number of children is still never met.
+- **Exploration bound unchanged.** The cap of 1,024 alternatives stays as the guard for a model that is ambiguous without huge counters.
+- **Not read from the specification.** This is an equivalence on finite input, not a rule of the specification; the four tests' expected results (valid or invalid) agree with it.
+
+**Result.** XSD 1.0: 39,336 of 39,410 pass (was 39,332). XSD 1.1: 41,533 of 41,614 (was 41,529). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,334 and 41,531.
