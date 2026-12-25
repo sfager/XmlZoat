@@ -319,7 +319,7 @@ public class HarnessTests
     }
 
     [Test]
-    public void XsdEngine_ReportsMissingFilesAndOtherwiseNotImplemented()
+    public void XsdEngine_ReportsMissingFilesAndAnInstanceOfAnInvalidSchemaAsInvalid()
     {
         // Arrange
         LoadedCatalog loaded = XsdCatalogReader.Load(WriteXsdSuite());
@@ -333,7 +333,9 @@ public class HarnessTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(withFiles.Kind, Is.EqualTo(EngineResultKind.NotImplemented));
+            // The suite's schema document is "<schema/>", which is not a schema in the XSD namespace, so no instance is valid against it.
+            Assert.That(withFiles.Kind, Is.EqualTo(EngineResultKind.Value));
+            Assert.That(((XsdOutcome)withFiles.Value!).Valid, Is.False);
             Assert.That(missing.Kind, Is.EqualTo(EngineResultKind.Error));
             Assert.That(missing.Message, Does.Contain("missing.xml"));
         });

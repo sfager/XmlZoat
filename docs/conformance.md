@@ -1339,3 +1339,12 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The "no type is an error" rule is inferred from the expected result of `idZ015.i`; I have applied it to every identity-constraint category, and no suite test that passed before fails.
 
 **Result.** XSD 1.0: 39,318 of 39,410 pass (was 39,317). XSD 1.1: 41,519 of 41,614 (was 41,518). Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,316 and 41,517.
+
+## Phase 7, slice 66: an instance of an invalid schema is invalid
+
+- **The conformance driver now reports an instance test as invalid when its schema documents are invalid.** No instance is valid against a schema that is itself invalid. Before, the driver reported such an instance as "not implemented: the instance's schema is not decided yet", although the schema checker had already given a firm verdict. This is a driver change only; no library behaviour changes. It applies only when the checker answers Invalid; a schema it cannot decide (Unsupported) is still undecided.
+- **Instances that move** (all expected invalid): XSD 1.0 `particlesZ026.v`, `schU3.i`, `schU4.i`, `schU5.i`, `ste110.i`, `s3_10_6v01i`, `s3_10_6v02i`, `s3_10_6v04i`, `s3_10_1ii08i`, `s3_10_1ii09i`. XSD 1.1 `schU3.i`, `schU4.i`, `schU5.i`, `ste110.i`, `over027.n01`.
+- **One undecided test becomes a wrong verdict.** XSD 1.1 `reK88.v` expects a valid instance, but our regex parser rejects the schema's pattern `\p{IsaA0-a9}`. It was "not implemented" and is now an honest wrong verdict; the cause is the regex engine, not this change. The `xsd/xsd11/*` line in `tests/expected-failures.txt` covers it.
+- **The suite metadata is not edited.** `schU3`, `schU4` and `schU5` list their schema test as `indeterminate`, and the schema test already passes either way.
+
+**Result.** XSD 1.0: 39,328 of 39,410 pass (was 39,318), 39 wrong verdicts. XSD 1.1: 41,524 of 41,614 (was 41,519), 44 wrong verdicts (was 43, because of `reK88.v`). No test that passed before fails now. The floors are 39,326 and 41,522.
