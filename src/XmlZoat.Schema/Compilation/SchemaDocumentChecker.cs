@@ -356,6 +356,13 @@ internal sealed partial class SchemaDocumentChecker
             return RestrictAnySimpleType(restriction, baseDef, contentBase is not null && inner is null, facetElements.Count > 0);
         }
 
+        if (contentBase is null && baseDef.IsBuiltIn && baseDef.BuiltIn!.Code == TypeCodes.AnyAtomicType)
+        {
+            // xs:anyAtomicType is abstract in the sense that no simple type restricts it (saxon simple051).
+            Error(restriction, "cos-st-restricts.1.1", "xs:anyAtomicType cannot be the base type of a restriction.");
+            return null;
+        }
+
         if (baseDef.IsBuiltIn && baseDef.BuiltIn!.Code is TypeCodes.AnyAtomicType or TypeCodes.Error)
         {
             NotSupported("restriction of " + baseDef.DisplayName);

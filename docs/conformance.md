@@ -1323,3 +1323,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The rule is inferred from the test's description (".//a/*/b") and its expected results.
 
 **Result.** XSD 1.0: 39,317 of 39,410 pass (was 39,315): 2 tests. XSD 1.1: 41,514 of 41,614 (was 41,512): 2 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,315 and 41,512.
+
+## Phase 7, slice 64: xs:anyAtomicType
+
+- **An element of type `xs:anyAtomicType` allows any text** (`simple050.v01`; XSD 1.1 only). The simple type validator found no built-in ancestor for it and left the verdict undecided. The value is now valid and untyped, so an assertion on a simple content extension of it sees the text as `xs:untypedAtomic` (`d4_3_15v19i`, `d4_3_15ii19i`; `$value` and `@attr` alike).
+- **No simple type restricts `xs:anyAtomicType`** (`simple051`). A `xs:restriction` whose base is `xs:anyAtomicType` is an error. A simple content restriction of a complex type whose content is `xs:anyAtomicType` is unaffected, and so is a complex content extension.
+- **Not read from the specification.** Both rules follow the tests' titles ("anyAtomicType allows anything" and "cannot use xs:anyAtomicType as the base type of a restriction").
+
+**Result.** XSD 1.0: 39,317 of 39,410 pass (unchanged). XSD 1.1: 41,518 of 41,614 (was 41,514): 4 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,516.
