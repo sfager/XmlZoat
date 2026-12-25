@@ -36,7 +36,7 @@ internal static class Sequences
                     // A schema-validated node of simple type: its typed value is the string value cast to the annotated built-in type.
                     if (BuiltInTypes.Get(node.TypeCode) is AtomicType typed)
                     {
-                        if (AtomicCaster.TryCastString(value, typed, fromUntyped: true, CastContext.Default, out AtomicValue? cast, out _) && cast is not null)
+                        if (AtomicCaster.TryCastString(value, typed, fromUntyped: node.TypeCode != TypeCodes.QName, ContextFor(node), out AtomicValue? cast, out _) && cast is not null)
                         {
                             return cast;
                         }
@@ -54,6 +54,35 @@ internal static class Sequences
         }
 
         throw ErrorCodes.CreateException(ErrorCodes.FOTY0012, "The item has no typed value.");
+    }
+
+    /// <summary>The cast context of a node: a QName value is read against the namespaces in scope at the node (XDM 1.0 §5.15).</summary>
+    private static CastContext ContextFor(NodeItem node) =>
+        node.TypeCode == TypeCodes.QName ? new CastContext(XsdVersion.Xsd11, new NodeNamespaces(node.Tree, node.AnchorNode)) : CastContext.Default;
+
+    private sealed class NodeNamespaces : INamespaceResolver
+    {
+        private readonly TinyTree _tree;
+        private readonly int _element;
+
+        public NodeNamespaces(TinyTree tree, int element)
+        {
+            _tree = tree;
+            _element = element;
+        }
+
+        public string? LookupNamespace(string prefix)
+        {
+            foreach (NodeItem n in NodeAxes.InScopeNamespaces(_tree, _element))
+            {
+                if ((n.NameCode < 0 ? string.Empty : n.LocalName) == prefix)
+                {
+                    return n.GetStringValue();
+                }
+            }
+
+            return prefix.Length == 0 ? string.Empty : null;
+        }
     }
 
     private static bool IsAtomicAnnotation(int typeCode) =>

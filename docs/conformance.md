@@ -1357,3 +1357,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The rule is inferred from the tests' description ("the item must simply be well-formed XML") and expected results.
 
 **Result.** XSD 1.0: 39,331 of 39,410 pass (was 39,328). XSD 1.1: 41,527 of 41,614 (was 41,524). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,329 and 41,525.
+
+## Phase 7, slice 68: xs:QName attributes in assertions
+
+- **An assertion sees an `xs:QName` attribute as a QName** (`assert024.v1`; XSD 1.1 only). The tree an assertion runs on carried no annotation for QName attributes, so any assertion on an element with one was left undecided ("needs a typed value the validator cannot annotate yet"). The annotation is now `xs:QName`. A list, union or NOTATION type is still not annotated.
+- **The typed value is read against the namespaces in scope at the attribute's element.** `@name eq xsd:QName('xsd:element')` is true when the prefix is bound to the schema namespace there, whatever prefix the instance uses, and false when it is bound elsewhere. Atomization of a QName-annotated node casts its string value with the in-scope namespaces of the node; this is the one place that cast is not "from untyped", since the XPath cast from `xs:untypedAtomic` to `xs:QName` is an error and a typed value is not a cast. Nodes with any other annotation are atomized as before.
+- **Not read from the specification.** Inferred from the test ("the subtree being validated must include copies of in-scope namespaces") and the XDM description of typed values.
+
+**Result.** XSD 1.0: 39,331 of 39,410 pass (unchanged). XSD 1.1: 41,528 of 41,614 (was 41,527): 1 test. Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The XSD 1.1 floor is 41,526.
