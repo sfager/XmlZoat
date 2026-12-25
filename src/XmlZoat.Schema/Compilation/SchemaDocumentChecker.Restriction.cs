@@ -280,7 +280,23 @@ internal sealed partial class SchemaDocumentChecker
                 Error(at, "rcase-Recurse", "The content model is not a valid restriction of the base type's: " + reason + ".");
                 break;
             case ContentModel.RestrictionResult.TooComplex:
-                NotSupported("restriction of a content model too large to compare (Phase 7)");
+                // Two xs:all groups are compared by their particles, as the exploration above needs a state for every count of every element.
+                string? allReason = null;
+                bool? allOutcome = null;
+                if (derivedParticle is not null && baseType.Particle is not null && derivedInterleave is null && baseInterleave is null)
+                {
+                    allOutcome = AllRestricts(derivedParticle, baseType.Particle, out allReason);
+                }
+
+                if (allOutcome is null)
+                {
+                    NotSupported("restriction of a content model too large to compare (Phase 7)");
+                }
+                else if (allOutcome == false)
+                {
+                    Error(at, "rcase-Recurse", "The xs:all group is not a valid restriction of the base type's: " + allReason + ".");
+                }
+
                 break;
             default:
                 if (!Is11 && derivedParticle is not null && baseType.Particle is not null && !KeepsOrder(derivedParticle, baseType.Particle))
@@ -293,6 +309,83 @@ internal sealed partial class SchemaDocumentChecker
     }
 
     private static int Strength(ProcessContents p) => (int)p;
+
+    /// <summary>
+    /// Whether an xs:all group restricts the base's xs:all group, particle by particle (XSD 1.1 Part 1 §3.9.6.2 Particle Valid (Restriction), the
+    /// all-to-all case): each derived element maps to the base element that accepts its name, derived elements that map to one base element add up
+    /// within its occurrence range, and a base element nothing maps to must be optional. Null when either group holds anything but element
+    /// declarations without substitution group members, so the caller keeps its earlier verdict. Inferred from saxon all225 and all226.
+    /// </summary>
+    private bool? AllRestricts(Particle derived, Particle baseParticle, out string? reason)
+    {
+        reason = null;
+        if (derived.Term is not ModelGroup { Compositor: Compositor.All } derivedGroup || baseParticle.Term is not ModelGroup { Compositor: Compositor.All } baseGroup)
+        {
+            return null;
+        }
+
+        foreach (Particle p in baseGroup.Particles)
+        {
+            if (p.Term is not ElementDeclaration { IsSupported: true })
+            {
+                return null;
+            }
+        }
+
+        var sumMin = new long[baseGroup.Particles.Count];
+        var sumMax = new long[baseGroup.Particles.Count];
+        foreach (Particle d in derivedGroup.Particles)
+        {
+            if (d.Term is not ElementDeclaration { IsSupported: true, Members.Count: 0 } element)
+            {
+                return null;
+            }
+
+            int target = -1;
+            for (int i = 0; i < baseGroup.Particles.Count && target < 0; i++)
+            {
+                if (((ElementDeclaration)baseGroup.Particles[i].Term).Matches(element.TargetNamespace ?? string.Empty, element.Name))
+                {
+                    target = i;
+                }
+            }
+
+            if (target < 0)
+            {
+                reason = "the base group has no element for '" + element.Name + "'";
+                return false;
+            }
+
+            string? why = PairRestricts(new CmElement(element, 0), new CmElement((ElementDeclaration)baseGroup.Particles[target].Term, 1));
+            if (why is not null)
+            {
+                reason = why;
+                return false;
+            }
+
+            sumMin[target] += d.Min;
+            sumMax[target] = sumMax[target] == Particle.Unbounded || d.Max == Particle.Unbounded ? Particle.Unbounded : sumMax[target] + d.Max;
+        }
+
+        for (int i = 0; i < baseGroup.Particles.Count; i++)
+        {
+            Particle b = baseGroup.Particles[i];
+            long min = derived.Min == 0 ? 0 : sumMin[i];
+            if (min < b.Min)
+            {
+                reason = "'" + ((ElementDeclaration)b.Term).Name + "' occurs fewer times than the base group requires";
+                return false;
+            }
+
+            if (b.Max != Particle.Unbounded && (sumMax[i] == Particle.Unbounded || sumMax[i] > b.Max))
+            {
+                reason = "'" + ((ElementDeclaration)b.Term).Name + "' may occur more often than the base group allows";
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// XSD 1.0 maps the particles of a restricting group onto the base group's in order (Part 1 §3.9.6 "Particle Valid (Restriction)", Recurse and
