@@ -1365,3 +1365,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** Inferred from the test ("the subtree being validated must include copies of in-scope namespaces") and the XDM description of typed values.
 
 **Result.** XSD 1.0: 39,331 of 39,410 pass (unchanged). XSD 1.1: 41,528 of 41,614 (was 41,527): 1 test. Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The XSD 1.1 floor is 41,526.
+
+## Phase 7, slice 69: a hint that conflicts with the given schema is dropped
+
+- **With schema documents given, a hinted document that cannot combine with them is dropped, and the other hints are still used** (`schA7.i`; both versions). The test gives a schema for `ns-a`; its instance's `xsi:schemaLocation` names a second `ns-a` document, which redeclares what the first declares, and a `ns-b` document. Combining all three was invalid, so the checker fell back to the given schema alone and the `ns-b` element was left undecided ("a schema location hint may decide this element"). The hinted documents are now added one at a time, each kept if the schema is still valid and dropped if not. The suite lists this instance as `indeterminate`, so either verdict passes; the instance is now valid.
+- **Scope.** Only when schema documents are given. An instance whose hints are its only schema keeps the old rules (a hinted document that is not a valid schema leaves it with none). A conflict between two hints that name one namespace with different documents is still reported (addB156, addB158).
+- **A judgement, not a rule from the specification.** Hints are advisory, and the given documents win a clash; I have not checked that against the specification text.
+
+**Result.** XSD 1.0: 39,332 of 39,410 pass (was 39,331). XSD 1.1: 41,529 of 41,614 (was 41,528). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,330 and 41,527.

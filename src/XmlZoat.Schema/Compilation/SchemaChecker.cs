@@ -151,6 +151,33 @@ internal static class SchemaChecker
 
         if (withHints.Outcome != SchemaCheckOutcome.Valid || withHints.Schema is null)
         {
+            // Hints are advisory: with schema documents already given, keep each hinted document that still combines with them and drop the rest
+            // (a hint for a namespace the given documents already declare, msData schA7).
+            if (paths.Count > 0 && plain.Schema is not null && all.Count - paths.Count > 1)
+            {
+                var kept = new List<string>(paths);
+                SchemaCheckResult? best = null;
+                for (int i = paths.Count; i < all.Count; i++)
+                {
+                    kept.Add(all[i]);
+                    SchemaCheckResult trial = Check(kept, version, resolver);
+                    if (trial.Outcome == SchemaCheckOutcome.Valid && trial.Schema is not null)
+                    {
+                        best = trial;
+                    }
+                    else
+                    {
+                        kept.RemoveAt(kept.Count - 1);
+                    }
+                }
+
+                if (best?.Schema is not null && kept.Count > paths.Count)
+                {
+                    best.Schema.HintsFollowed = allReadable;
+                    return best;
+                }
+            }
+
             return plain;
         }
 
