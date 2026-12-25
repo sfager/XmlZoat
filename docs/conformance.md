@@ -1279,3 +1279,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The behaviour is the general extension rule applied to `xs:anyType` as XSD 1.1 Part 1 §3.4.7 defines it; the three tests only check that these schemas are valid.
 
 **Result.** XSD 1.0: 39,315 of 39,410 pass (was 39,312): 3 tests. XSD 1.1: 41,495 of 41,614 (was 41,492): 3 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The floors are 39,313 and 41,493.
+
+## Phase 7, slice 59: type alternatives on a substitution group member
+
+- **A member with no type of its own may have type alternatives** (`cta0040`, `cta0041`; XSD 1.1 only; 6 tests with their instances). The checker reported "not implemented" for an element that names a substitution group head, has no `type` and no local type, and declares `xs:alternative` children. Such an element takes the head's type as its default type, as before, and its alternatives are its own type table, so they are read like any other element's. An instance element of the member picks among the member's alternatives, not the head's.
+- **Not checked.** Conditional Type Substitutable (XSD 1.1 Part 1 §3.3.6): that each of a member's alternatives is derived from the head's, so a member whose alternatives are unrelated to its head's is accepted. `cta0041` passes without it.
+- **Not read from the specification.** The behaviour follows the two tests and their descriptions.
+
+**Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,501 of 41,614 (was 41,495): `cta0040` and `cta0041`, each with its schema and two instances. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,499.
