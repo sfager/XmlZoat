@@ -116,6 +116,12 @@ public sealed class XsdEngine : ITestEngine
                 return EngineResult.Success(new XsdOutcome(profile, valid: false, string.Join("; ", check.Errors.Take(3))));
             }
 
+            if (check.Outcome == SchemaCheckOutcome.Invalid)
+            {
+                // No instance is valid against a schema that is itself invalid.
+                return EngineResult.Success(new XsdOutcome(profile, valid: false, "The schema is invalid: " + string.Join("; ", check.Errors.Take(3))));
+            }
+
             if (check.Outcome != SchemaCheckOutcome.Valid || check.Schema is null)
             {
                 return EngineResult.NotImplemented("The instance's schema is not decided yet: " + string.Join("; ", check.Errors.Concat(check.Unsupported).Take(3)));
