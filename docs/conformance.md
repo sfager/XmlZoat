@@ -1295,3 +1295,14 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The rules are inferred from the two tests' titles and schemas.
 
 **Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,506 of 41,614 (was 41,501): 5 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,504.
+
+## Phase 7, slice 61: xs:all restricting xs:all, compared by particle
+
+- **A large xs:all restriction is decided** (`all225`, `all226`; XSD 1.1 only). The restriction check explores the two content models together, a state for every count of every element, and gives up past 400 states ("too large to compare"). An `xs:all` with several counted elements needs far more, so those restrictions were left undecided. When the exploration gives up and both models are `xs:all` groups of plain element declarations, they are now compared by particle instead:
+  - each derived element maps to the base element that accepts its name, including a member of the base element's substitution group, and the pair must pass the usual element checks (type, nillable, fixed, block);
+  - derived elements that map to the same base element add up: their minimums together must reach the base's minimum, and their maximums together must stay within the base's maximum;
+  - a base element that nothing maps to must be optional, and an empty derived group (`minOccurs="0"`) needs the base to allow empty content.
+- **Left undecided as before** when either group holds a wildcard or a group reference, when a derived element heads a substitution group of its own, or when open content is involved.
+- **Not read from the specification.** The rule is inferred from `all225`, `all226` and their titles ("all:all subsumption involving substitution group").
+
+**Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,508 of 41,614 (was 41,506): `all225` and `all226`. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,506.
