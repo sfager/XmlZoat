@@ -200,9 +200,15 @@ internal sealed class SimpleTypeValidator
     private ValidationResult ValidateAtomic(SimpleTypeDefinition type, string text, INamespaceResolver? namespaces)
     {
         string s = Whitespace.Normalize(text, EffectiveWhitespace(type));
-        if (type.NearestBuiltIn?.BuiltIn is not AtomicType builtIn || builtIn.Code == TypeCodes.AnyAtomicType)
+        if (type.NearestBuiltIn?.BuiltIn is not AtomicType builtIn)
         {
             return new ValidationResult(ValidationOutcome.Unknown, "No built-in ancestor.");
+        }
+
+        if (builtIn.Code == TypeCodes.AnyAtomicType)
+        {
+            // xs:anyAtomicType allows any text; its value is untyped (saxon simple050).
+            return new ValidationResult(ValidationOutcome.Valid, null, StringValue.Untyped(s));
         }
 
         int primitive = type.Primitive?.BuiltIn?.Code ?? builtIn.Code;
