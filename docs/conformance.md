@@ -1348,3 +1348,12 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **The suite metadata is not edited.** `schU3`, `schU4` and `schU5` list their schema test as `indeterminate`, and the schema test already passes either way.
 
 **Result.** XSD 1.0: 39,328 of 39,410 pass (was 39,318), 39 wrong verdicts. XSD 1.1: 41,524 of 41,614 (was 41,519), 44 wrong verdicts (was 43, because of `reK88.v`). No test that passed before fails now. The floors are 39,326 and 41,522.
+
+## Phase 7, slice 67: a not-well-formed instance is invalid
+
+- **An instance document that is not well-formed XML is invalid** (`pscontents00201m1`, `pscontents00301m2`, `pscontents00302m2`, "Negative"; both versions). Such a document has no information set to be valid. The validator reported "the instance is not readable" and left the verdict undecided; it now answers Invalid, with the parser's message. The three tests mismatch tags or begin a name with `-`, and their suite expectation is invalid.
+- **Scope.** Only a well-formedness error from the XML parser counts. A file the process cannot open still fails with an exception, as before. The change is in the internal file-based entry point, `InstanceValidator.ValidateFile`; an `XDocument` has already been parsed.
+- **XML 1.1 documents** are not affected here: the suite's XML 1.1 tests are still held back separately (Phase 10).
+- **Not read from the specification.** The rule is inferred from the tests' description ("the item must simply be well-formed XML") and expected results.
+
+**Result.** XSD 1.0: 39,331 of 39,410 pass (was 39,328). XSD 1.1: 41,527 of 41,614 (was 41,524). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,329 and 41,525.

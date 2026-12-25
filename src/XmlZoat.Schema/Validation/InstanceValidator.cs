@@ -36,7 +36,8 @@ internal static class InstanceValidator
         }
         catch (XmlException e)
         {
-            return new ValidationResult(ValidationOutcome.Unknown, "The instance is not readable: " + e.Message);
+            // A document that is not well-formed has no information set to be valid (suite psContents00201m1, psContents00301m2, psContents00302m2).
+            return ValidationResult.Invalid("The instance is not well-formed: " + e.Message);
         }
 
         return new Run(schema, version).Validate(document, ReadUnparsedEntities(path));
