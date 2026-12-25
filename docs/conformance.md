@@ -1287,3 +1287,11 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The behaviour follows the two tests and their descriptions.
 
 **Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,501 of 41,614 (was 41,495): `cta0040` and `cta0041`, each with its schema and two instances. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,499.
+
+## Phase 7, slice 60: an xs:override of a document that is already loaded
+
+- **Circular overrides are valid, and a second override with replacements is not** (`over022`, `over023`; XSD 1.1 only; 5 tests). The checker reported "not implemented" whenever `xs:override` named a document already part of the schema. Two rules now cover it. An override that replaces nothing adds nothing, so two documents may override each other with no replacements (`over023`, where the second document overrides the root). An override that has replacements, for a document already loaded, is an error (`over022`, which overrides the same document twice with different elements).
+- **The rules are wider than the suite.** The document may be already loaded as the root, through `xs:include` or `xs:import`, or by an earlier override. The suite tests the no-replacements case for the root (`over023`) and the replacements case for an earlier override (`over022`); a document loaded through an include or import and then overridden with replacements follows the same code path and no suite test covers it.
+- **Not read from the specification.** The rules are inferred from the two tests' titles and schemas.
+
+**Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,506 of 41,614 (was 41,501): 5 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,504.

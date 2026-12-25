@@ -371,7 +371,14 @@ internal sealed partial class SchemaDocumentChecker
 
         if (!_loadedKeys.Add(uri + "|" + ctx.TargetNamespace))
         {
-            NotSupported("xs:override of a document that is loaded another way too (Phase 7)");
+            // The document is already part of the schema, as the root, an include or another override. An override that replaces nothing
+            // adds nothing, which is how two documents may override each other (saxon over023); one with replacements would change a
+            // document that is already loaded, which the suite rejects (saxon over022, overriding the same document twice).
+            if (replacements.Count > 0)
+            {
+                Error(overrideElement, "src-override", "The document '" + location + "' is already loaded, so it cannot be overridden again.");
+            }
+
             return;
         }
 
