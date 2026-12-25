@@ -1306,3 +1306,12 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** The rule is inferred from `all225`, `all226` and their titles ("all:all subsumption involving substitution group").
 
 **Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,508 of 41,614 (was 41,506): `all225` and `all226`. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,506.
+
+## Phase 7, slice 62: `$value` for list and anySimpleType content
+
+- **`$value` of a list type is its items** (`assert_035_2`, `assert_035_3`; XSD 1.1 only). The assertion on a complex type with simple content of a list type sees the typed value as the sequence of the list's items, so `count($value) le 5` and `every $x in $value satisfies ...` work. The simple type validator already built the item values for the list's own assertions and for enumerations; it now hands them back on the result (`ValidationResult.Items`) when every item has a typed value, and the instance validator uses them. QName and NOTATION items have none, so such a list still leaves the assertion undecided.
+- **`$value` of `xs:anySimpleType` content is the untyped text** (`d4_3_15v18i`, `d4_3_15ii18i`). A complex type that extends `xs:anySimpleType` has no typed value in the validator, and every assertion on it (even `true()`, since `$value` is declared for simple content) was left undecided. The typed value is now the element's text as `xs:untypedAtomic`.
+- **Still undecided.** `d4_3_15v19i` and `d4_3_15ii19i` extend `xs:anyAtomicType`, which is a different gap, and `assert024.v1` needs the typed value of a type the validator does not annotate.
+- **Not read from the specification.** Both follow XSD 1.1 Part 1 §3.13.4.1 as the tests use it.
+
+**Result.** XSD 1.0: 39,315 of 39,410 pass (unchanged). XSD 1.1: 41,512 of 41,614 (was 41,508): 4 tests. Wrong verdicts unchanged (39 and 43). No test that passed before fails now. The XSD 1.1 floor is 41,510.

@@ -796,10 +796,29 @@ internal static class InstanceValidator
             }
 
             Item[]? typedValue = Array.Empty<Item>();
-            if (_elementTypes.TryGetValue(element, out SimpleTypeDefinition? valueType))
+            if (_elementTypes.TryGetValue(element, out SimpleTypeDefinition? valueType) && valueType.Variety == TypeVariety.AnySimple)
             {
-                AtomicValue? atomic = _simple.Validate(valueType, element.Value, new ElementNamespaces(element)).Value;
-                typedValue = atomic is null ? null : new Item[] { atomic };
+                // The typed value of xs:anySimpleType content is its text, untyped.
+                typedValue = new Item[] { StringValue.Untyped(element.Value) };
+            }
+            else if (_elementTypes.TryGetValue(element, out valueType))
+            {
+                ValidationResult validated = _simple.Validate(valueType, element.Value, new ElementNamespaces(element));
+                if (validated.Items is { } listItems)
+                {
+                    // The typed value of a list type is the sequence of its items (XSD 1.1 Part 1 §3.13.4.1, $value).
+                    var sequence = new Item[listItems.Count];
+                    for (int i = 0; i < sequence.Length; i++)
+                    {
+                        sequence[i] = listItems[i];
+                    }
+
+                    typedValue = sequence;
+                }
+                else
+                {
+                    typedValue = validated.Value is null ? null : new Item[] { validated.Value };
+                }
             }
 
             bool unknown = false;

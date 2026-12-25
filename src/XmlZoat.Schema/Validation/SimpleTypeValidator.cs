@@ -26,11 +26,12 @@ internal enum ValidationOutcome
 /// <summary>The result of validating a lexical value against a simple type.</summary>
 internal readonly struct ValidationResult
 {
-    public ValidationResult(ValidationOutcome outcome, string? message = null, AtomicValue? value = null)
+    public ValidationResult(ValidationOutcome outcome, string? message = null, AtomicValue? value = null, IReadOnlyList<AtomicValue>? items = null)
     {
         Outcome = outcome;
         Message = message;
         Value = value;
+        Items = items;
     }
 
     public ValidationOutcome Outcome { get; }
@@ -39,6 +40,9 @@ internal readonly struct ValidationResult
 
     /// <summary>For an atomic type, the typed value.</summary>
     public AtomicValue? Value { get; }
+
+    /// <summary>For a list type whose items all have a typed value, those values in order (an empty list has none); otherwise null.</summary>
+    public IReadOnlyList<AtomicValue>? Items { get; }
 
     public static ValidationResult Invalid(string message) => new(ValidationOutcome.Invalid, message);
 }
@@ -579,7 +583,8 @@ internal sealed class SimpleTypeValidator
             }
         }
 
-        return new ValidationResult(unknown ? ValidationOutcome.Unknown : ValidationOutcome.Valid);
+        List<AtomicValue>? typed = values.Exists(v => v is null) ? null : values.ConvertAll(v => v!);
+        return new ValidationResult(unknown ? ValidationOutcome.Unknown : ValidationOutcome.Valid, null, null, typed);
     }
 
 
