@@ -887,7 +887,7 @@ internal static class InstanceValidator
             }
 
             int primitive = type.Primitive?.BuiltIn?.Code ?? builtIn.Code;
-            return primitive is TypeCodes.QName or TypeCodes.Notation || builtIn.Code == TypeCodes.AnyAtomicType ? -1 : builtIn.Code;
+            return primitive == TypeCodes.Notation || builtIn.Code == TypeCodes.AnyAtomicType ? -1 : builtIn.Code;
         }
 
         /// <summary>Runs what needs the whole element: its type's assertions, then the identity constraints it declares.</summary>
