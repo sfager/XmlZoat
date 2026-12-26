@@ -731,14 +731,16 @@ internal static class InstanceValidator
                     return null;
                 default:
                     var node = (XElement)found;
-                    if (_nilled.Contains(node))
-                    {
-                        return null;
-                    }
 
+                    // An element whose type has no simple value is an error even when it is nilled; a nilled element of a simple type has no field value (suite idF018).
                     if (!_elementTypes.TryGetValue(node, out SimpleTypeDefinition? elementType))
                     {
                         return ValidationResult.Invalid("A field of an identity constraint selects " + node.Name.LocalName + ", which has no simple value.");
+                    }
+
+                    if (_nilled.Contains(node))
+                    {
+                        return null;
                     }
 
                     var text = new StringBuilder();
