@@ -527,6 +527,12 @@ internal sealed partial class SchemaDocumentChecker
                 {
                     return null;
                 }
+
+                // A type reached through an extension step does not restrict the base element's type (suite particlesIj008).
+                if (t.DerivedBy == ComplexDerivation.Extension)
+                {
+                    return "the type of the element '" + dd.Name + "' is derived from the base type's by extension";
+                }
             }
 
             return "the type of the element '" + dd.Name + "' is not derived from the base type's";

@@ -16,6 +16,17 @@ internal static class TypeDerivation
         {
             if (complex.IsAnyType)
             {
+                // Every complex type derives from xs:anyType, and a type with no explicit base derives from it by restriction. A step that is
+                // blocked on the way up blocks the type (suite particlesIg003).
+                for (ComplexTypeDefinition? t = actualComplex; t is not null && !t.IsAnyType; t = t.Base)
+                {
+                    bool viaExtension = t.DerivedBy == ComplexDerivation.Extension;
+                    if (disallowed is not null && disallowed.Contains(viaExtension ? "extension" : "restriction"))
+                    {
+                        return "the derivation of " + t.DisplayName + " is blocked";
+                    }
+                }
+
                 // Every simple type derives from xs:anyType by restriction, which a blocked restriction forbids.
                 return actualSimple is not null && disallowed is not null && disallowed.Contains("restriction")
                     ? "the restriction of xs:anyType is blocked"
