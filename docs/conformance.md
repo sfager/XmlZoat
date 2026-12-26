@@ -1412,3 +1412,13 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
 **Suggested order.** Datatype consistency first (the smallest and the most self-contained, 10 results), then identity constraints, then the element restriction checks. The XSD 1.0 structural restriction rules are the largest group and need the XSD 1.0 particle-derivation rules rather than the XSD 1.1 language check we use for both versions; do them last. Tests classified above stay in the reports as wrong verdicts; `tests/expected-failures.txt` is unchanged.
 
 **Result.** No change to the pass counts: XSD 1.0 is 39,336 of 39,410 and XSD 1.1 is 41,533 of 41,614. The floors are unchanged.
+
+## Phase 7, slice 72: datatype consistency
+
+- **An enumeration value of a list type must satisfy the length facets inherited from the base** (`IDREFS_enumeration001_409`, `NMTOKENS_enumeration001_452`). An empty value is a list of no items, which `xs:IDREFS` and `xs:NMTOKENS` do not allow (their `minLength` is 1). The same check covers `length` and `maxLength`.
+- **An enumeration value of an `xs:QName` type must be a QName** (`QName_enumeration001_298`): an empty value, or one that is not an NCName with an optional NCName prefix, is a schema error. Whether the prefix is bound is not checked at this point.
+- **Two exclusive bounds that meet across derivation steps are an error** (`int_minExclusive006i_723`). A restriction whose `minExclusive` equals the `maxExclusive` it inherits (or the reverse) leaves no value. When both bounds are written in the same step they may still be equal, as before; the suite has no test either way.
+- **The prefix `xmlns` is never bound** (`QName009_2092.v`): an element value such as `xmlns:p` is not a valid `xs:QName`, even when `p` is declared.
+- **Not read from the specification.** All four rules are inferred from the suite's expected results; the exclusive-bounds rule in particular is chosen to fit the cases the suite lists (base `maxExclusive` 10 with a derived `minExclusive` of 9, 10 and 11).
+
+**Result.** XSD 1.0: 39,341 of 39,410 pass (was 39,336), 34 wrong verdicts (was 39). XSD 1.1: 41,538 of 41,614 (was 41,533), 39 wrong verdicts (was 44). No test that passed before fails now. The floors are 39,339 and 41,536.

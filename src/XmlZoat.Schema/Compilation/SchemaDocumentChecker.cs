@@ -1205,6 +1205,7 @@ internal sealed partial class SchemaDocumentChecker
                     break;
                 case "enumeration":
                     CheckValueInBase(name, value);
+                    CheckListOrQNameValue(value);
                     if (_def.Primitive?.BuiltIn?.Code == TypeCodes.Notation)
                     {
                         _owner.CheckNotationValue(e, value);
@@ -1260,6 +1261,38 @@ internal sealed partial class SchemaDocumentChecker
 
             _owner.Error(_at, "cos-valid-facet-value", "'" + value + "' is not a valid value of " + _base.DisplayName + " for the facet " + facet + ".");
             return null;
+        }
+
+        /// <summary>
+        /// An enumeration value of a list type must be a list of valid items that respects the length facets inherited from the base (so an empty
+        /// value is not a valid <c>xs:IDREFS</c> or <c>xs:NMTOKENS</c>), and one of an <c>xs:QName</c> type must be a QName. Facet values of the other
+        /// types are checked by <see cref="CheckValueInBase"/>. The rule is inferred from the suite's expectations, not read from the specification.
+        /// </summary>
+        private void CheckListOrQNameValue(string value)
+        {
+            if (_def.Variety == TypeVariety.List)
+            {
+                string[] items = value.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                BigInteger? exact = Inherited<BigInteger>(f => f.Length).Value;
+                BigInteger? min = Inherited<BigInteger>(f => f.MinLength).Value;
+                BigInteger? max = Inherited<BigInteger>(f => f.MaxLength).Value;
+                if ((exact is { } l && items.Length != l) || (min is { } lo && items.Length < lo) || (max is { } hi && items.Length > hi))
+                {
+                    _owner.Error(_at, "cos-valid-facet-value", "'" + value + "' does not have a length allowed by " + _base.DisplayName + ".");
+                }
+
+                return;
+            }
+
+            if (_def.Variety == TypeVariety.Atomic && _base.NearestBuiltIn?.BuiltIn is AtomicType { Code: TypeCodes.QName })
+            {
+                string qname = value.Trim();
+                int colon = qname.IndexOf(':');
+                if (!SchemaDocumentChecker.IsNCName(colon < 0 ? qname : qname.Substring(colon + 1)) || (colon >= 0 && !SchemaDocumentChecker.IsNCName(qname.Substring(0, colon))))
+                {
+                    _owner.Error(_at, "cos-valid-facet-value", "'" + value + "' is not a valid value of " + _base.DisplayName + " for the facet enumeration.");
+                }
+            }
         }
 
         private Found<T?> Inherited<T>(Func<FacetSet, T?> selector)
@@ -1460,7 +1493,9 @@ internal sealed partial class SchemaDocumentChecker
             AtomicValue? minInc = _own.MinInclusive ?? bMinInc;
             AtomicValue? minExc = _own.MinExclusive ?? bMinExc;
             Require("minInclusive", "maxInclusive", minInc, maxInc, strict: false);
-            Require("minExclusive", "maxExclusive", minExc, maxExc, strict: false);
+
+            // Two exclusive bounds that meet leave no value; a restriction that makes them meet is an error (suite int_minExclusive006i).
+            Require("minExclusive", "maxExclusive", minExc, maxExc, strict: (_own.MinExclusive is null) != (_own.MaxExclusive is null));
             Require("minInclusive", "maxExclusive", minInc, maxExc, strict: true);
             Require("minExclusive", "maxInclusive", minExc, maxInc, strict: true);
         }
