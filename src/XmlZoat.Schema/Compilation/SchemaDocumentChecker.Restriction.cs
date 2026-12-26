@@ -303,6 +303,11 @@ internal sealed partial class SchemaDocumentChecker
                 {
                     Error(at, "rcase-Recurse", "XSD 1.0 maps the particles of a restriction in the base type's order; the content model is reordered.");
                 }
+                else if (!Is11 && derivedParticle is not null && baseType.Particle is not null && derivedInterleave is null && baseInterleave is null
+                    && !KeepsOccurrenceRanges(derivedParticle, baseType.Particle))
+                {
+                    Error(at, "rcase-Recurse", "XSD 1.0 maps each particle of a restriction onto one of the base type's, and its occurrence range is not within the base particle's.");
+                }
 
                 break;
         }
@@ -438,6 +443,269 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         return true;
+    }
+
+    private enum Mapping
+    {
+        /// <summary>The derived particle can stand for the base particle.</summary>
+        Yes,
+
+        /// <summary>The two share names, but the derived particle cannot stand for the base one.</summary>
+        No,
+
+        /// <summary>The two share no names, so one is not a candidate for the other.</summary>
+        Unrelated,
+    }
+
+    /// <summary>
+    /// XSD 1.0 compares the occurrence ranges of the particles a restriction maps onto the base's, so an optional particle cannot restrict a required
+    /// one even where the base group as a whole may be empty. This follows that mapping for elements and the sequence and choice groups, and answers
+    /// yes where it cannot tell. Inferred from msData addB118, particlesHa161, Hb008 and Z001; the specification was not read.
+    /// </summary>
+    private static bool KeepsOccurrenceRanges(Particle derived, Particle baseParticle)
+    {
+        Particle d = Prune(derived);
+        Particle b = Prune(baseParticle);
+        return MapsOnto(d, b) != Mapping.No || MapsOnto(Simplify(d), Simplify(b)) != Mapping.No;
+    }
+
+    /// <summary>The particle without the particles that may not occur (<c>maxOccurs="0"</c>), which a restriction uses to remove an element.</summary>
+    private static Particle Prune(Particle p)
+    {
+        if (p.Term is not ModelGroup group)
+        {
+            return p;
+        }
+
+        var copy = new ModelGroup(group.Compositor);
+        foreach (Particle child in group.Particles)
+        {
+            if (child.Max != 0)
+            {
+                copy.Particles.Add(Prune(child));
+            }
+        }
+
+        return new Particle(p.Min, p.Max, copy);
+    }
+
+    private static Particle Simplify(Particle p)
+    {
+        if (p.Term is not ModelGroup group)
+        {
+            return p;
+        }
+
+        var children = new List<Particle>();
+        foreach (Particle child in group.Particles)
+        {
+            Particle simple = Simplify(child);
+            if (simple.Min == 1 && simple.Max == 1 && simple.Term is ModelGroup inner && inner.Compositor == group.Compositor && group.Compositor != Compositor.All)
+            {
+                children.AddRange(inner.Particles);
+            }
+            else
+            {
+                children.Add(simple);
+            }
+        }
+
+        if (children.Count == 1)
+        {
+            Particle only = children[0];
+            if (p.Min == 1 && p.Max == 1)
+            {
+                return only;
+            }
+
+            if (only.Min == 1 && only.Max == 1)
+            {
+                return new Particle(p.Min, p.Max, only.Term);
+            }
+        }
+
+        var copy = new ModelGroup(group.Compositor);
+        copy.Particles.AddRange(children);
+        return new Particle(p.Min, p.Max, copy);
+    }
+
+    private static bool RangeWithin(Particle derived, Particle baseParticle) =>
+        derived.Min >= baseParticle.Min && (baseParticle.Max == Particle.Unbounded || (derived.Max != Particle.Unbounded && derived.Max <= baseParticle.Max));
+
+    private static bool Names(Particle p, ElementDeclaration element)
+    {
+        if (p.Term is ElementDeclaration e)
+        {
+            return e.Matches(element.TargetNamespace ?? string.Empty, element.Name) || element.Matches(e.TargetNamespace ?? string.Empty, e.Name);
+        }
+
+        if (p.Term is ModelGroup g)
+        {
+            foreach (Particle child in g.Particles)
+            {
+                if (Names(child, element))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Related(Particle derived, Particle baseParticle)
+    {
+        if (derived.Term is ElementDeclaration d)
+        {
+            return Names(baseParticle, d);
+        }
+
+        if (derived.Term is ModelGroup g)
+        {
+            foreach (Particle child in g.Particles)
+            {
+                if (Related(child, baseParticle))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Emptiable(Particle p)
+    {
+        if (p.Min == 0)
+        {
+            return true;
+        }
+
+        if (p.Term is not ModelGroup g)
+        {
+            return false;
+        }
+
+        if (g.Particles.Count == 0)
+        {
+            return true;
+        }
+
+        foreach (Particle child in g.Particles)
+        {
+            if (Emptiable(child) == (g.Compositor == Compositor.Choice))
+            {
+                return g.Compositor == Compositor.Choice;
+            }
+        }
+
+        return g.Compositor != Compositor.Choice;
+    }
+
+    private static Mapping MapsOnto(Particle derived, Particle baseParticle)
+    {
+        if (derived.Term is ElementDeclaration { IsSupported: true } d && baseParticle.Term is ElementDeclaration { IsSupported: true } b)
+        {
+            return !Names(baseParticle, d) ? Mapping.Unrelated : RangeWithin(derived, baseParticle) ? Mapping.Yes : Mapping.No;
+        }
+
+        if (derived.Term is ElementDeclaration { IsSupported: true } && baseParticle.Term is ModelGroup baseGroup)
+        {
+            if (!Related(derived, baseParticle))
+            {
+                return Mapping.Unrelated;
+            }
+
+            // An element restricting a group is taken as a group of the same kind that holds only the element.
+            var wrapper = new ModelGroup(baseGroup.Compositor);
+            wrapper.Particles.Add(derived);
+            return MapsOnto(new Particle(1, 1, wrapper), baseParticle);
+        }
+
+        if (derived.Term is ModelGroup derivedGroup && baseParticle.Term is ElementDeclaration { IsSupported: true } baseElement)
+        {
+            // A group of the members of a substitution group may restrict its head, so the head's particle is not judged here.
+            return baseElement.Members.Count > 0 ? Mapping.Yes : Names(derived, baseElement) ? Mapping.No : Mapping.Unrelated;
+        }
+
+        if (derived.Term is not ModelGroup dg || baseParticle.Term is not ModelGroup bg)
+        {
+            return Mapping.Yes;
+        }
+
+        if (!Related(derived, baseParticle))
+        {
+            return Mapping.Unrelated;
+        }
+
+        if (dg.Compositor != bg.Compositor || dg.Compositor == Compositor.All)
+        {
+            return Mapping.Yes;
+        }
+
+        if (!RangeWithin(derived, baseParticle))
+        {
+            return Mapping.No;
+        }
+
+        return dg.Compositor == Compositor.Sequence ? MapsInOrder(dg.Particles, bg.Particles, 0, 0, lax: false) : MapsInOrder(dg.Particles, bg.Particles, 0, 0, lax: true);
+    }
+
+    /// <summary>Whether the derived particles from <paramref name="i"/> map, in order, onto the base particles from <paramref name="j"/> (the base's skipped sequence particles must be emptiable).</summary>
+    private static Mapping MapsInOrder(List<Particle> derived, List<Particle> baseParticles, int i, int j, bool lax)
+    {
+        if (i == derived.Count)
+        {
+            if (!lax)
+            {
+                for (int k = j; k < baseParticles.Count; k++)
+                {
+                    if (!Emptiable(baseParticles[k]))
+                    {
+                        return Mapping.No;
+                    }
+                }
+            }
+
+            return Mapping.Yes;
+        }
+
+        bool anyRelated = false;
+        for (int k = j; k < baseParticles.Count; k++)
+        {
+            if (!lax && k > j && !Emptiable(baseParticles[k - 1]))
+            {
+                break;
+            }
+
+            Mapping m = MapsOnto(derived[i], baseParticles[k]);
+            if (m == Mapping.Unrelated)
+            {
+                continue;
+            }
+
+            anyRelated = true;
+            if (m == Mapping.Yes && MapsInOrder(derived, baseParticles, i + 1, k + 1, lax) == Mapping.Yes)
+            {
+                return Mapping.Yes;
+            }
+        }
+
+        // A derived particle with no counterpart is left to the language check.
+        if (!anyRelated)
+        {
+            for (int k = 0; k < baseParticles.Count; k++)
+            {
+                if (MapsOnto(derived[i], baseParticles[k]) != Mapping.Unrelated)
+                {
+                    anyRelated = true;
+                }
+            }
+
+            return anyRelated ? Mapping.No : MapsInOrder(derived, baseParticles, i + 1, j, lax);
+        }
+
+        return Mapping.No;
     }
 
     private static bool SameTerm(Particle x, Particle y)
