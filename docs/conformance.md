@@ -1382,3 +1382,33 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 - **Not read from the specification.** This is an equivalence on finite input, not a rule of the specification; the four tests' expected results (valid or invalid) agree with it.
 
 **Result.** XSD 1.0: 39,336 of 39,410 pass (was 39,332). XSD 1.1: 41,533 of 41,614 (was 41,529). Wrong verdicts unchanged (39 and 44). No test that passed before fails now. The floors are 39,334 and 41,531.
+
+## Phase 7, slice 71: triage of the wrong verdicts
+
+This slice changes no code. It sorts the 39 (XSD 1.0) and 44 (XSD 1.1) tests that fail with a wrong verdict, from the net8.0 reports after slice 70, by cause. "Wrong verdict" means the message contains "Expected". Causes were read from each test's description and schema in the suite; no specification text was read, so a rule named below is the one the suite description names.
+
+**Not worth fixing, or not fixable by us (50 results).**
+
+| Cause | XSD 1.0 | XSD 1.1 | Tests |
+| --- | --- | --- | --- |
+| `length` beside `minLength` or `maxLength` in one step; the suite has no version and expects the XSD 1.0 error | 0 | 30 | `*_length006_*` and `*_length007_*` (see slice 40) |
+| Regular-expression results that depend on the Unicode version or on the engine | 8 | 2 | `reS17`, `reS38`, `reS51`, `reT17`, `reT38`, `reT51`, `reU6`, `reZ004v`; XSD 1.1 `reK88`, `reK88.v` |
+| XSD 1.1 `notQName` / `notNamespace` run without a version, so XSD 1.0 rejects them | 5 | 0 | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` |
+| XSD 1.0 reading that a schema holds an invalid `anyURI` (the XSD 1.0 run only) | 4 | 0 | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` |
+| XSD 1.0 attribute-wildcard intersection erratum | 1 | 0 | `wildZ013` |
+
+**Fixable, grouped by the slice that would fix them (33 results).**
+
+| Slice | Tests | XSD 1.0 | XSD 1.1 |
+| --- | --- | --- | --- |
+| Datatype consistency: an `enumeration` value must be valid for its base type (an empty `IDREFS` list, an empty `QName`); a derived `minExclusive` must not reach the base `maxExclusive`; a `QName` whose prefix is `xmlns` is not a QName | `IDREFS_enumeration001_409`, `NMTOKENS_enumeration001_452`, `QName_enumeration001_298`, `int_minExclusive006i_723`, `QName009_2092.v` | 5 | 5 |
+| Identity constraints: a schema whose `unique` precedes `complexType` in an element (`idZ003`); a `unique` over nilled elements (`idF018.i`); a `redefine` case to inspect (`idB005`); `attP031.i` (a prohibited attribute with a fixed value, valid in XSD 1.0) | `idZ003`, `idF018.i`, `idB005`, `attP031.i` | 4 | 2 (`idZ003`, `idF018.i`) |
+| Element restriction checks in both versions: the restricting element's type derived by extension (`particlesIj008`), an `all` restricted to a `sequence` with a changed minimum (`particlesK006`), `block` on a restricted element (`particlesIg003.v`; cause not yet confirmed) | `particlesIj008`, `particlesK006`, `particlesIg003.v` | 3 | 3 |
+| Large `maxOccurs` and the unique-particle rule (`particlesZ033_c`; also `particlesZ033_g` in XSD 1.1) | `particlesZ033_c`, `particlesZ033_g` | 1 | 2 |
+| XSD 1.0 structural restriction rules: the suite calls these "invalid restriction which becomes valid in XSD 1.1", and we accept them under XSD 1.0 | `addB118`, `groupH021v`, `particlesHa161`, `particlesHb008`, `particlesZ001.i`, `particlesZ023`, `particlesZ024`, `particlesZ028` | 8 | 0 |
+
+The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable (8 + 5 + 4 + 1) = 39; XSD 1.1 is 5 + 2 + 3 + 2 = 12 fixable plus 32 not fixable (30 + 2) = 44.
+
+**Suggested order.** Datatype consistency first (the smallest and the most self-contained, 10 results), then identity constraints, then the element restriction checks. The XSD 1.0 structural restriction rules are the largest group and need the XSD 1.0 particle-derivation rules rather than the XSD 1.1 language check we use for both versions; do them last. Tests classified above stay in the reports as wrong verdicts; `tests/expected-failures.txt` is unchanged.
+
+**Result.** No change to the pass counts: XSD 1.0 is 39,336 of 39,410 and XSD 1.1 is 41,533 of 41,614. The floors are unchanged.
