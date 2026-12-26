@@ -618,7 +618,48 @@ internal static class ContentModel
     /// </summary>
     public static string? FindAmbiguity(ContentModelNode root, bool elementMayOverlapWildcard = false)
     {
+        string? clash = FindAmbiguity(root, elementMayOverlapWildcard, out bool truncated);
+
+        // Large counters give so many states that the exploration stops before it reaches the clash. Counters above two are then
+        // treated as two, which keeps whether an element may repeat, or may stop, without a state for every count (suite particlesZ033_c).
+        return clash is null && truncated ? FindAmbiguity(SaturateBounds(root), elementMayOverlapWildcard, out _) : clash;
+    }
+
+    /// <summary>The model with every minimum above two made two and every range wider than two made two wide; unbounded stays unbounded.</summary>
+    internal static ContentModelNode SaturateBounds(ContentModelNode node)
+    {
+        switch (node)
+        {
+            case CmSequence sequence:
+                return new CmSequence(SaturateAll(sequence.Items));
+            case CmChoice choice:
+                return new CmChoice(SaturateAll(choice.Items));
+            case CmAll all:
+                return new CmAll(SaturateAll(all.Items));
+            case CmRepeat repeat:
+                int min = System.Math.Min(repeat.Min, 2);
+                int max = repeat.Max == Particle.Unbounded ? Particle.Unbounded : min + System.Math.Min(repeat.Max - repeat.Min, 2);
+                return new CmRepeat(SaturateBounds(repeat.Inner), min, max);
+            default:
+                return node;
+        }
+
+        static ContentModelNode[] SaturateAll(ContentModelNode[] items)
+        {
+            var saturated = new ContentModelNode[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                saturated[i] = SaturateBounds(items[i]);
+            }
+
+            return saturated;
+        }
+    }
+
+    private static string? FindAmbiguity(ContentModelNode root, bool elementMayOverlapWildcard, out bool truncated)
+    {
         const int Limit = 300;
+        truncated = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<ContentModelNode>();
         var first = new List<CmParticle>();
@@ -648,6 +689,10 @@ internal static class ContentModel
                 if (next is not CmNull && seen.Count < Limit && seen.Add(KeyOf(next)) && !(next is CmChoice { Items.Length: > 8 }))
                 {
                     queue.Enqueue(next);
+                }
+                else if (next is not CmNull && seen.Count >= Limit)
+                {
+                    truncated = true;
                 }
             }
         }
