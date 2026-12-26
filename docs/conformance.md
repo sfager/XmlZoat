@@ -1442,3 +1442,12 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
 - **Not read from the specification.** Both rules are inferred from the suite's expected results.
 
 **Result.** XSD 1.0: 39,345 of 39,410 pass (was 39,343), 30 wrong verdicts (was 32). XSD 1.1: 41,542 of 41,614 (was 41,540), 35 wrong verdicts (was 37). No test that passed before fails now. The floors are 39,343 and 41,540.
+
+## Phase 7, slice 75: a clash behind huge occurrence bounds
+
+- **The unique-particle check retries with small counters when it was cut short** (`particlesZ033_c`; both versions). The check follows the content model state by state and stops after 300 states. A model such as `(e1{7922..10000}, e2){56..100}` has a state for every count, so the check stopped long before it reached the clash `e1{1..5}` followed by `e1`, and the model was accepted. When no clash is found and the check was cut short, it now runs again on a copy of the model in which each minimum above two is two and each range wider than two is two wide (unbounded stays unbounded). The copy keeps whether an element may repeat and whether it may stop, which is what a clash needs, without a state for every count.
+- **Only used after a cut-short check.** A model whose first check finishes is judged exactly as before.
+- **Not proved.** That a counter above two behaves as two for this check is a reasoning step of mine, not a rule from the specification; no model in the suite behaves differently with it, and the unit tests cover a clash and a clash-free model with huge bounds.
+- **Looked at and left alone.** `particlesZ033_g` (XSD 1.1 only): the suite expects an error and XSD 1.0 gives one. The model has an element followed by a wildcard that accepts the same name, which XSD 1.1 allows, so this looks like another no-version test that expects the XSD 1.0 answer. I did not confirm that no other error is intended.
+
+**Result.** XSD 1.0: 39,346 of 39,410 pass (was 39,345), 29 wrong verdicts (was 30). XSD 1.1: 41,543 of 41,614 (was 41,542), 34 wrong verdicts (was 35). No test that passed before fails now. The floors are 39,344 and 41,541.
