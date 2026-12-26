@@ -1658,7 +1658,10 @@ internal static class InstanceValidator
             _scope = scope;
         }
 
+        // The prefix xmlns is never bound to a namespace, so a QName that uses it is not valid (suite QName009).
         public string? LookupNamespace(string prefix) =>
-            prefix.Length == 0 ? _scope.GetDefaultNamespace().NamespaceName : _scope.GetNamespaceOfPrefix(prefix)?.NamespaceName;
+            prefix.Length == 0 ? _scope.GetDefaultNamespace().NamespaceName
+            : prefix == "xmlns" ? null
+            : _scope.GetNamespaceOfPrefix(prefix)?.NamespaceName;
     }
 }
