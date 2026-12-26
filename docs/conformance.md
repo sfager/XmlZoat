@@ -1433,3 +1433,12 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
   - `idB005` (XSD 1.0): see slice 32. The test intends a repeated `id` across a redefining and a redefined document; the checker does not compare `id` values across documents. XSD 1.1 passes it because a missing type is an error there.
 
 **Result.** XSD 1.0: 39,343 of 39,410 pass (was 39,341), 32 wrong verdicts (was 34). XSD 1.1: 41,540 of 41,614 (was 41,538), 37 wrong verdicts (was 39). No test that passed before fails now. The floors are 39,341 and 41,538.
+
+## Phase 7, slice 74: element types in a restriction, and block up to `xs:anyType`
+
+- **A restricted element's type may not be reached through an extension step** (`particlesIj008`; both versions). In a restriction, an element whose type is derived from the base element's type by extension is an error, whatever the rest of the chain. A type that is the base element's type, or is derived from it by restriction only, is still accepted. The test that was already passing (`particlesIj007`, the base type derived by extension and the restricting type its base) is unchanged.
+- **`block` on an element covers every step up to `xs:anyType`** (`particlesIg003.v`; both versions). An element with no type has the type `xs:anyType`, and a type named by `xsi:type` is checked step by step up to it. Before, only a simple type was checked against a blocked `restriction`. A complex type with no explicit base derives from `xs:anyType` by restriction, so `block="restriction"` now rejects an `xsi:type` of a type that extends such a type.
+- **Looked at and left alone.** `particlesK006` (both versions): an `all` group with `minOccurs="0"` whose element `a1` is required, restricted to a sequence in which `a1` is optional. Compared by what each accepts, the restriction is valid (both accept the empty sequence). The suite expects an error; that matches a rule that compares the particles one by one (the XSD 1.0 structural rules in the slice 71 triage), not the language comparison used here. It stays a wrong verdict.
+- **Not read from the specification.** Both rules are inferred from the suite's expected results.
+
+**Result.** XSD 1.0: 39,345 of 39,410 pass (was 39,343), 30 wrong verdicts (was 32). XSD 1.1: 41,542 of 41,614 (was 41,540), 35 wrong verdicts (was 37). No test that passed before fails now. The floors are 39,343 and 41,540.
