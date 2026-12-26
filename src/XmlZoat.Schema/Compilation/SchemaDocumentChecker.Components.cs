@@ -256,21 +256,23 @@ internal sealed partial class SchemaDocumentChecker
         XElement? typeChild = null;
         var alternativeElements = new List<XElement>();
         bool first = true;
+        bool afterConstraint = false;
         foreach (XElement child in element.Elements())
         {
             if (child.Name == XsNs + "annotation" && first)
             {
                 CheckAnnotation(child);
             }
-            else if ((child.Name == XsNs + "simpleType" || child.Name == XsNs + "complexType") && typeChild is null)
+            else if ((child.Name == XsNs + "simpleType" || child.Name == XsNs + "complexType") && typeChild is null && !afterConstraint)
             {
                 typeChild = child;
             }
             else if (child.Name == XsNs + "unique" || child.Name == XsNs + "key" || child.Name == XsNs + "keyref")
             {
+                afterConstraint = true;
                 ParseIdentityConstraint(decl, child);
             }
-            else if (Is11 && child.Name == XsNs + "alternative")
+            else if (Is11 && child.Name == XsNs + "alternative" && !afterConstraint)
             {
                 alternativeElements.Add(child);
             }

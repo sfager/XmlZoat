@@ -1422,3 +1422,14 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
 - **Not read from the specification.** All four rules are inferred from the suite's expected results; the exclusive-bounds rule in particular is chosen to fit the cases the suite lists (base `maxExclusive` 10 with a derived `minExclusive` of 9, 10 and 11).
 
 **Result.** XSD 1.0: 39,341 of 39,410 pass (was 39,336), 34 wrong verdicts (was 39). XSD 1.1: 41,538 of 41,614 (was 41,533), 39 wrong verdicts (was 44). No test that passed before fails now. The floors are 39,339 and 41,536.
+
+## Phase 7, slice 73: identity constraints and the order inside an element declaration
+
+- **A type or an `alternative` after an identity constraint is an error** (`idZ003`; both versions). The suite's schema puts `unique` and `keyref` before the `complexType` of an element. The accepted order is the annotation, then the type, then the alternatives (XSD 1.1), then the constraints. Before, the checker accepted the children in any order.
+- **A field that selects a nilled element is invalid when the element's type has no simple value** (`idF018.i`; both versions). The element `uid` is declared without a type, so its type is `xs:anyType`; `.` selects a complex-typed element and that is an error whether or not it is nilled. A nilled element of a simple type still has no field value and is left out of a `unique` table, as before. The check order in the validator changed: the type is looked up first and the nil check follows.
+- **Not read from the specification.** Both rules are inferred from the suite. For `idF018.i` the description says only "instance member (a)=nil, string; instance member (b)=nil"; the reading above is the one that makes the first element (typed `xs:string` by `xsi:type`) valid and the second invalid, which is what the test needs.
+- **Looked at and left alone.**
+  - `attP031.i` (XSD 1.0): a prohibited attribute with a fixed value, present in the instance. The suite expects valid in XSD 1.0 and invalid in XSD 1.1. We report it invalid in both. No rule that gives "valid" was found, so it is a known wrong verdict.
+  - `idB005` (XSD 1.0): see slice 32. The test intends a repeated `id` across a redefining and a redefined document; the checker does not compare `id` values across documents. XSD 1.1 passes it because a missing type is an error there.
+
+**Result.** XSD 1.0: 39,343 of 39,410 pass (was 39,341), 32 wrong verdicts (was 34). XSD 1.1: 41,540 of 41,614 (was 41,538), 37 wrong verdicts (was 39). No test that passed before fails now. The floors are 39,341 and 41,538.
