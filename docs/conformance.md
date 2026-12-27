@@ -1476,3 +1476,14 @@ No library code changes in this slice.
 - **XSD suites on net48.** The XSD 1.0 and 1.1 runs on net48 give the same totals as net8.0 (39,349 and 41,543 passed, 26 and 34 wrong verdicts), with no per-test difference against the net8.0 results. Slices 54 to 76 had not been run on net48 before.
 - **Full Release conformance run on net8.0.** 27 of 27 harness and suite tests pass.
 - **`tests/expected-failures.txt`.** The reason text on the `xsd/xsd10/*` and `xsd/xsd11/*` lines no longer says "slices 3 to 8". It now points at the remaining wrong verdicts and "not implemented" results documented in this file.
+
+## Phase 7, slice 78: restrictions between content models with many counter states
+
+The restriction check explores the two content models together, one element name at a time, and gave up after 400 pairs of states ("restriction of a content model too large to compare"). Three tests hit that limit in both suites: `particlesHb011`, `particlesT014` (schema and instance test) and `particlesV001`.
+
+- **Two more tries before giving up.** After the existing tries (the exact comparison, then the comparison with bounds above 16 replaced by small ones that keep their order), `ContentModel.CheckRestriction` now tries (1) the exact comparison again with 5,000 pairs of states, and (2) the compressed comparison with every bound above 8 replaced, also with 5,000 pairs. The first of these is exact. `particlesHb011` and `particlesV001` are decided by it (XSD 1.0 invalid and XSD 1.1 valid for `Hb011`, valid for `V001`).
+- **The last try is an approximation.** `particlesT014` needs it: its base repeats a choice of elements counted up to 100, and the exact comparison needs more than 5,000 pairs. The compression keeps equal bounds equal and smaller bounds smaller, but it can misjudge bounds that add up (for example two adjacent repeats against one larger one), as the first compression can. It runs only when the tries before it have failed, so a verdict that was reached before is unchanged. A model that is still too large after it is reported as not supported, as before.
+- **Cost.** The deciding try takes about 1 to 2 seconds for `particlesT014` and well under a second for the other two.
+- **Not read from the specification.** The slice follows the suite's expectations; the specification was not read.
+
+**Result.** XSD 1.0: 39,353 of 39,410 pass (was 39,349), 26 wrong verdicts. XSD 1.1: 41,547 of 41,614 pass (was 41,543), 34 wrong verdicts. No test that passed before fails. The "not implemented" results that remain in both suites are the XML 1.1 documents of Phase 10. The floors are 39,351 and 41,545. New unit tests are in `LargeRestrictionComparisonTests` (4 tests, 3 of which fail without the change).
