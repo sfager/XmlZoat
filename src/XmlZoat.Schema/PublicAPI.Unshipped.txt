@@ -1,1 +1,19 @@
 #nullable enable
+XmlZoat.SchemaSet
+XmlZoat.SchemaSet.Validate(string! xml) -> XmlZoat.SchemaValidationResult!
+XmlZoat.SchemaSet.Validate(System.Xml.Linq.XDocument! document) -> XmlZoat.SchemaValidationResult!
+XmlZoat.SchemaSet.Version.get -> XmlZoat.SchemaVersion
+static XmlZoat.SchemaSet.Compile(System.Collections.Generic.IEnumerable<string!>! schemaPaths, XmlZoat.IResourceResolver! resolver, XmlZoat.SchemaVersion version = XmlZoat.SchemaVersion.Xsd11) -> XmlZoat.SchemaSet!
+static XmlZoat.SchemaSet.Parse(string! schemaXml, XmlZoat.SchemaVersion version = XmlZoat.SchemaVersion.Xsd11, string? baseUri = null, XmlZoat.IResourceResolver? resolver = null) -> XmlZoat.SchemaSet!
+XmlZoat.SchemaValidationResult
+XmlZoat.SchemaValidationResult.Document.get -> XmlZoat.XdmNode?
+XmlZoat.SchemaValidationResult.IsValid.get -> bool
+XmlZoat.SchemaValidationResult.Message.get -> string?
+XmlZoat.SchemaValidationResult.Validity.get -> XmlZoat.SchemaValidity
+XmlZoat.SchemaValidity
+XmlZoat.SchemaValidity.Invalid = 1 -> XmlZoat.SchemaValidity
+XmlZoat.SchemaValidity.Unknown = 2 -> XmlZoat.SchemaValidity
+XmlZoat.SchemaValidity.Valid = 0 -> XmlZoat.SchemaValidity
+XmlZoat.SchemaVersion
+XmlZoat.SchemaVersion.Xsd10 = 0 -> XmlZoat.SchemaVersion
+XmlZoat.SchemaVersion.Xsd11 = 1 -> XmlZoat.SchemaVersion
