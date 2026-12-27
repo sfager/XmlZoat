@@ -1574,3 +1574,15 @@ Decisions:
 - **A document is parsed with its DTD's internal subset only** (nothing external is read), the same as for schema documents.
 - **One message, no line numbers yet.** The validator reports the first violation as text; constraint codes with line and column on the validation result come later with the streaming rework.
 - **Not yet in the API:** validating an `XdmNode` or an `XmlReader`, `ValidationMode` (strict, lax, skip), typed values on the result tree, and the `XmlProcessor` entry point of `docs/design.md` Section 12, which will own a `SchemaSet` factory. These are listed here so they are not read as done.
+
+## Phase 7, slice 84: typed values on validated trees
+
+A validated tree now holds the typed value (XDM 1.0 §5.15) of its elements and attributes, and atomization uses it.
+
+- **Stored in the tree.** `TreeAnnotations` keeps the atoms the validator derived for an element or an attribute, and the elements with element-only content. `IXdmAnnotationSink` gained `TypedValue`, `AttributeTypedValue` and `ElementOnlyContent`, so `TreeBuilder` records them and `TreeReplay` copies them with the tree.
+- **What the validator gives.** For a node of a simple type (or an element with simple content) the value is annotated with that type: a derived atomic type, the member type that matched for a union, or one value per item for a list. A nilled element and an element with empty content have no atoms. A mixed element, and an `xs:anySimpleType` node, keep the string value as `xs:untypedAtomic`. An element with element-only content has no typed value, and atomizing it raises `FOTY0012`.
+- **Atomization.** `Sequences.Atomize` over a sequence yields every atom of a validated node, so an empty element contributes none and a list contributes several. The single-item form `Sequences.Atomize(Item)` raises `XPTY0004` for a node whose typed value is not exactly one atom; the callers that use it expect one value, so an empty or list-valued node is an error there rather than an empty sequence (a difference from the specification for arithmetic on an empty typed value; no schema-aware expression reaches it until the wiring slices).
+- **A fix on the way.** A node annotated with a user-defined complex type used to fall into the built-in lookup in `Sequences.Atomize` and index outside the built-in table. Only built-in codes take that path now.
+- **Cost.** The value is derived by validating the text a second time when the annotated tree is built, so annotated validation is slower than plain validation. Plain validation is unchanged.
+
+Not in the slice: a default or fixed value the schema would supply for empty content is not applied (the node keeps its untyped text), values of list items whose item type is a union are not annotated with a member type, and `is-id` / `is-idrefs` are still read from the type chain. The mapping to typed values follows my reading of XDM, not the specification text.
