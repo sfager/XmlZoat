@@ -1237,7 +1237,7 @@ A check, not a feature: the whole conformance project was run on net48 (Release)
 
 - **XSD results are the same as on net8.0.** The per-test status of every XSD 1.0 and 1.1 test matches the net8.0 run of slice 52.
 - **XInclude passes one test more on net48** (168 against 167): `harold-79` needs an EBCDIC code page that net8.0 does not include, and is listed with `@net8.0` in `tests/expected-failures.txt`.
-- **QT3 XQuery 1.0 passes 21,505 locally on both runtimes**; CI's net8.0 run before slice 51 reported 21,508. The same figure came from `develop` before slice 51, so the difference is in the machine, not the code, and it is not yet explained.
+- **QT3 XQuery 1.0 passes 21,505 locally on both runtimes**; CI's net8.0 run before slice 51 reported 21,508. The same figure came from `develop` before slice 51, so the difference is in the machine, not the code. Slice 77 explained it: see "Phase 7, slice 77".
 
 ## Phase 7, slice 54: XSD 1.0 maps restricted particles in order
 
@@ -1467,3 +1467,12 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
 - **Not fixed.** `groupH021v` (restricting a choice of two group references to one of them), `particlesZ023`, `particlesZ024` and `particlesZ028` (restrictions involving groups after pointless groups are removed) are still accepted. A stricter version that also removed pointless groups first rejected them but also rejected valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), so it was loosened as described.
 
 **Result.** XSD 1.0: 39,349 of 39,410 pass (was 39,346), 26 wrong verdicts (was 29): three tests fixed and one trade, `particlesZ001.i` fixed and `particlesZ001` now failing. XSD 1.1 is unchanged at 41,543. The floors are 39,347 and 41,541.
+
+## Phase 7, slice 77: cleanup and verification
+
+No library code changes in this slice.
+
+- **The 3-test XQuery difference between local and CI is explained.** Compared test by test with the CI report of the run for PR #140, `qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2`, `qt3/xq10/prod-Literal/K2-Literals-28` and `qt3/xq10/prod-Literal/K2-Literals-39` fail locally (21,505 passed) and pass on CI (21,508). They depend on the line endings of the checked-out catalog: a Windows checkout with `autocrlf` gives CRLF and they fail, a Linux checkout gives LF and they pass. `tests/expected-failures.txt` already carried that reason. QT3 XPath 2.0 matches exactly (15,307 on both).
+- **XSD suites on net48.** The XSD 1.0 and 1.1 runs on net48 give the same totals as net8.0 (39,349 and 41,543 passed, 26 and 34 wrong verdicts), with no per-test difference against the net8.0 results. Slices 54 to 76 had not been run on net48 before.
+- **Full Release conformance run on net8.0.** 27 of 27 harness and suite tests pass.
+- **`tests/expected-failures.txt`.** The reason text on the `xsd/xsd10/*` and `xsd/xsd11/*` lines no longer says "slices 3 to 8". It now points at the remaining wrong verdicts and "not implemented" results documented in this file.
