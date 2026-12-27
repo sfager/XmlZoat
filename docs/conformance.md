@@ -1502,3 +1502,35 @@ Two XSD 1.0 rules, each written from one suite case; the specification was not r
 - `attP031.i` in XSD 1.0: the suite expects the instance valid although its only attribute is `use="prohibited"`; no rule separates it.
 
 **Result.** XSD 1.0: 39,355 of 39,410 pass (was 39,353), 24 wrong verdicts (was 26). XSD 1.1: unchanged at 41,547, 34 wrong verdicts. No test that passed before fails. The floors are 39,353 and 41,545. New unit tests are in `Xsd10WildcardUnionAndAllRestrictionTests` (8 tests, 2 of which fail without the change).
+
+## Phase 7, slice 80: the results that stay
+
+This slice changes no code. It lists every XSD result that is not a pass after slice 79, from the net8.0 reports, with the cause of each, and so replaces the tables of slice 71, which counted tests that later slices fixed. "Wrong verdict" means the message contains "Expected". Causes were read from each test's description and schema in the suite and from the slices named; the specification was not read for any of them.
+
+**XSD 1.0: 55 of 39,410 are not passes (24 wrong verdicts and 31 "not implemented").**
+
+| Cause | Tests | Why it stays |
+| --- | --- | --- |
+| Regular expressions that depend on the Unicode version or the engine (8) | `reS17.v`, `reS38.v`, `reS51.i`, `reT17.i`, `reT38.i`, `reT51.v`, `reU6.i`, `reZ004v.v` | The suite marks the expectation by Unicode version (`reS17` expects `\d` to match U+1369, an Ethiopic digit, with a `Unicode_4.0.0` variant); the character data of the platform's `Regex` is not the version the expectation names. |
+| XSD 1.1 wildcard keywords run without a version (5) | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` | `notQName` and `notNamespace` are XSD 1.1; the suite gives no version, so the XSD 1.0 run correctly rejects them. |
+| An `anyURI` that XSD 1.0 reads as invalid (4) | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` | XSD 1.0 rejects, for example, an `anyURI` that starts or ends with a colon. The Core caster accepts every string, as XSD 1.1 does (F&O 1.0 §17.1.1 leaves the check implementation-defined), and the Core caster is shared with XPath. |
+| XSD 1.0 structural restriction rules left unfixed (4) | `groupH021v`, `particlesZ023`, `particlesZ024`, `particlesZ028` | Slice 76 compares occurrence ranges of a restriction in XSD 1.0. A stricter version rejected these four, but it also rejected five valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), and no rule that separates them was found. |
+| A pair that cannot both pass (1) | `particlesZ001` (schema test) | The suite expects the schema valid and `particlesZ001.i` invalid for one restriction, the same shape as `particlesHa161` (expected an error). Slice 76 keeps `.i` and `Ha161` correct and lets the schema test fail. |
+| A repeated `id` across a redefine (1) | `idB005` | The schema also holds a missing type (`keyinfo` for `keyInfo`), which the checker tolerates in XSD 1.0; the two causes cannot be told apart. See slice 79. |
+| A prohibited attribute in an instance (1) | `attP031.i` | The suite expects valid for an attribute with `use="prohibited"` and a fixed value; no rule was found. |
+| XML 1.1 documents (31) | 9 schema documents that are XML 1.1, and 22 instance tests whose schema is one of them | Phase 10 reads XML 1.1. |
+
+**XSD 1.1: 67 of 41,614 are not passes (34 wrong verdicts, 31 "not implemented" and 2 without an expectation).**
+
+| Cause | Tests | Why it stays |
+| --- | --- | --- |
+| `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | XSD 1.1 allows it. The suite has no version on these and expects the XSD 1.0 error (slice 40). |
+| An `xs:all` restricted to a `sequence` (1) | `particlesK006` | The suite has no version and expects the XSD 1.0 error. XSD 1.1 compares what the two types accept, and they accept it; XSD 1.0 gives the expected error since slice 79. |
+| Large occurrence bounds and a wildcard overlap (1) | `particlesZ033_g` | Probably a suite quirk: the schema has an element and a wildcard that overlap, which XSD 1.1 allows, and the suite has no version. Not confirmed. |
+| Regular expressions (2) | `reK88`, `reK88.v` | The suite expects XSD 1.0 to reject `\p{IsaA0-a9}` and XSD 1.1 to accept it (an unknown Unicode block name); the regex translation rejects it in both, and the suite has no version here. |
+| XML 1.1 documents (31) | as above | Phase 10. |
+| No expectation for XSD 1.1 (2) | `attP029.v`, `attP031.i` | The test gives no expected outcome for XSD 1.1. |
+
+**What is left of Phase 7.** The two wrong-verdict groups that could still be fixed are the four structural restriction tests and `idB005`; each needs the text of the XSD 1.0 rules, or an expectation from the suite that tells the cases apart. The XML 1.1 results wait for Phase 10. Nothing else in the XSD suites is "not implemented".
+
+**Result.** No change to the pass counts: XSD 1.0 is 39,355 of 39,410 and XSD 1.1 is 41,547 of 41,614. The floors are unchanged.
