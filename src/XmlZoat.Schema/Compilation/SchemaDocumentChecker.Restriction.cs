@@ -609,11 +609,23 @@ internal sealed partial class SchemaDocumentChecker
             return !Names(baseParticle, d) ? Mapping.Unrelated : RangeWithin(derived, baseParticle) ? Mapping.Yes : Mapping.No;
         }
 
-        if (derived.Term is ElementDeclaration { IsSupported: true } && baseParticle.Term is ModelGroup baseGroup)
+        if (derived.Term is ElementDeclaration { IsSupported: true } derivedElement && baseParticle.Term is ModelGroup baseGroup)
         {
             if (!Related(derived, baseParticle))
             {
                 return Mapping.Unrelated;
+            }
+
+            // An element restricting an xs:all group maps onto the group's element of the same name, whatever the order.
+            if (baseGroup.Compositor == Compositor.All)
+            {
+                foreach (Particle candidate in baseGroup.Particles)
+                {
+                    if (candidate.Term is ElementDeclaration { IsSupported: true } && Names(candidate, derivedElement))
+                    {
+                        return RangeWithin(derived, candidate) ? Mapping.Yes : Mapping.No;
+                    }
+                }
             }
 
             // An element restricting a group is taken as a group of the same kind that holds only the element.
@@ -638,6 +650,11 @@ internal sealed partial class SchemaDocumentChecker
             return Mapping.Unrelated;
         }
 
+        if (bg.Compositor == Compositor.All && dg.Compositor == Compositor.Sequence)
+        {
+            return MapsUnordered(derived, dg, baseParticle, bg);
+        }
+
         if (dg.Compositor != bg.Compositor || dg.Compositor == Compositor.All)
         {
             return Mapping.Yes;
@@ -649,6 +666,51 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         return dg.Compositor == Compositor.Sequence ? MapsInOrder(dg.Particles, bg.Particles, 0, 0, lax: false) : MapsInOrder(dg.Particles, bg.Particles, 0, 0, lax: true);
+    }
+
+    /// <summary>
+    /// A sequence restricting an xs:all group: each element of the sequence maps onto the base element of the same name, in any
+    /// order, and its occurrence range must lie within that element's. The sequence's own range must lie within the group's.
+    /// Anything the rule does not model (a nested group, a wildcard, an element the base group lacks) is left to the language check.
+    /// </summary>
+    private static Mapping MapsUnordered(Particle derived, ModelGroup derivedGroup, Particle baseParticle, ModelGroup baseGroup)
+    {
+        if (!RangeWithin(derived, baseParticle))
+        {
+            return Mapping.No;
+        }
+
+        var used = new HashSet<Particle>();
+        foreach (Particle child in derivedGroup.Particles)
+        {
+            if (child.Term is not ElementDeclaration { IsSupported: true } element)
+            {
+                return Mapping.Yes;
+            }
+
+            Particle? target = null;
+            foreach (Particle candidate in baseGroup.Particles)
+            {
+                if (candidate.Term is ElementDeclaration && !used.Contains(candidate) && Names(candidate, element))
+                {
+                    target = candidate;
+                    break;
+                }
+            }
+
+            if (target is null)
+            {
+                return Mapping.Yes;
+            }
+
+            used.Add(target);
+            if (!RangeWithin(child, target))
+            {
+                return Mapping.No;
+            }
+        }
+
+        return Mapping.Yes;
     }
 
     /// <summary>Whether the derived particles from <paramref name="i"/> map, in order, onto the base particles from <paramref name="j"/> (the base's skipped sequence particles must be emptiable).</summary>
