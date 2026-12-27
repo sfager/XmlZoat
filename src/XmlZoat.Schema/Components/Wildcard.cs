@@ -223,6 +223,31 @@ internal sealed class Wildcard : Term
             : new Wildcard(NamespaceConstraintKind.Not, excluded, ProcessContents);
     }
 
+    /// <summary>
+    /// Whether XSD 1.0 cannot state the union of this wildcard and <paramref name="other"/>: one is a negation that leaves out its
+    /// namespace and no namespace (<c>##other</c>), the other a set that allows no namespace (<c>##local</c>) but not that namespace.
+    /// The rule is read from the expectations of the suite (MS wildZ013), not from the specification.
+    /// </summary>
+    public bool UnionNotExpressibleIn10(Wildcard other)
+    {
+        Wildcard set = Kind == NamespaceConstraintKind.Set ? this : other;
+        Wildcard not = ReferenceEquals(set, this) ? other : this;
+        if (set.Kind != NamespaceConstraintKind.Set || not.Kind != NamespaceConstraintKind.Not || !set.Namespaces.Contains(string.Empty) || !not.Namespaces.Contains(string.Empty))
+        {
+            return false;
+        }
+
+        foreach (string ns in not.Namespaces)
+        {
+            if (ns.Length > 0 && !set.Namespaces.Contains(ns))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether every name this wildcard allows is also allowed by <paramref name="other"/> (§3.10.6 "Wildcard Subset").</summary>
     private bool NamespacesSubsetOf(Wildcard other)
     {

@@ -1049,8 +1049,20 @@ internal sealed partial class SchemaDocumentChecker
     }
 
     /// <summary>The wildcard of an extension: the union of the derived type's and its base's (§3.4.2.5.3).</summary>
-    private static Wildcard? ExtendWildcard(Wildcard? own, Wildcard? baseWildcard) =>
-        own is null ? baseWildcard : baseWildcard is null ? own : own.Union(baseWildcard);
+    private Wildcard? ExtendWildcard(XElement at, Wildcard? own, Wildcard? baseWildcard)
+    {
+        if (own is null || baseWildcard is null)
+        {
+            return own ?? baseWildcard;
+        }
+
+        if (!Is11 && own.UnionNotExpressibleIn10(baseWildcard))
+        {
+            Error(at, "cos-aw-union", "XSD 1.0 cannot state the union of the extension's attribute wildcard and the base type's: one is ##other and the other allows no namespace but not the one ##other leaves out.");
+        }
+
+        return own.Union(baseWildcard);
+    }
 
     private AttributeDeclaration? GetGlobalAttribute(XElement attribute)
     {
@@ -2023,7 +2035,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         AddDefaultAttributeGroup(derivation, uses, wild);
-        type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), type.Base?.AttributeWildcard);
+        type.AttributeWildcard = ExtendWildcard(derivation, IntersectAll(wild), type.Base?.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);
     }
@@ -2170,7 +2182,7 @@ internal sealed partial class SchemaDocumentChecker
 
             type.Content = ContentKind.Simple;
             type.SimpleContent = complexBase.SimpleContent;
-            type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), complexBase.AttributeWildcard);
+            type.AttributeWildcard = ExtendWildcard(derivation, IntersectAll(wild), complexBase.AttributeWildcard);
             type.Attributes.AddRange(uses);
             FinishComplexType(type, content);
             return;
@@ -2251,7 +2263,7 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         type.Open = ExtendOpenContent(ownOpen, complexBase.Open);
-        type.AttributeWildcard = ExtendWildcard(IntersectAll(wild), complexBase.AttributeWildcard);
+        type.AttributeWildcard = ExtendWildcard(derivation, IntersectAll(wild), complexBase.AttributeWildcard);
         type.Attributes.AddRange(uses);
         FinishComplexType(type, content);
     }

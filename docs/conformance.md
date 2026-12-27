@@ -1487,3 +1487,18 @@ The restriction check explores the two content models together, one element name
 - **Not read from the specification.** The slice follows the suite's expectations; the specification was not read.
 
 **Result.** XSD 1.0: 39,353 of 39,410 pass (was 39,349), 26 wrong verdicts. XSD 1.1: 41,547 of 41,614 pass (was 41,543), 34 wrong verdicts. No test that passed before fails. The "not implemented" results that remain in both suites are the XML 1.1 documents of Phase 10. The floors are 39,351 and 41,545. New unit tests are in `LargeRestrictionComparisonTests` (4 tests, 3 of which fail without the change).
+
+## Phase 7, slice 79: remaining XSD 1.0 rule gaps
+
+Two XSD 1.0 rules, each written from one suite case; the specification was not read for either.
+
+- **An attribute wildcard union XSD 1.0 cannot state** (`wildZ013`; code `cos-aw-union`). An extension unions its attribute wildcard with its base type's. In XSD 1.0, `##other` leaves out the target namespace and the absent namespace. When one wildcard is `##other` and the other is a set that holds the absent namespace but not the target namespace (for example `##local b c`), the union leaves out only the target namespace, and the extension is an error. XSD 1.1 states that union, so the same schema is valid there, as the suite expects. The error is raised for XSD 1.0 only, in `ExtendWildcard`, using `Wildcard.UnionNotExpressibleIn10`. A set with the target namespace and no absent namespace, or with both, is still valid.
+- **A restriction of an `xs:all` group, element by element** (`particlesK006`). In the second pass of slice 76 (XSD 1.0 only), a sequence restricting an `xs:all` group, and a single element restricting one, map each element onto the group's element of the same name, in any order, and the element's occurrence range must lie within that element's. `particlesK006` restricts an optional group holding a required `a1` by a sequence with an optional `a1`; the language comparison accepts it (and XSD 1.1 is right to), but XSD 1.0 does not. Anything the rule does not model is left to the language comparison.
+
+**Left as they are.**
+- `particlesK006` in XSD 1.1: the suite expects "invalid" with no version, and the restriction is valid by the language comparison XSD 1.1 uses, so this is a suite quirk of the same kind as the XSD 1.1 length tests.
+- `idB005` in XSD 1.0: the schema declares `type="keyinfo"` where the redefined type is `keyInfo`, and it repeats the `id` `foo123` of the redefined document. the checker tolerates an element whose type is missing in XSD 1.0 (earlier slices kept that for other tests), so the schema is valid. The suite's reason ("a redefined object with ID='foo123'") and the missing type cannot be told apart, and no change was made.
+- `particlesZ033_g` in XSD 1.1: the test needs a wildcard overlap that XSD 1.1 allows, and the suite gives no version; a suite quirk.
+- `attP031.i` in XSD 1.0: the suite expects the instance valid although its only attribute is `use="prohibited"`; no rule separates it.
+
+**Result.** XSD 1.0: 39,355 of 39,410 pass (was 39,353), 24 wrong verdicts (was 26). XSD 1.1: unchanged at 41,547, 34 wrong verdicts. No test that passed before fails. The floors are 39,353 and 41,545. New unit tests are in `Xsd10WildcardUnionAndAllRestrictionTests` (8 tests, 2 of which fail without the change).
