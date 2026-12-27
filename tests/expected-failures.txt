@@ -1337,8 +1337,8 @@ xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a documen
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-90 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 
 # xsd: the W3C XML Schema processor is built in Phase 7 (docs/design.md Section 15); narrow these wildcards as its slices land. Tests the processor passes may still match them; SuiteTests keeps a floor on the pass count so a regression does not hide here.
-xsd/xsd10/* | Phase 7: not every schema construct or instance validation is built yet (slices 3 to 8); schema tests the checker cannot decide report "not implemented"
-xsd/xsd11/* | Phase 7: not every schema construct or instance validation is built yet (slices 3 to 8); schema tests the checker cannot decide report "not implemented"
+xsd/xsd10/* | Phase 7: the remaining wrong verdicts and "not implemented" results of the XSD suite, listed per test in the slice 71 triage and later slice sections of docs/conformance.md
+xsd/xsd11/* | Phase 7: the remaining wrong verdicts and "not implemented" results of the XSD suite, listed per test in the slice 71 triage and later slice sections of docs/conformance.md
 
 # xsd, slice 2 (schema documents of simple types): the wrong verdicts that remain.
 xsd/xsd10/MS-DataTypes2006-07-15/anyURI_a003_1338/anyURI_a003_1338 | XSD 1.0 rejects an anyURI that starts or ends with a colon; the Core caster accepts every string as XSD 1.1 does (F&O 1.0 §17.1.1 leaves anyURI checking implementation-defined)
