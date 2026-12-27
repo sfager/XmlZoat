@@ -1546,3 +1546,16 @@ The validator (slices 3 to 80) decides whether a document is valid; it produced 
 - **Not in this slice.** Typed values (atomisation of a node of a user-defined type), `is-id` and `is-idrefs` (they follow from the type chain and need no storage), attributes a schema would default, and a streaming validator: the tree is still built from a validated `XDocument` afterwards. Nothing is public yet; there is no `PublicApiAnalyzers` change.
 
 **Result.** XSD 1.0: 39,355 of 39,410 and XSD 1.1: 41,547 of 41,614, unchanged. New unit tests: `TypeAnnotationTests` (12) and two registry tests in `TypeSystemTests`.
+
+## Phase 7, slice 82: a validating pipeline stage
+
+`ValidatingSink` (internal, in `XmlZoat.Schema.Validation`) is an `IXdmEventSink` that validates the document sent to it. It collects the events of one document, validates the result with `InstanceValidator.ValidateAnnotated` when `EndDocument` arrives and, if the document is valid, replays it to the next stage with its type annotations (the next stage receives the schema's type registry when it is an `IXdmAnnotationSink`, as `TreeBuilder` is). A document that is not valid is not passed on; `Result` holds the verdict.
+
+What this is and is not:
+
+- **It buffers the document.** The validator works on a whole tree, so memory is not bounded by the depth of the document. The slice provides the event interface, so validation can sit behind a transformation's result or a parser, not a streaming algorithm.
+- **One document per sink.** A second `StartDocument` raises `InvalidOperationException`, as do attributes or namespaces after content.
+- **The base URI is not kept** through the buffered document.
+- **No verdict changes.** Only a new class and unit tests were added; the conformance suites are untouched.
+
+Still to do for Phase 7: a public `SchemaSet` API, typed values for annotated nodes, and `xsl:import-schema`, `import schema` and `validate` wiring.
