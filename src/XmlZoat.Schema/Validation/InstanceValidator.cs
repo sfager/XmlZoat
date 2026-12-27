@@ -102,6 +102,18 @@ internal static class InstanceValidator
         public bool InSuffix { get; set; }
     }
 
+    /// <summary>
+    /// Validates <paramref name="document"/> and, when it is valid, returns it as a tree whose nodes carry the type annotations the validation gave them
+    /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
+    /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). Attributes a schema would default are not added.
+    /// </summary>
+    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version)
+    {
+        var run = new Run(schema, version, annotate: true);
+        ValidationResult result = run.Validate(document);
+        return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
+    }
+
     private sealed class Run
     {
         private readonly CompiledSchema _schema;
@@ -119,8 +131,13 @@ internal static class InstanceValidator
         private bool _unknown;
         private string? _unknownReason;
 
-        public Run(CompiledSchema schema, XsdVersion version)
+        private readonly bool _annotate;
+        private readonly Dictionary<XElement, int> _annotatedElements = new();
+        private readonly Dictionary<XAttribute, int> _annotatedAttributes = new();
+
+        public Run(CompiledSchema schema, XsdVersion version, bool annotate = false)
         {
+            _annotate = annotate;
             _schema = schema;
             _simple = new SimpleTypeValidator(version);
             _version = version;
@@ -905,8 +922,29 @@ internal static class InstanceValidator
             return constraints ?? result;
         }
 
+        /// <summary>The tree of the validated document with its type annotations; call it after <see cref="Validate"/> returned valid.</summary>
+        public NodeItem BuildAnnotatedTree(XDocument document) =>
+            AnnotatedTree.Build(document, _schema.TypeCodes.Registry, _annotatedElements, _annotatedAttributes, _annotatedNilled);
+
+        private readonly HashSet<XElement> _annotatedNilled = new();
+
         private ValidationResult? EnterTyped(XElement element, ElementDeclaration? declaration, SimpleTypeDefinition? simple, ComplexTypeDefinition? complex)
         {
+            if (_annotate)
+            {
+                // The type of an element is its complex type, or its simple type when it has none (XDM 1.0 §3.3.1.1).
+                SchemaType? type = complex is not null ? _schema.TypeCodes.For(complex) : simple is not null ? _schema.TypeCodes.For(simple) : null;
+                if (type is not null)
+                {
+                    _annotatedElements[element] = type.Code;
+                }
+
+                if (element.Attribute(Xsi + "nil") is { } nil && nil.Value.Trim() is "true" or "1")
+                {
+                    _annotatedNilled.Add(element);
+                }
+            }
+
             if (Track)
             {
                 _assessed.Add(element);
@@ -1462,6 +1500,11 @@ internal static class InstanceValidator
                     _attributeTypes[attribute] = declaration.Type;
                 }
 
+                if (failure is null && _annotate)
+                {
+                    _annotatedAttributes[attribute] = _schema.TypeCodes.For(declaration.Type).Code;
+                }
+
                 return failure;
             }
 
@@ -1587,6 +1630,11 @@ internal static class InstanceValidator
                 if (Track)
                 {
                     _attributeTypes[a] = use.Declaration.Type;
+                }
+
+                if (_annotate)
+                {
+                    _annotatedAttributes[a] = _schema.TypeCodes.For(use.Declaration.Type).Code;
                 }
 
                 ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element)

@@ -86,6 +86,39 @@ public class TypeSystemTests
         });
     }
 
+    [Test]
+    public void Registry_Register_ALaterTypeOfTheSameNameTakesTheNameOver()
+    {
+        // Arrange
+        var registry = new TypeRegistry();
+        int nameCode = NamePool.Shared.Allocate("urn:test:types", "Redefined");
+        SchemaType original = registry.Register(code => new SimpleSchemaType(code, nameCode, BuiltInTypes.AnySimpleType, TypeVariety.Union));
+
+        // Act
+        SchemaType redefinition = registry.Register(code => new SimpleSchemaType(code, nameCode, original, TypeVariety.Union));
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(registry.TryGetByName(nameCode, out SchemaType byName) && ReferenceEquals(byName, redefinition), Is.True);
+            Assert.That(registry.Get(original.Code), Is.SameAs(original));
+        });
+    }
+
+    [Test]
+    public void Registry_Register_ABuiltInNameCannotBeTakenOver()
+    {
+        // Arrange
+        var registry = new TypeRegistry();
+        int nameCode = NamePool.Shared.Allocate(NamespaceUris.Xs, "integer");
+
+        // Act
+        TestDelegate act = () => registry.Register(code => new SimpleSchemaType(code, nameCode, BuiltInTypes.AnySimpleType, TypeVariety.Union));
+
+        // Assert
+        Assert.That(act, Throws.InvalidOperationException);
+    }
+
     [TestCase("abc", true)]
     [TestCase("_a-b.c", true)]
     [TestCase("a:b", false)]

@@ -18,6 +18,11 @@ internal static class TreeReplay
         TinyTree tree = node.Tree;
         int start = node.Index;
         int end = tree.SubtreeEnd(start);
+        var annotationSink = sink as IXdmAnnotationSink;
+        if (tree.Types is { } types)
+        {
+            annotationSink?.UseTypes(types);
+        }
 
         // Open elements, innermost last, so EndElement events are emitted when the depth drops.
         var depths = new int[16];
@@ -51,6 +56,11 @@ internal static class TreeReplay
                     break;
                 case NodeKind.Element:
                     sink.StartElement(tree.NameCode(i), tree.Prefix(i), tree.TypeCode(i));
+                    if (annotationSink is not null && tree.IsNilled(i))
+                    {
+                        annotationSink.Nilled();
+                    }
+
                     if (inheritNamespaces && i == start)
                     {
                         EmitInheritedNamespaces(tree, i, sink);
