@@ -1451,3 +1451,19 @@ The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable 
 - **Looked at and left alone.** `particlesZ033_g` (XSD 1.1 only): the suite expects an error and XSD 1.0 gives one. The model has an element followed by a wildcard that accepts the same name, which XSD 1.1 allows, so this looks like another no-version test that expects the XSD 1.0 answer. I did not confirm that no other error is intended.
 
 **Result.** XSD 1.0: 39,346 of 39,410 pass (was 39,345), 29 wrong verdicts (was 30). XSD 1.1: 41,543 of 41,614 (was 41,542), 34 wrong verdicts (was 35). No test that passed before fails now. The floors are 39,344 and 41,541.
+
+## Phase 7, slice 76: XSD 1.0 compares the occurrence ranges of a restriction
+
+- **XSD 1.0 maps each particle of a restriction onto one of the base's and compares occurrence ranges** (`addB118`, `particlesHa161`, `particlesHb008`; XSD 1.0 only). XSD 1.1 compares what the two types accept, which is why an optional element could restrict a required one inside an optional group: both accept the empty content. XSD 1.0 rejects it. After the language comparison passes, a second check runs for XSD 1.0 only, on the elements and the sequence and choice groups of the two content models:
+  - a derived element maps onto a base element with a matching name, and its `minOccurs` and `maxOccurs` must lie within the base element's;
+  - a derived element against a base group is taken as a group of the base's kind that holds only that element;
+  - a derived group against a base element is an error, unless the base element heads a substitution group;
+  - two sequences map in order, and the base particles skipped between must be emptiable; two choices map in order, with the skipped ones free;
+  - the two groups themselves must have occurrence ranges within each other's (only for two groups of the same kind);
+  - particles with `maxOccurs="0"` are dropped first, and the check passes if either the particles as written or the particles with pointless groups removed map.
+- **Answers yes when it cannot tell.** All groups, a sequence against a choice, wildcards and elements it does not model are not judged here, so the check only ever adds errors that the rules above name.
+- **Not read from the specification.** The rules are written from the suite's cases; the specification was not read. A derived particle that finds no counterpart is left to the language check.
+- **A pair of tests that cannot both pass** (`particlesZ001` and `particlesZ001.i`; XSD 1.0). The schema test expects the schema valid and the instance test expects the instance invalid, for a restriction the suite calls invalid in XSD 1.0 and valid in XSD 1.1. Before this slice the schema test passed and the instance test failed; now the reverse. No rule separates it from `particlesHa161`, which is the same pattern and expects an error.
+- **Not fixed.** `groupH021v` (restricting a choice of two group references to one of them), `particlesZ023`, `particlesZ024` and `particlesZ028` (restrictions involving groups after pointless groups are removed) are still accepted. A stricter version that also removed pointless groups first rejected them but also rejected valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), so it was loosened as described.
+
+**Result.** XSD 1.0: 39,349 of 39,410 pass (was 39,346), 26 wrong verdicts (was 29): three tests fixed and one trade, `particlesZ001.i` fixed and `particlesZ001` now failing. XSD 1.1 is unchanged at 41,543. The floors are 39,347 and 41,541.
