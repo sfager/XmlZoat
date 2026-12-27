@@ -69,12 +69,14 @@ internal sealed class TypeRegistry
             var byName = _byNameCode;
             if (type.NameCode >= 0)
             {
-                if (byName.ContainsKey(type.NameCode))
+                // A built-in name cannot be taken over; a user type of the same name is replaced by the later one, which is how a redefinition
+                // takes the place of the type it redefines.
+                if (byName.TryGetValue(type.NameCode, out SchemaType? existing) && existing.Code < TypeCodes.BuiltInCount)
                 {
                     throw new InvalidOperationException("A type named " + type.DisplayName + " is already registered.");
                 }
 
-                byName = new Dictionary<int, SchemaType>(byName) { { type.NameCode, type } };
+                byName = new Dictionary<int, SchemaType>(byName) { [type.NameCode] = type };
             }
 
             var grown = new SchemaType[_userTypes.Length + 1];

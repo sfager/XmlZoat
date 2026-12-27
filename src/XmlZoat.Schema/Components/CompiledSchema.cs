@@ -11,6 +11,22 @@ internal sealed class CompiledSchema
     private readonly Dictionary<string, SimpleTypeDefinition> _simpleTypes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ComplexTypeDefinition> _complexTypes = new(StringComparer.Ordinal);
 
+    private SchemaTypeCodes? _typeCodes;
+
+    /// <summary>The type codes of the types of this schema, created when first asked for.</summary>
+    public SchemaTypeCodes TypeCodes
+    {
+        get
+        {
+            if (_typeCodes is null)
+            {
+                System.Threading.Interlocked.CompareExchange(ref _typeCodes, new SchemaTypeCodes(), null);
+            }
+
+            return _typeCodes;
+        }
+    }
+
     /// <summary>Whether any element declares an identity constraint, so the validator must track field types.</summary>
     public bool HasIdentityConstraints { get; set; }
 

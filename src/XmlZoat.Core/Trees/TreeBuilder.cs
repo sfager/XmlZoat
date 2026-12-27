@@ -16,7 +16,7 @@ namespace XmlZoat.Core.Trees;
 /// text nodes (XDM 1.0 §6.7.1). If the first event is not <see cref="StartDocument"/>, a document node is
 /// created implicitly.
 /// </remarks>
-internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink
+internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSink
 {
     private byte[] _kind = new byte[64];
     private short[] _depth = new short[64];
@@ -51,6 +51,8 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink
     private int[] _last = new int[16];
     private int _level = -1;
 
+    private TypeRegistry? _types;
+    private HashSet<int>? _nilled;
     private Dictionary<string, UnparsedEntityInfo>? _entities;
     private Dictionary<string, NotationInfo>? _notations;
     private string? _documentUri;
@@ -136,6 +138,20 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink
         int node = AddNode(NodeKind.Element, nameCode, InternPrefix(prefix), _attCount, _nsCount, typeCode);
         Push(node);
         _inStartTag = true;
+    }
+
+    /// <inheritdoc />
+    public void UseTypes(TypeRegistry types) => _types = types;
+
+    /// <inheritdoc />
+    public void Nilled()
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("The nilled property must follow StartElement directly.");
+        }
+
+        (_nilled ??= new HashSet<int>()).Add(_open[_level]);
     }
 
     /// <inheritdoc />
@@ -304,7 +320,8 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink
             _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
             _prefixes.ToArray(), _documentUri, _fragment,
-            _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()));
+            _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()),
+            _types is null && _nilled is null ? null : new TreeAnnotations(_types, _nilled));
     }
 
     private void BeginContent()
