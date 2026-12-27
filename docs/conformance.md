@@ -1559,3 +1559,18 @@ What this is and is not:
 - **No verdict changes.** Only a new class and unit tests were added; the conformance suites are untouched.
 
 Still to do for Phase 7: a public `SchemaSet` API, typed values for annotated nodes, and `xsl:import-schema`, `import schema` and `validate` wiring.
+
+## Phase 7, slice 83: the public schema API
+
+`SchemaSet` (namespace `XmlZoat`, in the Schema assembly) is the first public schema type. It is a thin, tracked surface over the checker and validator that already exist:
+
+- `SchemaSet.Compile(paths, resolver, version)` assembles schema documents; `SchemaSet.Parse(xml, version, baseUri, resolver)` compiles one document given as text. A schema that is not well-formed, breaks a component constraint or uses a construct the checker does not support raises `XmlZoatStaticException`. The error's name is in the XSD namespace and its local name is the constraint code of the first error (for example `src-resolve`), or `schema-not-supported`.
+- `Validate(XDocument)` and `Validate(string)` return a `SchemaValidationResult`: `Validity` (`Valid`, `Invalid`, or `Unknown` when the validator does not model a construct the document uses), a `Message`, and, for a valid document, `Document`, the tree with its type annotations from slice 81. A document that is not well-formed raises `XmlZoatDynamicException`.
+- A set is immutable once compiled and is validated from many threads in a unit test.
+
+Decisions:
+
+- **No file access by default.** `Compile` has no overload without a resolver, and `Parse` follows no `xs:include` or `xs:import` unless a resolver is given. A path is passed to the resolver as a `file:` URI. `xsi:schemaLocation` hints are not followed by the public API.
+- **A document is parsed with its DTD's internal subset only** (nothing external is read), the same as for schema documents.
+- **One message, no line numbers yet.** The validator reports the first violation as text; constraint codes with line and column on the validation result come later with the streaming rework.
+- **Not yet in the API:** validating an `XdmNode` or an `XmlReader`, `ValidationMode` (strict, lax, skip), typed values on the result tree, and the `XmlProcessor` entry point of `docs/design.md` Section 12, which will own a `SchemaSet` factory. These are listed here so they are not read as done.
