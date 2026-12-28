@@ -24,6 +24,16 @@ internal static class Sequences
 
         if (item is NodeItem node)
         {
+            if (ValidatedValue(node) is { } validated)
+            {
+                if (validated.Length == 1)
+                {
+                    return validated[0];
+                }
+
+                throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The typed value of the node is a sequence of " + validated.Length + " atomic values, where one is needed.");
+            }
+
             string value = node.GetStringValue();
             switch (node.NodeKind)
             {
@@ -56,6 +66,41 @@ internal static class Sequences
         throw ErrorCodes.CreateException(ErrorCodes.FOTY0012, "The item has no typed value.");
     }
 
+    /// <summary>
+    /// The typed value a validator computed for <paramref name="node"/> (XDM 1.0 §5.15): the atoms of a simple type, a list, or simple content; none for
+    /// a nilled element or empty content. Null when the node was not validated or its typed value is its untyped string value. An element with
+    /// element-only content has no typed value, which is error FOTY0012.
+    /// </summary>
+    internal static AtomicValue[]? ValidatedValue(NodeItem node)
+    {
+        if (node.Tree.Annotations is not { } annotations)
+        {
+            return null;
+        }
+
+        if (node.IsAttribute)
+        {
+            return annotations.AttributeValue(node.Index);
+        }
+
+        if (node.NodeKind != NodeKind.Element)
+        {
+            return null;
+        }
+
+        if (annotations.ElementValue(node.Index) is { } values)
+        {
+            return values;
+        }
+
+        if (annotations.IsElementOnly(node.Index))
+        {
+            throw ErrorCodes.CreateException(ErrorCodes.FOTY0012, "An element with element-only content has no typed value.");
+        }
+
+        return null;
+    }
+
     /// <summary>The cast context of a node: a QName value is read against the namespaces in scope at the node (XDM 1.0 §5.15).</summary>
     private static CastContext ContextFor(NodeItem node) =>
         node.TypeCode == TypeCodes.QName ? new CastContext(XsdVersion.Xsd11, new NodeNamespaces(node.Tree, node.AnchorNode)) : CastContext.Default;
@@ -86,7 +131,7 @@ internal static class Sequences
     }
 
     private static bool IsAtomicAnnotation(int typeCode) =>
-        typeCode != TypeCodes.Untyped && typeCode != TypeCodes.UntypedAtomic && typeCode != TypeCodes.AnyType
+        typeCode < TypeCodes.BuiltInCount && typeCode != TypeCodes.Untyped && typeCode != TypeCodes.UntypedAtomic && typeCode != TypeCodes.AnyType
         && typeCode != TypeCodes.AnySimpleType && typeCode != TypeCodes.AnyAtomicType;
 
     /// <summary>Atomizes a sequence lazily.</summary>
@@ -173,19 +218,43 @@ internal static class Sequences
     {
         private readonly SequenceIterator _source;
 
+        private AtomicValue[]? _pending;
+        private int _pendingNext;
+
         public AtomizingIterator(SequenceIterator source) => _source = source;
 
         public override bool MoveNext()
         {
-            if (!_source.MoveNext())
+            while (true)
             {
-                return false;
+                if (_pending is not null)
+                {
+                    if (_pendingNext < _pending.Length)
+                    {
+                        Current = _pending[_pendingNext++];
+                        return true;
+                    }
+
+                    _pending = null;
+                }
+
+                if (!_source.MoveNext())
+                {
+                    return false;
+                }
+
+                Item item = _source.Current;
+                if (item is NodeItem node && ValidatedValue(node) is { } values)
+                {
+                    // A validated node can have no atom or several (an empty element, a list), so it is not one-for-one.
+                    _pending = values;
+                    _pendingNext = 0;
+                    continue;
+                }
+
+                Current = Atomize(item);
+                return true;
             }
-
-            Current = Atomize(_source.Current);
-            return true;
         }
-
-        public override int KnownLength => _source.KnownLength;
     }
 }

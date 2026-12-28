@@ -114,7 +114,7 @@ internal static class InstanceValidator
         return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
     }
 
-    private sealed class Run
+    private sealed class Run : ITypedValues
     {
         private readonly CompiledSchema _schema;
         private readonly SimpleTypeValidator _simple;
@@ -134,6 +134,9 @@ internal static class InstanceValidator
         private readonly bool _annotate;
         private readonly Dictionary<XElement, int> _annotatedElements = new();
         private readonly Dictionary<XAttribute, int> _annotatedAttributes = new();
+        private readonly Dictionary<XElement, SimpleTypeDefinition> _annotatedValueTypes = new();
+        private readonly Dictionary<XElement, ContentKind> _annotatedContentKinds = new();
+        private readonly Dictionary<XAttribute, SimpleTypeDefinition> _annotatedAttributeTypes = new();
 
         public Run(CompiledSchema schema, XsdVersion version, bool annotate = false)
         {
@@ -924,7 +927,82 @@ internal static class InstanceValidator
 
         /// <summary>The tree of the validated document with its type annotations; call it after <see cref="Validate"/> returned valid.</summary>
         public NodeItem BuildAnnotatedTree(XDocument document) =>
-            AnnotatedTree.Build(document, _schema.TypeCodes.Registry, _annotatedElements, _annotatedAttributes, _annotatedNilled);
+            AnnotatedTree.Build(document, _schema.TypeCodes.Registry, _annotatedElements, _annotatedAttributes, _annotatedNilled, this);
+
+        /// <inheritdoc />
+        public AtomicValue[]? ForElement(XElement element, out bool elementOnly)
+        {
+            elementOnly = false;
+            if (_annotatedNilled.Contains(element))
+            {
+                return Array.Empty<AtomicValue>();
+            }
+
+            if (_annotatedValueTypes.TryGetValue(element, out SimpleTypeDefinition? type))
+            {
+                return TypedValueOf(type, element.Value, new ElementNamespaces(element));
+            }
+
+            if (_annotatedContentKinds.TryGetValue(element, out ContentKind kind))
+            {
+                if (kind == ContentKind.Empty)
+                {
+                    return Array.Empty<AtomicValue>();
+                }
+
+                elementOnly = true;
+            }
+
+            return null;
+        }
+
+        /// <inheritdoc />
+        public AtomicValue[]? ForAttribute(XAttribute attribute) =>
+            _annotatedAttributeTypes.TryGetValue(attribute, out SimpleTypeDefinition? type) && attribute.Parent is { } owner
+                ? TypedValueOf(type, attribute.Value, new ElementNamespaces(owner))
+                : null;
+
+        /// <summary>
+        /// The typed value of <paramref name="text"/> for <paramref name="type"/>: the value the validator derives, annotated with the type (the member type
+        /// for a union), or the items of a list. Null for xs:anySimpleType, whose typed value is the untyped text, and where the validator gives no value.
+        /// A default the schema would supply for empty content is not applied.
+        /// </summary>
+        private AtomicValue[]? TypedValueOf(SimpleTypeDefinition type, string text, INamespaceResolver namespaces)
+        {
+            if (type.Variety == TypeVariety.AnySimple)
+            {
+                return null;
+            }
+
+            ValidationResult result = _simple.Validate(type, text, namespaces);
+            if (result.Outcome != ValidationOutcome.Valid)
+            {
+                return null;
+            }
+
+            if (result.Items is { } items)
+            {
+                SimpleTypeDefinition? itemType = type;
+                while (itemType is not null && itemType.Variety == TypeVariety.List && itemType.ItemType is null)
+                {
+                    itemType = itemType.BaseType;
+                }
+
+                itemType = itemType?.ItemType;
+                var values = new AtomicValue[items.Count];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = itemType is null ? items[i] : Annotate(items[i], itemType);
+                }
+
+                return values;
+            }
+
+            return result.Value is null ? null : new[] { Annotate(result.Value, result.Member ?? type) };
+        }
+
+        private AtomicValue Annotate(AtomicValue value, SimpleTypeDefinition type) =>
+            type.Variety == TypeVariety.Atomic && _schema.TypeCodes.For(type) is AtomicType atomic ? value.WithType(atomic) : value;
 
         private readonly HashSet<XElement> _annotatedNilled = new();
 
@@ -937,6 +1015,16 @@ internal static class InstanceValidator
                 if (type is not null)
                 {
                     _annotatedElements[element] = type.Code;
+                }
+
+                SimpleTypeDefinition? contentType = simple ?? (complex is { Content: ContentKind.Simple } ? complex.SimpleContent : null);
+                if (contentType is not null)
+                {
+                    _annotatedValueTypes[element] = contentType;
+                }
+                else if (complex is { Content: ContentKind.ElementOnly or ContentKind.Empty })
+                {
+                    _annotatedContentKinds[element] = complex.Content;
                 }
 
                 if (element.Attribute(Xsi + "nil") is { } nil && nil.Value.Trim() is "true" or "1")
@@ -1503,6 +1591,7 @@ internal static class InstanceValidator
                 if (failure is null && _annotate)
                 {
                     _annotatedAttributes[attribute] = _schema.TypeCodes.For(declaration.Type).Code;
+                    _annotatedAttributeTypes[attribute] = declaration.Type;
                 }
 
                 return failure;
@@ -1635,6 +1724,7 @@ internal static class InstanceValidator
                 if (_annotate)
                 {
                     _annotatedAttributes[a] = _schema.TypeCodes.For(use.Declaration.Type).Code;
+                    _annotatedAttributeTypes[a] = use.Declaration.Type;
                 }
 
                 ValidationResult? failure = CheckValue(use.Declaration.Type, a.Value, new ElementNamespaces(element), use.Fixed, element)

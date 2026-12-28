@@ -61,6 +61,18 @@ internal static class TreeReplay
                         annotationSink.Nilled();
                     }
 
+                    if (annotationSink is not null && tree.Annotations is { } annotated)
+                    {
+                        if (annotated.ElementValue(i) is { } elementValue)
+                        {
+                            annotationSink.TypedValue(elementValue);
+                        }
+                        else if (annotated.IsElementOnly(i))
+                        {
+                            annotationSink.ElementOnlyContent();
+                        }
+                    }
+
                     if (inheritNamespaces && i == start)
                     {
                         EmitInheritedNamespaces(tree, i, sink);
@@ -81,6 +93,10 @@ internal static class TreeReplay
                     for (int a = atts.First; a < atts.End; a++)
                     {
                         sink.Attribute(tree.AttName[a], tree.Prefixes[tree.AttPrefix[a]], tree.AttValue[a], tree.AttType[a]);
+                        if (annotationSink is not null && tree.Annotations?.AttributeValue(a) is { } attributeValue)
+                        {
+                            annotationSink.AttributeTypedValue(attributeValue);
+                        }
                     }
 
                     if (open == depths.Length)

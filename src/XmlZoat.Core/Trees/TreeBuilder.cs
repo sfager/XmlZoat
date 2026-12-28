@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Events;
+using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Types;
 
@@ -53,6 +54,9 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
 
     private TypeRegistry? _types;
     private HashSet<int>? _nilled;
+    private Dictionary<int, AtomicValue[]>? _elementValues;
+    private Dictionary<int, AtomicValue[]>? _attributeValues;
+    private HashSet<int>? _elementOnly;
     private Dictionary<string, UnparsedEntityInfo>? _entities;
     private Dictionary<string, NotationInfo>? _notations;
     private string? _documentUri;
@@ -152,6 +156,39 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
         }
 
         (_nilled ??= new HashSet<int>()).Add(_open[_level]);
+    }
+
+    /// <inheritdoc />
+    public void TypedValue(AtomicValue[] values)
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("The typed value must follow StartElement directly.");
+        }
+
+        (_elementValues ??= new Dictionary<int, AtomicValue[]>())[_open[_level]] = values;
+    }
+
+    /// <inheritdoc />
+    public void ElementOnlyContent()
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("Element-only content must be marked directly after StartElement.");
+        }
+
+        (_elementOnly ??= new HashSet<int>()).Add(_open[_level]);
+    }
+
+    /// <inheritdoc />
+    public void AttributeTypedValue(AtomicValue[] values)
+    {
+        if (_attCount == 0)
+        {
+            throw new InvalidOperationException("There is no attribute to give a typed value.");
+        }
+
+        (_attributeValues ??= new Dictionary<int, AtomicValue[]>())[_attCount - 1] = values;
     }
 
     /// <inheritdoc />
@@ -321,7 +358,9 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
             _prefixes.ToArray(), _documentUri, _fragment,
             _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()),
-            _types is null && _nilled is null ? null : new TreeAnnotations(_types, _nilled));
+            _types is null && _nilled is null && _elementValues is null && _attributeValues is null && _elementOnly is null
+                ? null
+                : new TreeAnnotations(_types, _nilled, _elementValues, _attributeValues, _elementOnly));
     }
 
     private void BeginContent()

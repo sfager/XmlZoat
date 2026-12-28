@@ -1,3 +1,4 @@
+using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
 
 namespace XmlZoat.Core.Events;
@@ -17,4 +18,17 @@ internal interface IXdmAnnotationSink
 
     /// <summary>Marks the element just started as nilled. Called after <see cref="IXdmEventSink.StartElement"/> and before any content.</summary>
     void Nilled();
+
+    /// <summary>
+    /// Gives the typed value (XDM 1.0 §5.15) of the element just started: the atoms of its simple type or simple content, in order, none for a
+    /// nilled element or one with empty content. Called after <see cref="IXdmEventSink.StartElement"/> and before any content. An element
+    /// that is given no typed value atomizes as its string value, untyped, unless <see cref="ElementOnlyContent"/> was called.
+    /// </summary>
+    void TypedValue(AtomicValue[] values);
+
+    /// <summary>Marks the element just started as having element-only content, which has no typed value (XDM 1.0 §5.15; error FOTY0012). Called in the same place as <see cref="TypedValue"/>.</summary>
+    void ElementOnlyContent();
+
+    /// <summary>Gives the typed value of the attribute just added with <see cref="IXdmEventSink.Attribute"/>.</summary>
+    void AttributeTypedValue(AtomicValue[] values);
 }

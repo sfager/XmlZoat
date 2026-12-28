@@ -1,20 +1,32 @@
 using System.Collections.Generic;
+using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
 
 namespace XmlZoat.Core.Trees;
 
 /// <summary>
 /// The schema annotations of a validated tree that its arrays do not hold: the registry that resolves the type codes of its nodes, and the
-/// elements that are nilled. Most trees have none, so a tree without annotations holds a null reference instead of this object.
+/// elements that are nilled, and the typed values the validator computed. Most trees have none, so a tree without annotations holds a null reference instead of this object.
 /// </summary>
 internal sealed class TreeAnnotations
 {
     private readonly HashSet<int>? _nilled;
+    private readonly Dictionary<int, AtomicValue[]>? _elementValues;
+    private readonly Dictionary<int, AtomicValue[]>? _attributeValues;
+    private readonly HashSet<int>? _elementOnly;
 
-    public TreeAnnotations(TypeRegistry? types, HashSet<int>? nilled)
+    public TreeAnnotations(
+        TypeRegistry? types,
+        HashSet<int>? nilled,
+        Dictionary<int, AtomicValue[]>? elementValues = null,
+        Dictionary<int, AtomicValue[]>? attributeValues = null,
+        HashSet<int>? elementOnly = null)
     {
         Types = types;
         _nilled = nilled;
+        _elementValues = elementValues;
+        _attributeValues = attributeValues;
+        _elementOnly = elementOnly;
     }
 
     /// <summary>The registry the type codes of the tree come from, or null when they are all built-in codes.</summary>
@@ -22,4 +34,13 @@ internal sealed class TreeAnnotations
 
     /// <summary>Whether the element <paramref name="node"/> is nilled.</summary>
     public bool IsNilled(int node) => _nilled is not null && _nilled.Contains(node);
+
+    /// <summary>The typed value computed for the element <paramref name="node"/>, or null when it has none (it then atomizes as untyped text).</summary>
+    public AtomicValue[]? ElementValue(int node) => _elementValues is not null && _elementValues.TryGetValue(node, out AtomicValue[]? values) ? values : null;
+
+    /// <summary>The typed value computed for the attribute <paramref name="attribute"/> (an index into the attribute arrays), or null when it has none.</summary>
+    public AtomicValue[]? AttributeValue(int attribute) => _attributeValues is not null && _attributeValues.TryGetValue(attribute, out AtomicValue[]? values) ? values : null;
+
+    /// <summary>Whether the element <paramref name="node"/> has element-only content, so no typed value.</summary>
+    public bool IsElementOnly(int node) => _elementOnly is not null && _elementOnly.Contains(node);
 }

@@ -26,13 +26,17 @@ internal enum ValidationOutcome
 /// <summary>The result of validating a lexical value against a simple type.</summary>
 internal readonly struct ValidationResult
 {
-    public ValidationResult(ValidationOutcome outcome, string? message = null, AtomicValue? value = null, IReadOnlyList<AtomicValue>? items = null)
+    public ValidationResult(ValidationOutcome outcome, string? message = null, AtomicValue? value = null, IReadOnlyList<AtomicValue>? items = null, SimpleTypeDefinition? member = null)
     {
         Outcome = outcome;
         Message = message;
         Value = value;
         Items = items;
+        Member = member;
     }
+
+    /// <summary>For a value of a union type, the member type the value was valid against (the innermost one, when a member is itself a union); otherwise null.</summary>
+    public SimpleTypeDefinition? Member { get; }
 
     public ValidationOutcome Outcome { get; }
 
@@ -675,7 +679,7 @@ internal sealed class SimpleTypeValidator
             }
         }
 
-        return chosen;
+        return chosen.Member is null ? new ValidationResult(chosen.Outcome, chosen.Message, chosen.Value, chosen.Items, member) : chosen;
     }
 
     /// <summary>Evaluates the <c>xs:assertion</c> facets of one step with <c>$value</c> bound (XSD 1.1 Part 2 §4.3.13); a null value or an engine gap leaves the result unknown.</summary>

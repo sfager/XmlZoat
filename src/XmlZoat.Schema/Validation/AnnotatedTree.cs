@@ -23,6 +23,16 @@ internal sealed class AnnotatedValidation
     public NodeItem? Document { get; }
 }
 
+/// <summary>The typed values the validator computed for the nodes of a validated document (XDM 1.0 §5.15).</summary>
+internal interface ITypedValues
+{
+    /// <summary>The typed value of <paramref name="element"/>: its atoms, none for a nilled element or empty content; null when it atomizes as untyped text. <paramref name="elementOnly"/> is set for element-only content, which has no typed value.</summary>
+    AtomicValue[]? ForElement(XElement element, out bool elementOnly);
+
+    /// <summary>The typed value of <paramref name="attribute"/>, or null when it atomizes as untyped text.</summary>
+    AtomicValue[]? ForAttribute(XAttribute attribute);
+}
+
 /// <summary>
 /// Builds the tree of a validated document with the type annotations the validator assigned. An element carries the code of its type
 /// (xs:anyType when the validator did not assess it), an attribute the code of its simple type (xs:untypedAtomic when it was not assessed),
@@ -35,7 +45,8 @@ internal static class AnnotatedTree
         TypeRegistry types,
         IReadOnlyDictionary<XElement, int> elementCodes,
         IReadOnlyDictionary<XAttribute, int> attributeCodes,
-        ISet<XElement> nilled)
+        ISet<XElement> nilled,
+        ITypedValues? typedValues = null)
     {
         var builder = new TreeBuilder(fragment: false, baseUri: string.IsNullOrEmpty(document.BaseUri) ? null : document.BaseUri);
         builder.UseTypes(types);
@@ -61,7 +72,7 @@ internal static class AnnotatedTree
             switch (next)
             {
                 case XElement element:
-                    StartElement(builder, element, elementCodes, attributeCodes, nilled);
+                    StartElement(builder, element, elementCodes, attributeCodes, nilled, typedValues);
                     current = element;
                     next = element.FirstNode;
                     continue;
@@ -84,7 +95,7 @@ internal static class AnnotatedTree
     }
 
     private static void StartElement(
-        TreeBuilder builder, XElement element, IReadOnlyDictionary<XElement, int> elementCodes, IReadOnlyDictionary<XAttribute, int> attributeCodes, ISet<XElement> nilled)
+        TreeBuilder builder, XElement element, IReadOnlyDictionary<XElement, int> elementCodes, IReadOnlyDictionary<XAttribute, int> attributeCodes, ISet<XElement> nilled, ITypedValues? typedValues)
     {
         string prefix = element.GetPrefixOfNamespace(element.Name.Namespace) ?? string.Empty;
         int code = elementCodes.TryGetValue(element, out int known) ? known : TypeCodes.AnyType;
@@ -92,6 +103,18 @@ internal static class AnnotatedTree
         if (nilled.Contains(element))
         {
             builder.Nilled();
+        }
+
+        if (typedValues is not null)
+        {
+            if (typedValues.ForElement(element, out bool elementOnly) is { } elementValue)
+            {
+                builder.TypedValue(elementValue);
+            }
+            else if (elementOnly)
+            {
+                builder.ElementOnlyContent();
+            }
         }
 
         foreach (XAttribute a in element.Attributes())
@@ -112,6 +135,10 @@ internal static class AnnotatedTree
             string attributePrefix = a.Name.Namespace == XNamespace.None ? string.Empty : element.GetPrefixOfNamespace(a.Name.Namespace) ?? string.Empty;
             int attributeCode = attributeCodes.TryGetValue(a, out int typed) ? typed : TypeCodes.UntypedAtomic;
             builder.Attribute(NamePool.Shared.Allocate(a.Name.NamespaceName, a.Name.LocalName), attributePrefix, a.Value, attributeCode);
+            if (typedValues?.ForAttribute(a) is { } attributeValue)
+            {
+                builder.AttributeTypedValue(attributeValue);
+            }
         }
     }
 }
