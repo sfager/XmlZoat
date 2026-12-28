@@ -376,6 +376,20 @@ internal sealed class StaticContext : INamespaceResolver
     public int ResolveUnprefixedName(LexicalName name, AstNode at) =>
         NamePool.Shared.Allocate(name.HasPrefix ? ResolvePrefix(name.Prefix, at) : string.Empty, name.Local);
 
+    /// <summary>The user-defined type named <paramref name="local"/> in <paramref name="namespaceUri"/> in the imported schemas, or null.</summary>
+    public SchemaType? FindImportedType(string namespaceUri, string local)
+    {
+        foreach (IImportedSchema schema in ImportedSchemas)
+        {
+            if (schema.FindType(namespaceUri, local) is { } type)
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Resolves an atomic type name for <c>cast</c>, <c>instance of</c> and the like (XPath 2.0 §3.10.2).</summary>
     public AtomicType ResolveAtomicType(LexicalName name, AstNode at)
     {
@@ -383,6 +397,11 @@ internal sealed class StaticContext : INamespaceResolver
         if (uri == NamespaceUris.Xs && BuiltInTypes.TryGetByLocalName(name.Local, out SchemaType? type) && type is AtomicType atomic)
         {
             return atomic;
+        }
+
+        if (FindImportedType(uri, name.Local) is AtomicType imported)
+        {
+            return imported;
         }
 
         throw StaticError(ErrorCodes.XPST0051, "'" + name + "' is not an atomic type in the in-scope schema types.", at);
