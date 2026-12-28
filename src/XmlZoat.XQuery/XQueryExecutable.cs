@@ -55,6 +55,11 @@ public sealed class XQueryExecutable
             context.DeclareNamespace(binding.Key, binding.Value);
         }
 
+        if (options.Schemas.Count > 0)
+        {
+            context.SchemaProvider = new SchemaSetProvider(options.Schemas);
+        }
+
         if (options.ModuleResolver is { } modules)
         {
             context.ModuleResolver = new ModuleResolverAdapter(modules);

@@ -34,6 +34,13 @@ public sealed class SchemaSet
         _version = version;
     }
 
+    internal CompiledSchema Compiled => _schema;
+
+    internal XsdVersion Xsd => _version;
+
+    /// <summary>The namespaces the set has element, attribute or type declarations in; the empty string stands for no namespace.</summary>
+    public IReadOnlyCollection<string> TargetNamespaces => _schema.TargetNamespaces;
+
     /// <summary>The version of XML Schema whose rules this set applies.</summary>
     public SchemaVersion Version => _version == XsdVersion.Xsd10 ? SchemaVersion.Xsd10 : SchemaVersion.Xsd11;
 

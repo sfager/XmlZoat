@@ -136,12 +136,24 @@ internal sealed class NodeItemType : ItemType
     private bool TypeMatches(NodeItem node)
     {
         int code = node.TypeCode;
-        if (code < 0 || code >= TypeCodes.BuiltInCount)
+        if (code < 0)
         {
             return false;
         }
 
-        SchemaType actual = BuiltInTypes.Get(code);
+        // A validated tree names the types of its own schema in its registry; the others are built-in.
+        SchemaType? actual = code < TypeCodes.BuiltInCount ? BuiltInTypes.Get(code) : node.Tree.Types?.Get(code);
+        if (actual is null)
+        {
+            return false;
+        }
+
+        // A nilled element matches element(E, T) only when the type name ends with ? (XPath 2.0 §2.5.4.2, XDM 1.0 §5.9 nilled).
+        if (!_nillable && node.NodeKind == NodeKind.Element && node.Tree.IsNilled(node.Index))
+        {
+            return false;
+        }
+
         return actual.IsSameOrDerivedFrom(_type!);
     }
 

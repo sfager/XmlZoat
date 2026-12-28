@@ -17,3 +17,4 @@ XmlZoat.SchemaValidity.Valid = 0 -> XmlZoat.SchemaValidity
 XmlZoat.SchemaVersion
 XmlZoat.SchemaVersion.Xsd10 = 0 -> XmlZoat.SchemaVersion
 XmlZoat.SchemaVersion.Xsd11 = 1 -> XmlZoat.SchemaVersion
+XmlZoat.SchemaSet.TargetNamespaces.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

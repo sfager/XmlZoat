@@ -6,13 +6,13 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15307 | 25 | 25 | 2026-12-14 |
-| QT3 | `XQ10` | 21505 | 489 | 489 | 2026-12-14 |
-| XSLT test suite | XSLT 2.0 | 5532 | 766 | 766 | 2026-12-18 |
-| XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-16 |
-| W3C XML Schema | 1.0 | 38857 | 553 | 553 | 2026-12-18 |
-| W3C XML Schema | 1.1 | 40470 | 1144 | 1144 | 2026-12-18 |
-| W3C XInclude | All | 167 | 5 | 5 | 2026-12-18 |
+| QT3 | `XP20` | 15315 | 17 | 17 | 2026-12-27 |
+| QT3 | `XQ10` | 21721 | 273 | 273 | 2026-12-27 |
+| XSLT test suite | XSLT 2.0 | 5531 | 767 | 767 | 2026-12-27 |
+| XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-27 |
+| W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
+| W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
+| W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
 ## Implementation-defined choices
@@ -1586,3 +1586,23 @@ A validated tree now holds the typed value (XDM 1.0 §5.15) of its elements and 
 - **Cost.** The value is derived by validating the text a second time when the annotated tree is built, so annotated validation is slower than plain validation. Plain validation is unchanged.
 
 Not in the slice: a default or fixed value the schema would supply for empty content is not applied (the node keeps its untyped text), values of list items whose item type is a union are not annotated with a member type, and `is-id` / `is-idrefs` are still read from the type chain. The mapping to typed values follows my reading of XDM, not the specification text.
+
+## Phase 7, slice 85: `import schema` and `validate` in XQuery
+
+The first slice where a schema reaches an evaluator.
+
+- **Import.** The compiler sits below the schema processor, so it knows schemas through two internal interfaces (`ISchemaProvider`, `IImportedSchema`, in `XmlZoat.Expressions.Compilation`). `import schema` asks the provider for the schemas that serve the namespace, binds the prefix or the default element namespace the import names, and keeps the schemas for `validate`. Without a provider it is `XQST0009` as before; a namespace no schema serves is `XQST0059`; two imports of one namespace are `XQST0058`; a prefix bound to the empty namespace is `XQST0057`. The prefix and default-namespace rules are those of a module import. These error codes were not read from the specification.
+- **The host supplies the schemas.** `XQueryOptions.Schemas` (public) takes `SchemaSet`s; a location hint is not read, so only supplied sets can be imported. `SchemaSet.TargetNamespaces` says which namespaces a set serves. The conformance harness compiles the `<schema>` elements of a test's environment and supplies them.
+- **`validate`.** The operand must be one element or document node (`XQTY0030`); a document node needs exactly one element child and no text children (`XQDY0061`). An imported schema with a top-level declaration for the element validates it, through the validating stage of slice 82, and the result is a new node carrying the types and typed values of slices 81 and 84; an invalid node is `XQDY0027`. With no declaration, `strict` is `XQDY0084`, and `lax` gives a copy as before (the copy is not annotated `xs:anyType`, and the children of an undeclared element are not validated: a difference from `lax`).
+- **Validated sources.** A `<source validation="strict|lax">` of a QT3 environment is replaced by the validated document when a schema of the environment can assess it, so typed paths are reached by `fn:data`, comparisons and `element(E, T)`. A source that no schema can assess stays as read.
+- **`element(E, T)`.** A node of a validated tree is matched against its own registry's types, so a node of a user-defined type no longer falls into the built-in table, and a nilled element matches `element(E, T)` only when the type name ends in `?` (fn-nilled-44 and 45 depend on it).
+
+Results: QT3 `XQ10` passes 21,721 of 21,994 (+216), and `XP20` 15,315 of 15,332 (+8), with no test that passed before failing. `tests/expected-failures.txt` lost the 224 tests that now pass, and the 199 `XQ10` entries that still fail say what they need.
+
+What still fails, from the harness messages:
+
+- **User-defined types by name** in `cast as`, `instance of`, `treat as`, constructor functions and sequence types (`XPST0051`, `XPST0008`): the static context only knows the built-in types. This is the next slice.
+- **`schema-element()` and `schema-attribute()`** (`XPST0008`): the static context has no element or attribute declarations.
+- **`fn:id`, `fn:idref` and `is-id`** on validated trees (33 `fn-id` and `fn-idref` entries): not wired to the annotations yet.
+- **Static errors about schema components** (`XQST0036` and the like) come out as `XPST0008` or `XPST0051` for the same reason, and `misc-CombinedErrorCodes/XQST0058` expects the duplicate import to be found before the missing schema (`XQST0059`).
+- **XSLT is not wired**: `xsl:import-schema` and `validation=` are still unsupported, and the XSLT 2.0 entries are unchanged.

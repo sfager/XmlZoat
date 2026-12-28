@@ -122,6 +122,66 @@ internal sealed partial class XPathCompiler
         return ReferenceEquals(owner, this) ? index < _globalVisible : owner is not null && _importedModules.Contains(owner);
     }
 
+    /// <summary>
+    /// <c>import schema</c> (XQuery 1.0 §4.13): asks the host's schema provider for the schemas that serve the namespace, binds the prefix or the
+    /// default element namespace the import names, and makes the schemas available to <c>validate</c>.
+    /// </summary>
+    private void ImportSchema(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> seen, HashSet<string> importedSchemaNamespaces)
+    {
+        if (import.Prefix is { } prefix)
+        {
+            if (import.Uri.Length == 0)
+            {
+                throw _context.StaticError(ErrorCodes.XQST0057, "A schema import cannot bind the prefix '" + prefix + "' to the empty namespace.", import);
+            }
+
+            if (prefix is "xml" or "xmlns")
+            {
+                throw _context.StaticError(ErrorCodes.XQST0070, "The prefix '" + prefix + "' cannot be bound by a schema import.", import);
+            }
+
+            if (!prefixes.Add(prefix))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0033, "The prefix '" + prefix + "' is declared twice in the prolog.", import);
+            }
+
+            _context.DeclareNamespace(prefix, import.Uri);
+        }
+        else if (import.DefaultElementNamespace)
+        {
+            if (!seen.Add("default-element"))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0066, "The default element namespace is declared twice.", import);
+            }
+
+            _context.DefaultElementNamespace = import.Uri;
+        }
+
+        if (!importedSchemaNamespaces.Add(import.Uri))
+        {
+            throw _context.StaticError(ErrorCodes.XQST0058, "More than one schema import names the namespace '" + import.Uri + "'.", import);
+        }
+
+        if (_context.SchemaProvider is not { } provider)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0009, "Schema import is not supported: the host gave no schemas.", import);
+        }
+
+        IReadOnlyList<IImportedSchema> schemas = provider.Import(import.Uri, import.Locations, _context.BaseUri);
+        if (schemas.Count == 0)
+        {
+            throw _context.StaticError(ErrorCodes.XQST0059, "No schema was found for the namespace '" + import.Uri + "'.", import);
+        }
+
+        foreach (IImportedSchema schema in schemas)
+        {
+            if (!_context.ImportedSchemas.Contains(schema))
+            {
+                _context.ImportedSchemas.Add(schema);
+            }
+        }
+    }
+
     /// <summary><c>import module</c> (XQuery 1.0 §4.12): loads each library module that serves the namespace and makes its functions and variables visible.</summary>
     private void ImportModule(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> importedNamespaces)
     {
@@ -222,6 +282,7 @@ internal sealed partial class XPathCompiler
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var signatures = new HashSet<string>(StringComparer.Ordinal);
         var importedNamespaces = new HashSet<string>(StringComparer.Ordinal);
+        var importedSchemaNamespaces = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (PrologDeclNode d in module.Declarations)
         {
@@ -283,8 +344,8 @@ internal sealed partial class XPathCompiler
                         break;
                     }
 
-                    // Schema import arrives with Phases 7 and 8.
-                    throw _context.StaticError(ErrorCodes.XQST0009, "Schema import is not supported yet.", d);
+                    ImportSchema(import, prefixes, seen, importedSchemaNamespaces);
+                    break;
 
                 case OptionDeclNode o:
                     if (!o.Name.HasPrefix)

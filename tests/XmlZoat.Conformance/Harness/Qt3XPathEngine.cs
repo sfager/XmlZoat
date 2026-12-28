@@ -298,6 +298,8 @@ public sealed class Qt3XPathEngine : ITestEngine
         private string? _defaultCollation;
         private NodeItem? _contextItem;
         private readonly Dictionary<string, List<string>> _modules = new(StringComparer.Ordinal);
+        private readonly List<SchemaSet> _schemas = new();
+        private readonly Dictionary<string, string> _validation = new(StringComparer.Ordinal);
 
         public Setup(ConformanceTestCase testCase)
         {
@@ -348,14 +350,33 @@ public sealed class Qt3XPathEngine : ITestEngine
 
                         break;
 
+                    case "schema":
+                        // A schema of the environment is one the query can import; one that does not compile is left out, so the import fails.
+                        string schemaPath = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
+                        try
+                        {
+                            _schemas.Add(SchemaSet.Compile(new[] { schemaPath }, new FileSystemResourceResolver(Path.GetDirectoryName(schemaPath)!), SchemaVersion.Xsd11));
+                        }
+                        catch (XmlZoatException)
+                        {
+                        }
+
+                        break;
+
                     case "source":
                         string path = Path.GetFullPath(Path.Combine(directory, (string?)e.Attribute("file") ?? string.Empty));
                         string documentUri = AbsoluteUri((string?)e.Attribute("uri"), path);
                         _documents[documentUri] = path;
+                        string? validation = (string?)e.Attribute("validation");
+                        if (validation is "strict" or "lax")
+                        {
+                            _validation[documentUri] = validation;
+                        }
+
                         string role = (string?)e.Attribute("role") ?? string.Empty;
                         if (role == ".")
                         {
-                            _contextItem = NodeItem.Root(Load(path, documentUri));
+                            _contextItem = Validated(NodeItem.Root(Load(path, documentUri)), documentUri);
                         }
                         else if (role.StartsWith("$", StringComparison.Ordinal))
                         {
@@ -418,6 +439,9 @@ public sealed class Qt3XPathEngine : ITestEngine
                 context.DefaultCollation = collation;
             }
 
+            // The processor is schema-aware: with no schema in the environment an import fails with XQST0059, not XQST0009.
+            context.SchemaProvider = new SchemaSetProvider(_schemas);
+
             var resolver = new CatalogResolver(_documents, _collections);
             context.ResourceResolver = resolver;
             context.CollectionResolver = resolver;
@@ -429,7 +453,7 @@ public sealed class Qt3XPathEngine : ITestEngine
         {
             foreach (KeyValuePair<string, string> v in _sourceVariables)
             {
-                yield return new KeyValuePair<string, Item[]>(v.Key, new Item[] { NodeItem.Root(Load(_documents[v.Value], v.Value)) });
+                yield return new KeyValuePair<string, Item[]>(v.Key, new Item[] { Validated(NodeItem.Root(Load(_documents[v.Value], v.Value)), v.Value) });
             }
 
             foreach (XElement p in _params)
@@ -442,6 +466,25 @@ public sealed class Qt3XPathEngine : ITestEngine
                 yield return new KeyValuePair<string, Item[]>(name, compiled.Evaluate(compiled.CreateDynamicContext()));
             }
 
+        }
+
+        /// <summary>A source the environment asks to have validated is replaced by the validated document; if no schema of the environment can assess it, it is kept as read.</summary>
+        private NodeItem Validated(NodeItem document, string documentUri)
+        {
+            if (!_validation.ContainsKey(documentUri))
+            {
+                return document;
+            }
+
+            foreach (SchemaSet set in _schemas)
+            {
+                if (new ImportedSchema(set).Validate(document) is { } validated)
+                {
+                    return validated;
+                }
+            }
+
+            return document;
         }
 
         private static XmlZoat.Core.Trees.TinyTree Load(string path, string baseUri)

@@ -203,6 +203,12 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Finds library modules for <c>import module</c>; if null, location hints are read through <see cref="ResourceResolver"/>.</summary>
     public IModuleResolver? ModuleResolver { get; set; }
 
+    /// <summary>Finds the schemas for <c>import schema</c>; if null, a schema import is not supported (XQST0009).</summary>
+    public ISchemaProvider? SchemaProvider { get; set; }
+
+    /// <summary>The schemas the module has imported so far, in the order of the imports; <c>validate</c> assesses a node against them.</summary>
+    public List<IImportedSchema> ImportedSchemas { get; private set; } = new();
+
     /// <summary>The resolver given to each dynamic context created from this static context.</summary>
     public IResourceResolver? ResourceResolver { get; set; }
 
@@ -270,6 +276,7 @@ internal sealed class StaticContext : INamespaceResolver
         copy._namespaces = new Dictionary<string, string>(_namespaces, StringComparer.Ordinal);
         copy._externals = keepExternals ? new List<ExternalVariable>(_externals) : new List<ExternalVariable>();
         copy.Functions = new FunctionLibrary(Functions);
+        copy.ImportedSchemas = new List<IImportedSchema>();
         return copy;
     }
 

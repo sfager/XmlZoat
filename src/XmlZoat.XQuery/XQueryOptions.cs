@@ -59,6 +59,13 @@ public sealed class XQueryOptions
     /// </summary>
     public XIncludeOptions? XInclude { get; set; }
 
+    /// <summary>
+    /// The schemas an <c>import schema</c> declaration can import (XQuery 1.0 §4.13): one that names a namespace the set has components in takes it,
+    /// and a location hint is not read. With none, a schema import is a static error (XQST0009), and one that names a namespace no set serves is XQST0059.
+    /// <c>validate</c> assesses a node against the imported sets.
+    /// </summary>
+    public IList<SchemaSet> Schemas { get; } = new List<SchemaSet>();
+
     /// <summary>Supplies the documents of <c>fn:collection</c>. If null, there are no collections.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }
 }
