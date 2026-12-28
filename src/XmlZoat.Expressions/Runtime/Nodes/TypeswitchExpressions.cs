@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
+using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Types;
 
 namespace XmlZoat.Expressions.Runtime.Nodes;
@@ -111,11 +113,13 @@ internal sealed class ValidateExpression : Expression
 {
     private readonly Expression _operand;
     private readonly bool _strict;
+    private readonly IReadOnlyList<IImportedSchema> _schemas;
 
-    public ValidateExpression(Expression operand, bool strict)
+    public ValidateExpression(Expression operand, bool strict, IReadOnlyList<IImportedSchema> schemas)
     {
         _operand = operand;
         _strict = strict;
+        _schemas = schemas;
     }
 
     public override SequenceType StaticType => new(ItemType.AnyNode, allowsZero: false, allowsMany: false);
@@ -132,9 +136,40 @@ internal sealed class ValidateExpression : Expression
             throw ErrorCodes.CreateException(ErrorCodes.XQTY0030, "The operand of validate must be exactly one element or document node.");
         }
 
+        if (node.NodeKind == NodeKind.Document)
+        {
+            // A document node must have exactly one element child and no text children (XQuery 1.0 §3.13).
+            int elements = 0;
+            foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
+            {
+                if (child.NodeKind == NodeKind.Element)
+                {
+                    elements++;
+                }
+                else if (child.NodeKind == NodeKind.Text)
+                {
+                    elements = -1;
+                    break;
+                }
+            }
+
+            if (elements != 1)
+            {
+                throw ErrorCodes.CreateException(ErrorCodes.XQDY0061, "The operand of validate is a document node that does not have exactly one element child and no text children.");
+            }
+        }
+
+        foreach (IImportedSchema schema in _schemas)
+        {
+            if (schema.Validate(node) is { } validated)
+            {
+                return validated;
+            }
+        }
+
         if (_strict)
         {
-            throw ErrorCodes.CreateException(ErrorCodes.XQDY0084, "There is no top-level element declaration to validate against: no schema is available.");
+            throw ErrorCodes.CreateException(ErrorCodes.XQDY0084, "There is no top-level element declaration to validate against in the imported schemas.");
         }
 
         var builder = new TreeBuilder(fragment: true, null);

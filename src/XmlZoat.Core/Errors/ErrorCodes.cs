@@ -121,6 +121,12 @@ internal static class ErrorCodes
     /// <summary>Module import is not supported by this build (XQuery 1.0 §4.14).</summary>
     public static readonly XdmQName XQST0016 = Err("XQST0016");
 
+    /// <summary>A schema import binds a prefix to the empty namespace (XQuery 1.0 §4.13).</summary>
+    public static readonly XdmQName XQST0057 = Err("XQST0057");
+
+    /// <summary>More than one schema import in a prolog names the same target namespace (XQuery 1.0 §4.13).</summary>
+    public static readonly XdmQName XQST0058 = Err("XQST0058");
+
     /// <summary>More than one module import in a prolog names the same target namespace (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0047 = Err("XQST0047");
 
@@ -183,6 +189,9 @@ internal static class ErrorCodes
 
     /// <summary>Strict validation found no top-level element declaration, or the node is not valid (XQuery 1.0 §3.14).</summary>
     public static readonly XdmQName XQDY0084 = Err("XQDY0084");
+
+    /// <summary>The operand of <c>validate</c> is a document node that does not have exactly one element child and no text children (XQuery 1.0 §3.13).</summary>
+    public static readonly XdmQName XQDY0061 = Err("XQDY0061");
 
     /// <summary>The validated node is not valid against its schema (XQuery 1.0 §3.14).</summary>
     public static readonly XdmQName XQDY0027 = Err("XQDY0027");

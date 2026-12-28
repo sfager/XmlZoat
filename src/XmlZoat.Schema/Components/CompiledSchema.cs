@@ -62,4 +62,22 @@ internal sealed class CompiledSchema
 
     /// <summary>The expanded-name key used by every symbol table: <c>{namespace}local</c>.</summary>
     public static string Key(string ns, string local) => "{" + ns + "}" + local;
+
+    /// <summary>The namespaces the schema has element, attribute or type declarations in; the empty string stands for no namespace.</summary>
+    public IReadOnlyCollection<string> TargetNamespaces
+    {
+        get
+        {
+            var namespaces = new HashSet<string>(StringComparer.Ordinal);
+            foreach (IEnumerable<string> keys in new IEnumerable<string>[] { _elements.Keys, _attributes.Keys, _simpleTypes.Keys, _complexTypes.Keys })
+            {
+                foreach (string key in keys)
+                {
+                    namespaces.Add(key.Substring(1, key.IndexOf('}') - 1));
+                }
+            }
+
+            return namespaces;
+        }
+    }
 }
