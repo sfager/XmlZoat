@@ -1,4 +1,5 @@
 using System.Numerics;
+using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 
 namespace XmlZoat.Core.Types;
@@ -121,6 +122,16 @@ internal sealed class ListSchemaType : SchemaType
     public AtomicType ItemType { get; }
 }
 
+/// <summary>
+/// The constraints a user-defined atomic type adds to its base type (its facets, which only a schema processor can check). A value cast to the type
+/// must be accepted by it (F&amp;O 1.0 §17.1.1: a cast to a derived type checks the facets of the derivation).
+/// </summary>
+internal interface IAtomicRestriction
+{
+    /// <summary>Whether <paramref name="value"/>, already cast to the primitive type the type derives from, satisfies the type's facets.</summary>
+    bool Accepts(AtomicValue value);
+}
+
 /// <summary>The lexical and value constraints a built-in derived atomic type adds to its base type.</summary>
 internal enum BuiltInConstraint : byte
 {
@@ -177,6 +188,9 @@ internal sealed class AtomicType : SchemaType
 
     /// <summary>The <c>whiteSpace</c> facet applied before lexical parsing.</summary>
     public WhitespaceFacet Whitespace { get; }
+
+    /// <summary>The facets of a user-defined type, checked when a value is cast to it; null for a built-in type and for one with no facets of its own.</summary>
+    public IAtomicRestriction? Restriction { get; set; }
 
     /// <summary>Whether no value can have this type annotation (<c>xs:anyAtomicType</c>, <c>xs:NOTATION</c>).</summary>
     public bool IsAbstract { get; }

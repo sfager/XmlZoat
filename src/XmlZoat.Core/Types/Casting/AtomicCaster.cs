@@ -270,7 +270,7 @@ internal static class AtomicCaster
         failure = default;
         for (AtomicType? t = target; t is not null && !ReferenceEquals(t, target.CastPrimitive); t = t.BaseType as AtomicType)
         {
-            if (!SatisfiesBuiltInConstraint(value, t))
+            if (!SatisfiesBuiltInConstraint(value, t) || (t.Restriction is { } restriction && !restriction.Accepts(value)))
             {
                 failure = new CastFailure(ErrorCodes.FORG0001, "'" + value.GetStringValue() + "' is not a valid value of " + target.DisplayName + ".");
                 return false;

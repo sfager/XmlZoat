@@ -3,6 +3,7 @@ using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
 using XmlZoat.Core.Types;
+using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Runtime;
 
 namespace XmlZoat.Expressions.Types;
@@ -71,6 +72,7 @@ internal sealed class NodeItemType : ItemType
     private readonly SchemaType? _type;
     private readonly bool _nillable;
     private readonly NodeItemType? _documentElementTest;
+    private readonly ISchemaNodeTest? _schemaTest;
 
     /// <param name="kind">The node kind, or null for <c>node()</c>.</param>
     /// <param name="nameCode">The required name code, or -1 for any name.</param>
@@ -78,8 +80,10 @@ internal sealed class NodeItemType : ItemType
     /// <param name="type">The required type annotation, or null (schema-aware element and attribute tests).</param>
     /// <param name="nillable">Whether <c>?</c> followed the type name.</param>
     /// <param name="documentElementTest">For <c>document-node(element(...))</c>: the element test the single element child must match.</param>
-    public NodeItemType(NodeKind? kind, int nameCode, string? piTarget, SchemaType? type, bool nillable, NodeItemType? documentElementTest)
+    /// <param name="schemaTest">For <c>schema-element(E)</c> and <c>schema-attribute(A)</c>: the test that checks the name and type against the schema declaration.</param>
+    public NodeItemType(NodeKind? kind, int nameCode, string? piTarget, SchemaType? type, bool nillable, NodeItemType? documentElementTest, ISchemaNodeTest? schemaTest = null)
     {
+        _schemaTest = schemaTest;
         _kind = kind;
         _nameCode = nameCode;
         _piTarget = piTarget;
@@ -118,6 +122,11 @@ internal sealed class NodeItemType : ItemType
         {
             case NodeKind.Element:
             case NodeKind.Attribute:
+                if (_schemaTest is not null)
+                {
+                    return _schemaTest.Matches(node);
+                }
+
                 if (_nameCode >= 0 && node.NameCode != _nameCode)
                 {
                     return false;

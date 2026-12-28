@@ -32,6 +32,7 @@ public sealed class SchemaSet
     {
         _schema = schema;
         _version = version;
+        schema.TypeCodes.Version = version;
     }
 
     internal CompiledSchema Compiled => _schema;

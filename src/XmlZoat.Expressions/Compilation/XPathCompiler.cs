@@ -356,6 +356,12 @@ internal sealed partial class XPathCompiler
             return new CastExpression(args[0], target, allowsEmpty: true, new CastContext(_context.XsdVersion, _context));
         }
 
+        // An atomic type of an imported schema has a constructor function of the same name (XPath 2.0 §3.1.5.1).
+        if (args.Length == 1 && _context.Level >= LanguageLevel.XPath20 && _context.FindImportedType(uri, f.Name.Local) is AtomicType userType && !userType.IsAbstract)
+        {
+            return new CastExpression(args[0], userType, allowsEmpty: true, new CastContext(_context.XsdVersion, _context));
+        }
+
         if (_context.Functions.TryResolve(uri, f.Name.Local, args.Length, _context.Level, out FunctionDefinition? def))
         {
             // In XQuery the static base URI is that of the module the call is in, so a library function sees its own (XQuery 1.0 §2.1.1).
@@ -623,6 +629,19 @@ internal sealed partial class XPathCompiler
                     _context.ResolvePrefix(declared.Prefix, k);
                 }
 
+                if (k.Name is { } declaredName)
+                {
+                    bool schemaElement = k.Kind == KindTestKind.SchemaElement;
+                    string declaredUri = schemaElement ? ResolveName(declaredName, k, defaultElement: true) : ResolveName(declaredName, k, defaultElement: false);
+                    foreach (IImportedSchema schema in _context.ImportedSchemas)
+                    {
+                        if ((schemaElement ? schema.CreateElementTest(declaredUri, declaredName.Local) : schema.CreateAttributeTest(declaredUri, declaredName.Local)) is { } schemaTest)
+                        {
+                            return new NodeItemType(schemaElement ? NodeKind.Element : NodeKind.Attribute, -1, null, null, false, null, schemaTest);
+                        }
+                    }
+                }
+
                 throw _context.StaticError(
                     ErrorCodes.XPST0008,
                     (k.Kind == KindTestKind.SchemaElement ? "schema-element" : "schema-attribute") + "(" + k.Name + ") names a declaration that is not in the in-scope schema components.",
@@ -630,12 +649,20 @@ internal sealed partial class XPathCompiler
         }
     }
 
+    private string ResolveName(LexicalName name, AstNode at, bool defaultElement) =>
+        name.HasPrefix ? _context.ResolvePrefix(name.Prefix, at) : defaultElement ? _context.DefaultElementNamespace : string.Empty;
+
     private SchemaType ResolveSchemaType(LexicalName name, AstNode at)
     {
         string uri = name.HasPrefix ? _context.ResolvePrefix(name.Prefix, at) : _context.DefaultElementNamespace;
         if (uri == NamespaceUris.Xs && BuiltInTypes.TryGetByLocalName(name.Local, out SchemaType? type))
         {
             return type;
+        }
+
+        if (_context.FindImportedType(uri, name.Local) is { } imported)
+        {
+            return imported;
         }
 
         throw _context.StaticError(ErrorCodes.XPST0008, "The type " + name + " is not in the in-scope schema types.", at);

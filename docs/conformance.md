@@ -6,8 +6,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15315 | 17 | 17 | 2026-12-27 |
-| QT3 | `XQ10` | 21721 | 273 | 273 | 2026-12-27 |
+| QT3 | `XP20` | 15319 | 13 | 13 | 2026-12-28 |
+| QT3 | `XQ10` | 21804 | 190 | 190 | 2026-12-28 |
 | XSLT test suite | XSLT 2.0 | 5531 | 767 | 767 | 2026-12-27 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-27 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
@@ -1606,3 +1606,21 @@ What still fails, from the harness messages:
 - **`fn:id`, `fn:idref` and `is-id`** on validated trees (33 `fn-id` and `fn-idref` entries): not wired to the annotations yet.
 - **Static errors about schema components** (`XQST0036` and the like) come out as `XPST0008` or `XPST0051` for the same reason, and `misc-CombinedErrorCodes/XQST0058` expects the duplicate import to be found before the missing schema (`XQST0059`).
 - **XSLT is not wired**: `xsl:import-schema` and `validation=` are still unsupported, and the XSLT 2.0 entries are unchanged.
+
+## Phase 7, slice 86: schema types and declarations in the static context
+
+The types and declarations of an imported schema are now in scope in a query.
+
+- **Types by name.** `IImportedSchema` answers `FindType`, so an atomic type of an imported schema works in `cast as`, `castable as`, `instance of`, `treat as`, sequence types and as a constructor function (`t:Small('7')`), and any type works in `element(E, T)` and `attribute(A, T)`. A list or union type is not an atomic type (`XPST0051`).
+- **Facets on a cast.** A user-defined atomic type now has an `IAtomicRestriction`, which `AtomicCaster` checks on every step of the derivation after the value is cast to the primitive type. The schema layer implements it with the validator's own facet checks, run on the canonical lexical form of the value (an `xs:decimal` always has a fraction part, so `12` is `12.0`; this is how the pattern tests CastableAs653 to 658 want it). A type whose facets the validator cannot decide is accepted. QName-based types are not covered (their value needs the namespaces in scope).
+- **`schema-element(E)` and `schema-attribute(A)`.** A top-level declaration in an imported schema gives the test. An element matches if its name is E or a member of E's substitution group, its type is that of its own declaration or derived from it, and it is nilled only if the declaration is nillable. An attribute matches by name and declared type. A node of a tree that was not validated by the schema never matches. These rules are my reading of XPath 2.0 §2.5.4, not the specification text. An undeclared name is still `XPST0008`.
+- **`fn:nilled`** returns the nilled property of a validated element; it was always false.
+
+Results: QT3 `XQ10` passes 21,804 of 21,994 (+83 over slice 85) and `XP20` 15,319 of 15,332 (+4), with no test that passed before failing. `tests/expected-failures.txt` lost 87 entries; the 116 XQuery entries that remain are mostly:
+
+- `fn:id` and `fn:idref` on typed IDs (26 tests whose result is not the expected element), and `is-id`.
+- `XQST0036` (18 tests that expect a static error when an imported module uses schema components its own prolog did not import): not checked.
+- Sources the validator cannot assess, so `element(E, T)` and `for $x as element(...)` find an untyped node (about 15 tests, `SpecialTypes`-style environments).
+- `op-NOTATION-equal`, `xs:NOTATION` casts from QNames, and QName-based user types.
+
+XSLT is still not wired.

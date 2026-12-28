@@ -62,11 +62,11 @@ internal static partial class StandardFunctions
             Dependencies.None,
             Sig.NodeOpt);
 
-        // fn:nilled (§14.2): false for an element, since no schema type information says otherwise; empty for other kinds.
+        // fn:nilled (§14.2): the nilled property of an element, which only a validated tree can make true; empty for other kinds.
         r.Add(
             "nilled",
             Sig.BooleanOpt,
-            new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem { NodeKind: NodeKind.Element, IsAttribute: false } ? BooleanValue.False : null },
+            new FunctionBody { Scalar = (c, a) => a[0].EvaluateItem(c) is NodeItem { NodeKind: NodeKind.Element, IsAttribute: false } element ? BooleanValue.Of(element.Tree.IsNilled(element.Index)) : null },
             Dependencies.None,
             Sig.NodeOpt);
 

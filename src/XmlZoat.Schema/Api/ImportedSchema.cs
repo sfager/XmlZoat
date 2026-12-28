@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
+using XmlZoat.Schema.Components;
 using XmlZoat.Expressions.Compilation;
 using XmlZoat.Schema.Validation;
 
@@ -17,6 +19,20 @@ internal sealed class ImportedSchema : IImportedSchema
 
     /// <inheritdoc />
     public bool Serves(string namespaceUri) => _set.TargetNamespaces.Contains(namespaceUri);
+
+    /// <inheritdoc />
+    public SchemaType? FindType(string namespaceUri, string local) =>
+        _set.Compiled.FindSimpleType(namespaceUri, local) is { } simple ? _set.Compiled.TypeCodes.For(simple)
+        : _set.Compiled.FindComplexType(namespaceUri, local) is { } complex ? _set.Compiled.TypeCodes.For(complex)
+        : null;
+
+    /// <inheritdoc />
+    public ISchemaNodeTest? CreateElementTest(string namespaceUri, string local) =>
+        _set.Compiled.FindElement(namespaceUri, local) is { } declaration ? new SchemaElementTest(_set.Compiled, declaration) : null;
+
+    /// <inheritdoc />
+    public ISchemaNodeTest? CreateAttributeTest(string namespaceUri, string local) =>
+        _set.Compiled.FindAttribute(namespaceUri, local) is { } declaration ? new SchemaAttributeTest(_set.Compiled, declaration) : null;
 
     /// <inheritdoc />
     public NodeItem? Validate(NodeItem node)
@@ -73,6 +89,84 @@ internal sealed class ImportedSchema : IImportedSchema
         }
 
         throw new InvalidOperationException("The document has no element child.");
+    }
+}
+
+/// <summary>The type annotation of a node of a validated tree, or null when its code is not one the schema's registry can resolve.</summary>
+internal static class NodeTypes
+{
+    public static SchemaType? Of(NodeItem node, CompiledSchema schema)
+    {
+        int code = node.TypeCode;
+        if (code < 0)
+        {
+            return null;
+        }
+
+        if (code < XmlZoat.Core.Types.TypeCodes.BuiltInCount)
+        {
+            return BuiltInTypes.Get(code);
+        }
+
+        return ReferenceEquals(node.Tree.Types, schema.TypeCodes.Registry) ? node.Tree.Types!.Get(code) : null;
+    }
+}
+
+/// <summary><c>schema-element(E)</c> (XPath 2.0 §2.5.4.3): an element named E or in the substitution group of E, whose type is the declared type of its own declaration or derived from it, and that is nilled only if its declaration is nillable.</summary>
+internal sealed class SchemaElementTest : ISchemaNodeTest
+{
+    private readonly CompiledSchema _schema;
+    private readonly ElementDeclaration _head;
+
+    public SchemaElementTest(CompiledSchema schema, ElementDeclaration head)
+    {
+        _schema = schema;
+        _head = head;
+    }
+
+    public bool Matches(NodeItem node)
+    {
+        if (node.NodeKind != NodeKind.Element || !_head.Matches(node.NamespaceUri, node.LocalName))
+        {
+            return false;
+        }
+
+        ElementDeclaration? own = _schema.FindElement(node.NamespaceUri, node.LocalName);
+        SchemaType? declared = own is null ? null
+            : own.ComplexType is { } complex ? _schema.TypeCodes.For(complex)
+            : own.SimpleType is { } simple ? _schema.TypeCodes.For(simple)
+            : null;
+        SchemaType? actual = NodeTypes.Of(node, _schema);
+        if (own is null || declared is null || actual is null || !actual.IsSameOrDerivedFrom(declared))
+        {
+            return false;
+        }
+
+        return own.Nillable || !node.Tree.IsNilled(node.Index);
+    }
+}
+
+/// <summary><c>schema-attribute(A)</c> (XPath 2.0 §2.5.4.5): an attribute named A whose type is the declared type of A or derived from it.</summary>
+internal sealed class SchemaAttributeTest : ISchemaNodeTest
+{
+    private readonly CompiledSchema _schema;
+    private readonly AttributeDeclaration _declaration;
+
+    public SchemaAttributeTest(CompiledSchema schema, AttributeDeclaration declaration)
+    {
+        _schema = schema;
+        _declaration = declaration;
+    }
+
+    public bool Matches(NodeItem node)
+    {
+        if (node.NodeKind != NodeKind.Attribute || node.NamespaceUri != _declaration.TargetNamespace || node.LocalName != _declaration.Name)
+        {
+            return false;
+        }
+
+        SchemaType? actual = NodeTypes.Of(node, _schema);
+        return actual is not null && actual.IsSameOrDerivedFrom(_schema.TypeCodes.For(_declaration.Type));
     }
 }
 
