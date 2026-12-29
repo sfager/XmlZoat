@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Functions;
+
+namespace XmlZoat.Xslt.Compilation;
+
+internal sealed partial class XsltCompiler
+{
+    private const string XsdNamespace = "http://www.w3.org/2001/XMLSchema";
+
+    private readonly List<IImportedSchema> _importedSchemas = new();
+    private readonly Dictionary<string, IImportedSchema> _schemasByLocation = new(StringComparer.Ordinal);
+    private SchemaSetProvider? _hostSchemas;
+
+    /// <summary>
+    /// Makes the schema components of every <c>xsl:import-schema</c> declaration available to the whole stylesheet (XSLT 2.0 §3.12): a schema comes from
+    /// an <c>xs:schema</c> child, from the host's <see cref="XsltOptions.Schemas"/>, or from <c>schema-location</c> through the resolver.
+    /// A declaration that finds no schema is an error (XTSE0220), and so is a child together with <c>schema-location</c> (XTSE0215); these codes are my reading, not read from the specification.
+    /// </summary>
+    private void ImportSchemas()
+    {
+        foreach (XslElement declaration in _declarations)
+        {
+            if (declaration.IsXslNamed("import-schema") && !IsXslt10(declaration))
+            {
+                ImportSchema(declaration);
+            }
+        }
+    }
+
+    private void ImportSchema(XslElement declaration)
+    {
+        string? ns = declaration.Attr("namespace");
+        string? location = declaration.Attr("schema-location");
+        XslElement? inline = null;
+        foreach (XslNode child in declaration.Children)
+        {
+            if (child is XslElement { NamespaceUri: XsdNamespace, LocalName: "schema" } schema && inline is null)
+            {
+                inline = schema;
+            }
+            else
+            {
+                throw XsltErrors.Error("XTSE0010", "xsl:import-schema can contain only one xs:schema element.");
+            }
+        }
+
+        if (inline is not null && location is not null)
+        {
+            throw XsltErrors.Error("XTSE0215", "xsl:import-schema has both a schema-location attribute and an xs:schema child.");
+        }
+
+        IReadOnlyList<IImportedSchema> found;
+        if (inline is not null)
+        {
+            if (ns is not null && (inline.Attr("targetNamespace") ?? string.Empty) != ns.Trim())
+            {
+                throw XsltErrors.Error("XTSE0220", "The xs:schema child of xsl:import-schema has a different target namespace from the namespace attribute.");
+            }
+
+            found = new[] { Wrap(() => SchemaSet.Parse(SerializeSchema(inline), SchemaVersion.Xsd11, declaration.BaseUri, _resolver)) };
+        }
+        else
+        {
+            found = _hostSchemas is null ? Array.Empty<IImportedSchema>() : _hostSchemas.Import(ns?.Trim() ?? string.Empty, Array.Empty<string>(), declaration.BaseUri);
+            if (found.Count == 0 && location is not null)
+            {
+                string baseUri = declaration.BaseUri ?? string.Empty;
+                string absolute = UriResolver.IsAbsolute(location.Trim()) ? location.Trim() : UriResolver.Resolve(location.Trim(), baseUri);
+                if (!_schemasByLocation.TryGetValue(absolute, out IImportedSchema? loaded))
+                {
+                    loaded = Wrap(() => SchemaSet.Compile(new[] { LocalPathOf(absolute) }, _resolver, SchemaVersion.Xsd11));
+                    _schemasByLocation[absolute] = loaded;
+                }
+
+                found = new[] { loaded };
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            throw XsltErrors.Error("XTSE0220", "No schema was found for xsl:import-schema" + (ns is null ? "." : " of the namespace '" + ns + "'."));
+        }
+
+        foreach (IImportedSchema schema in found)
+        {
+            if (!_importedSchemas.Contains(schema))
+            {
+                _importedSchemas.Add(schema);
+            }
+        }
+    }
+
+    /// <summary>SchemaSet.Compile takes a path and gives the resolver a file: URI, so a file: URI is turned back into a path.</summary>
+    private static string LocalPathOf(string absoluteUri) =>
+        Uri.TryCreate(absoluteUri, UriKind.Absolute, out Uri? uri) && uri.IsFile ? uri.LocalPath : absoluteUri;
+
+    private static ImportedSchema Wrap(Func<SchemaSet> compile)
+    {
+        try
+        {
+            return new ImportedSchema(compile());
+        }
+        catch (XmlZoatStaticException e)
+        {
+            throw XsltErrors.Error("XTSE0220", "The schema cannot be used: " + e.Message);
+        }
+    }
+
+    /// <summary>The text of an <c>xs:schema</c> element of the stylesheet, as a standalone document.</summary>
+    private static string SerializeSchema(XslElement element)
+    {
+        var text = new StringBuilder();
+        Write(element, text);
+        return text.ToString();
+    }
+
+    private static void Write(XslElement element, StringBuilder text)
+    {
+        string name = element.Prefix.Length > 0 ? element.Prefix + ":" + element.LocalName : element.LocalName;
+        text.Append('<').Append(name);
+        foreach (KeyValuePair<string, string> ns in element.Namespaces)
+        {
+            if (ns.Key != "xml")
+            {
+                text.Append(' ').Append(ns.Key.Length > 0 ? "xmlns:" + ns.Key : "xmlns").Append("=\"").Append(Escape(ns.Value)).Append('"');
+            }
+        }
+
+        foreach (XslAttribute attribute in element.Attributes)
+        {
+            string attributeName = attribute.Prefix.Length > 0 ? attribute.Prefix + ":" + attribute.LocalName : attribute.LocalName;
+            text.Append(' ').Append(attributeName).Append("=\"").Append(Escape(attribute.Value)).Append('"');
+        }
+
+        text.Append('>');
+        foreach (XslNode child in element.Children)
+        {
+            if (child is XslElement childElement)
+            {
+                Write(childElement, text);
+            }
+            else if (child is XslText content)
+            {
+                text.Append(Escape(content.Text));
+            }
+        }
+
+        text.Append("</").Append(name).Append('>');
+    }
+
+    private static string Escape(string value) =>
+        value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+}

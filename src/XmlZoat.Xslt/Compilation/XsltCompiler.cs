@@ -37,8 +37,13 @@ internal sealed partial class XsltCompiler
 
     private readonly XsltVersionMode _versionMode;
 
-    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto, bool raiseRecoverableErrors = false, IEnumerable<string>? extensionNamespaces = null)
+    public XsltCompiler(IResourceResolver resolver, XsltVersionMode versionMode = XsltVersionMode.Auto, bool raiseRecoverableErrors = false, IEnumerable<string>? extensionNamespaces = null, IEnumerable<SchemaSet>? schemas = null)
     {
+        if (schemas is not null)
+        {
+            _hostSchemas = new SchemaSetProvider(schemas);
+        }
+
         if (extensionNamespaces is not null)
         {
             _extensionNamespaces.UnionWith(extensionNamespaces);
@@ -209,6 +214,7 @@ internal sealed partial class XsltCompiler
 
     private XsltProgram Compile()
     {
+        ImportSchemas();
         DeclareNamespaceAliases();
         DeclareGlobals();
         DeclareFunctions();
@@ -266,7 +272,8 @@ internal sealed partial class XsltCompiler
                 case "decimal-format":
                     break;
                 case "import-schema":
-                    throw new XsltNotImplementedException("xsl:import-schema");
+                    // Read before the other declarations (ImportSchemas).
+                    break;
                 default:
                     // An element that is not a declaration is an error, except in forwards-compatible mode, where it is ignored (§3.9).
                     if (!IsForwardsCompatible(declaration))
@@ -663,6 +670,7 @@ internal sealed partial class XsltCompiler
         }
 
         context.DefaultElementNamespace = at.Inherited("xpath-default-namespace")?.Trim() ?? string.Empty;
+        context.ImportedSchemas.AddRange(_importedSchemas);
         foreach (KeyValuePair<XdmQName, GlobalVariable> global in _hostGlobals)
         {
             context.DeclareHostGlobal(global.Key, global.Value);
