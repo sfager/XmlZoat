@@ -57,7 +57,7 @@ internal sealed partial class XsltCompiler
         {
             if (ns is not null && (inline.Attr("targetNamespace") ?? string.Empty) != ns.Trim())
             {
-                throw XsltErrors.Error("XTSE0220", "The xs:schema child of xsl:import-schema has a different target namespace from the namespace attribute.");
+                throw XsltErrors.Error("XTSE0215", "The xs:schema child of xsl:import-schema has a different target namespace from the namespace attribute (the code is the one import-schema-154 expects).");
             }
 
             found = new[] { Wrap(() => SchemaSet.Parse(SerializeSchema(inline), SchemaVersion.Xsd11, declaration.BaseUri, _resolver)) };
