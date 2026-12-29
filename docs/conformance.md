@@ -6,9 +6,9 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15319 | 13 | 13 | 2026-12-28 |
-| QT3 | `XQ10` | 21855 | 139 | 139 | 2026-12-28 |
-| XSLT test suite | XSLT 2.0 | 5720 | 578 | 578 | 2026-12-29 |
+| QT3 | `XP20` | 15321 | 11 | 11 | 2026-12-29 |
+| QT3 | `XQ10` | 21857 | 137 | 137 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 5953 | 345 | 345 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1895 | 33 | 33 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1660,3 +1660,18 @@ A source tree that a schema validated now runs through a stylesheet with its typ
 - **Harness.** The XSLT engine compiles every `<schema>` of an environment, offers all of them to the stylesheet as `XsltOptions.Schemas`, and replaces a context source marked `validation="strict"` or `"lax"` by the validated document (the first schema with a matching global declaration). A schema that does not compile is left out. This is the same rule the QT3 engine follows.
 
 Results: XSLT 2.0 passes 5,720 of 6,298 (+117), XSLT 1.0 is unchanged at 1,895; no test that passed before fails. `tests/expected-failures.txt` lost 117 entries. 171 of the 578 XSLT 2.0 failures that remain say that validation of constructed nodes (`validation` and `type` attributes, `xsl:validate`) is not implemented; that is the next slice.
+
+## Phase 7, slice 90: validation of constructed nodes
+
+`xsl:element`, `xsl:attribute`, `xsl:copy`, `xsl:copy-of`, `xsl:document`, `xsl:result-document` and literal result elements (`xsl:validation` and `xsl:type`) take the `validation` and `type` attributes, and the stylesheet takes `default-validation`.
+
+- **`strip` and `preserve`.** `ConstructionSink` carries a strip flag that an instruction sets for the nodes it writes (`ConstructionSink.Strip`, `IConstructionMode`). `strip` gives copied elements and attributes `xs:untyped` and `xs:untypedAtomic`; `preserve` keeps what the nodes have, including the typed values, the nilled flag and the element-only mark, which the sink now forwards (it implements `IXdmAnnotationSink`). `default-validation` of the principal module is the default of every instruction that has no `validation` attribute; it defaults to `strip`.
+- **`strict` and `lax`.** The instruction builds its nodes without annotations. `ValidatedConstructExpression` then validates each element or document node against the top-level declarations of the imported schemas (`IImportedSchema.Validate`), and writes the result with its annotations. `lax` keeps a node that no declaration covers. An attribute is checked against its top-level attribute declaration.
+- **`type`.** An element is validated against the named type with no declaration (`IImportedSchema.ValidateAs`: the validator is given an `xsi:type` for the outermost element, which is removed from the result). An attribute is checked against the simple type and gets its typed value (`IImportedSchema.AnnotateAttribute`). The built-in types need no `xsl:import-schema`. An unprefixed type name is in the `xpath-default-namespace` in scope, not the default namespace of the stylesheet; that is inferred from the suite, not read from the specification. `xs:untyped` leaves the node as it was built.
+- **Errors.** XTSE1505 for `validation` and `type` together, XTSE1520 for a type no schema has, XTSE1660 for `validation="strict"` or `"lax"` with no imported schema, XTTE1510 for an element or attribute that is not valid (or has no declaration under `strict`), XTTE1540 for a value not valid for the `type`, XTTE1535 for an attribute validated against a complex type, XTTE1550 for a document node that does not have exactly one element child and no text child, and XTTE1555 for a duplicate ID or an IDREF with no ID (recognised from the validator's message). The codes were taken from the test expectations, not read from the specification.
+- **`string-length()` and `normalize-space()` without an argument** now use the string value of the context node. They atomized it, which is an error for a node of a list type (found by import-schema-066; the rule is from the function descriptions, not re-read from the specification).
+- **Harness.** An XSLT assertion may use the prefixes in scope on the assertion element in the catalog (it could not before, so tests that named a type with a prefix declared there failed).
+- **Annotations of content.** A node that is added to a parent takes the parent's treatment: under `validation="strip"` (the default) the annotations of the content are removed too, so a stylesheet that builds typed content says `default-validation="preserve"` or gives the parent `validation="preserve"` (match-173 expects the stripping). A node that stands alone, such as an item of a sequence, keeps what its instruction gave it. The document node of a variable with content is made as if by `xsl:document validation="preserve"`; that is inferred from the suite, not read from the specification.
+- **Known limits.** `xsl:validate` is not built. QName and NOTATION values, ID and entity checks beyond those the schema layer makes, `xsi:schemaLocation` and the typed values of lists in a few more places are in the remaining failures.
+
+Results: XSLT 2.0 passes 5,953 of 6,298 (+233), XSLT 1.0 is unchanged at 1,895, and QT3 gains four (fn-string-length-24 and fn-normalize-space-25 in both XP20 and XQ10, from the no-argument fix); no test that passed before fails. `tests/expected-failures.txt` lost 237 entries, and the reason of the schema entries that remain says what is left.

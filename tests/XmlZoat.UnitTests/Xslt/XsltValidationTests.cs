@@ -1,0 +1,219 @@
+using XmlZoat.Xslt;
+
+namespace XmlZoat.UnitTests.Xslt;
+
+/// <summary>The <c>validation</c> and <c>type</c> attributes give the nodes an instruction builds the annotations a schema assigns (XSLT 2.0 §19.2).</summary>
+[TestFixture]
+public class XsltValidationTests
+{
+    private const string Schema = @"<xsl:import-schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:schema>
+  <xs:simpleType name='nums'><xs:list itemType='xs:integer'/></xs:simpleType>
+  <xs:element name='n' type='xs:integer'/>
+  <xs:element name='l' type='nums'/>
+  <xs:attribute name='count' type='xs:integer'/>
+</xs:schema></xsl:import-schema>";
+
+    private static string Style(string attributes, string body) =>
+        "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='xs' " + attributes + ">"
+        + Schema + "<xsl:output method='text'/><xsl:template match='/'>" + body + "</xsl:template></xsl:stylesheet>";
+
+    private static string Run(string stylesheet) =>
+        XsltExecutable.Compile(stylesheet).CreateTransformer().TransformToString(XdmDocument.Parse("<a/>"));
+
+    private static string ErrorOf(string stylesheet) =>
+        Assert.Catch<XmlZoatException>(() => Run(stylesheet))!.ErrorCode.LocalName;
+
+    [Test]
+    public void AttributeWithAType_IsAnnotatedAndHasATypedValue()
+    {
+        // Arrange
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><e><xsl:attribute name='a' type='xs:integer'>5</xsl:attribute></e></xsl:variable>"
+            + "<xsl:value-of select='$v/e/@a instance of attribute(*, xs:integer), $v/e/@a + 1'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true 6"));
+    }
+
+    [Test]
+    public void AttributeWithoutAType_IsUntyped()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v'><e><xsl:attribute name='a'>5</xsl:attribute></e></xsl:variable>"
+            + "<xsl:value-of select='$v/e/@a instance of attribute(*, xs:untypedAtomic)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void AttributeWhoseValueIsNotOfItsType_IsXTTE1540()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<e><xsl:attribute name='a' type='xs:integer'>five</xsl:attribute></e>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1540"));
+    }
+
+    [Test]
+    public void AttributeValidatedStrictly_IsCheckedAgainstItsDeclaration()
+    {
+        // Arrange
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><e><xsl:attribute name='count' validation='strict'>3</xsl:attribute></e></xsl:variable>"
+            + "<xsl:value-of select='$v/e/@count instance of attribute(*, xs:integer)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void LiteralElementValidatedStrictly_IsAnnotatedWithTheTypeOfItsDeclaration()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v'><n xsl:validation='strict'>5</n></xsl:variable>"
+            + "<xsl:value-of select='$v/n instance of element(*, xs:integer), $v/n + 1'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true 6"));
+    }
+
+    [Test]
+    public void ValidatedChildOfAParentThatStrips_LosesItsAnnotations()
+    {
+        // Arrange: the parent has the default validation, strip, which removes the annotations of its content too.
+        string style = Style(string.Empty, "<xsl:variable name='v'><p><n xsl:validation='strict'>5</n></p></xsl:variable>"
+            + "<xsl:value-of select='$v/p/n instance of element(*, xs:untyped)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void ElementThatIsNotValid_IsXTTE1510()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v'><n xsl:validation='strict'>five</n></xsl:variable>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1510"));
+    }
+
+    [Test]
+    public void ElementWithAType_IsValidatedAgainstThatTypeWithoutADeclaration()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v'><xsl:element name='anything' type='xs:integer'>7</xsl:element></xsl:variable>"
+            + "<xsl:value-of select='$v/anything instance of element(*, xs:integer)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void DocumentValidatedStrictly_NeedsExactlyOneElementChild()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v'><xsl:document validation='strict'><n>1</n><n>2</n></xsl:document></xsl:variable>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1550"));
+    }
+
+    [Test]
+    public void ValidatedElementWithAListType_HasTheStringValueForStringLengthWithoutAnArgument()
+    {
+        // Arrange: string-length() uses the string value of the context node, not its typed value of three integers.
+        string style = Style(string.Empty, "<xsl:variable name='v'><l xsl:validation='strict'>1 2 3</l></xsl:variable>"
+            + "<xsl:for-each select='$v/l'><xsl:value-of select='string-length(), count(data(.))'/></xsl:for-each>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("5 3"));
+    }
+
+    [Test]
+    public void DefaultValidationPreserve_KeepsTheAnnotationsOfCopiedNodes()
+    {
+        // Arrange
+        string body = "<xsl:variable name='v'><n xsl:validation='strict'>5</n></xsl:variable>"
+            + "<xsl:variable name='w'><xsl:copy-of select='$v/n'/></xsl:variable>"
+            + "<xsl:value-of select='$w/n instance of element(*, xs:integer)'/>";
+
+        // Act
+        string preserved = Run(Style("default-validation='preserve'", body));
+        string stripped = Run(Style(string.Empty, body));
+
+        // Assert
+        Assert.That(new[] { preserved, stripped }, Is.EqualTo(new[] { "true", "false" }));
+    }
+
+    [Test]
+    public void CopyOfWithValidationStrip_RemovesTheAnnotationsOfTheCopy()
+    {
+        // Arrange
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><n xsl:validation='strict'>5</n></xsl:variable>"
+            + "<xsl:variable name='w'><xsl:copy-of select='$v/n' validation='strip'/></xsl:variable>"
+            + "<xsl:value-of select='$w/n instance of element(*, xs:untyped)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void ValidationAndTypeTogether_AreXTSE1505()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:element name='e' validation='strict' type='xs:integer'>1</xsl:element>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE1505"));
+    }
+
+    [Test]
+    public void TypeThatNoSchemaDefines_IsXTSE1520()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:element name='e' type='xs:nosuchtype'>1</xsl:element>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE1520"));
+    }
+}

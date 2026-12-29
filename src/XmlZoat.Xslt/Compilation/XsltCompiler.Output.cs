@@ -406,7 +406,7 @@ internal sealed partial class XsltCompiler
     /// <summary><c>xsl:result-document</c> (XSLT 2.0 §19.1).</summary>
     private ResultDocumentExpression CompileResultDocument(XslElement element, TemplateScope scope)
     {
-        RejectValidation(element);
+        ValidationSpec spec = ReadValidation(element, literal: false);
         Expression? Avt(string name) => element.Attr(name) is { } text ? new AvtExpression(CompileAvt(element, text, scope)) : null;
         var attributes = new List<KeyValuePair<string, Expression>>();
         foreach (string name in ResultDocumentSerialization)
@@ -431,7 +431,8 @@ internal sealed partial class XsltCompiler
             Avt("format"),
             attributes.ToArray(),
             body,
-            _settings,
+            SettingsFor(spec),
+            spec.Validates ? document => Validated(element, spec, document) : null,
             _program.Outputs,
             lexical => ResolveQName(element, lexical, "output name"),
             lexical => string.Join(" ", ElementNames(element, lexical)),

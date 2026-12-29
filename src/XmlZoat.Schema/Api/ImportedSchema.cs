@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Types.Casting;
 using XmlZoat.Core.Trees;
 using XmlZoat.Core.Types;
 using XmlZoat.Schema.Components;
@@ -27,7 +30,21 @@ internal sealed class ImportedSchema : IImportedSchema
     public SchemaType? FindType(string namespaceUri, string local) =>
         _set.Compiled.FindSimpleType(namespaceUri, local) is { } simple ? _set.Compiled.TypeCodes.For(simple)
         : _set.Compiled.FindComplexType(namespaceUri, local) is { } complex ? _set.Compiled.TypeCodes.For(complex)
+        : namespaceUri == XsdNamespace && BuiltInTypes.TryGetByLocalName(local, out SchemaType builtIn) ? builtIn
         : null;
+
+    private const string XsdNamespace = "http://www.w3.org/2001/XMLSchema";
+
+    /// <summary>The simple type named <paramref name="local"/> in <paramref name="namespaceUri"/>, built-in or declared by the schema.</summary>
+    private SimpleTypeDefinition? FindSimple(string namespaceUri, string local)
+    {
+        if (_set.Compiled.FindSimpleType(namespaceUri, local) is { } declared)
+        {
+            return declared;
+        }
+
+        return namespaceUri == XsdNamespace && BuiltInSimpleTypes.TryGet(local, _set.Xsd, out SimpleTypeDefinition? builtIn) ? builtIn : null;
+    }
 
     /// <inheritdoc />
     public ISchemaNodeTest? CreateElementTest(string namespaceUri, string local) =>
@@ -46,16 +63,71 @@ internal sealed class ImportedSchema : IImportedSchema
             return null;
         }
 
+        return ValidateWith(node, element, null);
+    }
+
+    /// <inheritdoc />
+    public NodeItem? ValidateAs(NodeItem node, string typeNamespace, string typeLocal)
+    {
+        if (FindType(typeNamespace, typeLocal) is null)
+        {
+            return null;
+        }
+
+        if (typeNamespace == XsdNamespace && typeLocal == "untyped")
+        {
+            // Nothing is assessed: the node keeps the annotations it has, which for the node of an instruction that builds without them are none.
+            return node;
+        }
+
+        NodeItem element = node.NodeKind == NodeKind.Document ? FirstElementChild(node) : node;
+        return ValidateWith(node, element, new KeyValuePair<string, string>(typeNamespace, typeLocal));
+    }
+
+    /// <inheritdoc />
+    public AttributeAnnotation? AnnotateAttribute(string typeNamespace, string typeLocal, string value, Func<string, string?> namespaces)
+    {
+        SimpleTypeDefinition? type = FindSimple(typeNamespace, typeLocal);
+        return type is null ? null : Annotate(type, value, namespaces);
+    }
+
+    /// <inheritdoc />
+    public AttributeAnnotation? AnnotateAttributeByDeclaration(string attributeNamespace, string attributeLocal, string value, Func<string, string?> namespaces) =>
+        _set.Compiled.FindAttribute(attributeNamespace, attributeLocal) is { } declaration ? Annotate(declaration.Type, value, namespaces) : null;
+
+    private AttributeAnnotation Annotate(SimpleTypeDefinition type, string value, Func<string, string?> namespaces)
+    {
+        ValidationResult result = InstanceValidator.ValidateSimpleValue(_set.Compiled, type, value, new LookupResolver(namespaces), _set.Xsd, out AtomicValue[]? typed);
+        TypeRegistry registry = _set.Compiled.TypeCodes.Registry;
+        int code = _set.Compiled.TypeCodes.For(type).Code;
+        return result.Outcome == ValidationOutcome.Valid
+            ? new AttributeAnnotation(code, typed, registry, null)
+            : new AttributeAnnotation(code, null, registry, result.Message ?? "The value is not valid for the type.");
+    }
+
+    private sealed class LookupResolver : INamespaceResolver
+    {
+        private readonly Func<string, string?> _lookup;
+
+        public LookupResolver(Func<string, string?> lookup) => _lookup = lookup;
+
+        public string? LookupNamespace(string prefix) => _lookup(prefix);
+    }
+
+    /// <summary>Validates <paramref name="node"/>, giving its element the type named by <paramref name="type"/> when that is not null.</summary>
+    private NodeItem ValidateWith(NodeItem node, NodeItem element, KeyValuePair<string, string>? type)
+    {
         var builder = new TreeBuilder(fragment: false, baseUri: null);
         var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder);
+        IXdmEventSink target = type is { } named ? new XsiTypeSink(sink, named.Key, named.Value) : sink;
         if (node.NodeKind == NodeKind.Document)
         {
-            TreeReplay.Replay(node, sink);
+            TreeReplay.Replay(node, target);
         }
         else
         {
             sink.StartDocument(null);
-            TreeReplay.Replay(node, sink, inheritNamespaces: true);
+            TreeReplay.Replay(node, target, inheritNamespaces: true);
             sink.EndDocument();
         }
 
@@ -70,15 +142,144 @@ internal sealed class ImportedSchema : IImportedSchema
         }
 
         NodeItem validated = NodeItem.Root(builder.Build());
-        if (node.NodeKind == NodeKind.Document)
+        if (node.NodeKind == NodeKind.Document && type is null)
         {
             return validated;
         }
 
         // An element operand gives a new element with no parent: copy it out of the document the validation built.
-        var fragment = new TreeBuilder(fragment: true, baseUri: null);
-        TreeReplay.Replay(FirstElementChild(validated), fragment);
+        // The attribute that named the type is not part of the result.
+        var fragment = new TreeBuilder(fragment: node.NodeKind != NodeKind.Document, baseUri: null);
+        IXdmEventSink copy = type is null ? fragment : new XsiTypeRemover(fragment);
+        TreeReplay.Replay(node.NodeKind == NodeKind.Document ? validated : FirstElementChild(validated), copy);
         return NodeItem.Root(fragment.Build());
+    }
+
+    /// <summary>Passes everything on except the <c>xsi:type</c> attribute and the namespace that <see cref="XsiTypeSink"/> added to the outermost element.</summary>
+    private sealed class XsiTypeRemover : IXdmEventSink, IXdmAnnotationSink
+    {
+        private readonly TreeBuilder _inner;
+        private bool _first = true;
+        private bool _started;
+        private bool _skipped;
+
+        public XsiTypeRemover(TreeBuilder inner) => _inner = inner;
+
+        public void StartDocument(string? baseUri) => _inner.StartDocument(baseUri);
+
+        public void EndDocument() => _inner.EndDocument();
+
+        public void StartElement(int nameCode, string prefix, int typeCode)
+        {
+            _inner.StartElement(nameCode, prefix, typeCode);
+            _skipped = false;
+            _first = _first && !_started;
+            _started = true;
+        }
+
+        public void Namespace(string prefix, string uri)
+        {
+            if (!(_first && prefix == "xzt"))
+            {
+                _inner.Namespace(prefix, uri);
+            }
+        }
+
+        public void Attribute(int nameCode, string prefix, string value, int typeCode)
+        {
+            if (_first && NamePool.Shared.GetLocalName(nameCode) == "type" && NamePool.Shared.GetNamespaceUri(nameCode) == "http://www.w3.org/2001/XMLSchema-instance")
+            {
+                _skipped = true;
+                return;
+            }
+
+            _skipped = false;
+            _inner.Attribute(nameCode, prefix, value, typeCode);
+        }
+
+        public void EndElement()
+        {
+            _first = false;
+            _inner.EndElement();
+        }
+
+        public void Text(ReadOnlySpan<char> text)
+        {
+            _first = false;
+            _inner.Text(text);
+        }
+
+        public void Comment(string text) => _inner.Comment(text);
+
+        public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
+
+        public void UseTypes(TypeRegistry types) => _inner.UseTypes(types);
+
+        public void Nilled() => _inner.Nilled();
+
+        public void TypedValue(AtomicValue[] values) => _inner.TypedValue(values);
+
+        public void ElementOnlyContent() => _inner.ElementOnlyContent();
+
+        public void AttributeTypedValue(AtomicValue[] values)
+        {
+            if (!_skipped)
+            {
+                _inner.AttributeTypedValue(values);
+            }
+        }
+    }
+
+    /// <summary>Gives the outermost element it passes on an <c>xsi:type</c> attribute naming a type, so the validator assesses the element against that type.</summary>
+    private sealed class XsiTypeSink : IXdmEventSink
+    {
+        private readonly IXdmEventSink _inner;
+        private readonly string _typeNamespace;
+        private readonly string _typeLocal;
+        private bool _done;
+
+        public XsiTypeSink(IXdmEventSink inner, string typeNamespace, string typeLocal)
+        {
+            _inner = inner;
+            _typeNamespace = typeNamespace;
+            _typeLocal = typeLocal;
+        }
+
+        public void StartDocument(string? baseUri) => _inner.StartDocument(baseUri);
+
+        public void EndDocument() => _inner.EndDocument();
+
+        public void StartElement(int nameCode, string prefix, int typeCode)
+        {
+            _inner.StartElement(nameCode, prefix, typeCode);
+            if (_done)
+            {
+                return;
+            }
+
+            _done = true;
+            const string Prefix = "xzt";
+            string value = _typeLocal;
+            if (_typeNamespace.Length > 0)
+            {
+                _inner.Namespace(Prefix, _typeNamespace);
+                value = Prefix + ":" + _typeLocal;
+            }
+
+            _inner.Attribute(NamePool.Shared.Allocate("http://www.w3.org/2001/XMLSchema-instance", "type"), "xsi", value, TypeCodes.UntypedAtomic);
+        }
+
+        public void Namespace(string prefix, string uri) => _inner.Namespace(prefix, uri);
+
+        public void Attribute(int nameCode, string prefix, string value, int typeCode) => _inner.Attribute(nameCode, prefix, value, typeCode);
+
+        public void EndElement() => _inner.EndElement();
+
+        public void Text(ReadOnlySpan<char> text) => _inner.Text(text);
+
+        public void Comment(string text) => _inner.Comment(text);
+
+        public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
     }
 
     private static NodeItem FirstElementChild(NodeItem document)

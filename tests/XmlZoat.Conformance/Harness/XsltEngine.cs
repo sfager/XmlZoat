@@ -316,8 +316,13 @@ public sealed class XsltEngine : ITestEngine
             _ => assertion.Element.Name.LocalName is "serialization-matches" or "assert-serialization" or "assert-serialization-error",
         };
 
+    /// <summary>The assertion being checked: the prefixes in scope on it are the prefixes its XPath expression may use.</summary>
+    [ThreadStatic]
+    private static XElement? _assertionElement;
+
     private static string? CheckValue(ValueAssertion a, Outcome o)
     {
+        _assertionElement = a.Element;
         switch (a.Kind)
         {
             case ValueAssertionKind.Empty:
@@ -370,6 +375,18 @@ public sealed class XsltEngine : ITestEngine
     private static Item[] Evaluate(Outcome o, string expression, params KeyValuePair<string, Item[]>[] extra)
     {
         var context = new StaticContext();
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        foreach (XElement scope in _assertionElement?.AncestorsAndSelf() ?? Enumerable.Empty<XElement>())
+        {
+            foreach (XAttribute attribute in scope.Attributes())
+            {
+                if (attribute.IsNamespaceDeclaration && attribute.Name.LocalName != "xmlns" && declared.Add(attribute.Name.LocalName))
+                {
+                    context.DeclareNamespace(attribute.Name.LocalName, attribute.Value);
+                }
+            }
+        }
+
         var bindings = new List<KeyValuePair<int, Item[]>>
         {
             new(context.DeclareVariable(new XdmQName(string.Empty, ResultVariable)), o.Items),

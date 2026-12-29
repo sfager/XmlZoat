@@ -234,7 +234,9 @@ internal sealed partial class XsltCompiler
         else
         {
             Expression content = Temporary(element.Children, scope);
-            value = type is null ? new DocumentConstructorExpression(content, _settings) : content;
+            // The content of a variable is a temporary tree whose document node is made as if by xsl:document with validation="preserve": the
+            // annotations of what it holds are kept (inferred from the suite, not read from the specification).
+            value = type is null ? new DocumentConstructorExpression(content, WithStrip(_settings, false)) : content;
         }
 
         return type is null ? value : new TypedExpression(value, type, errorCode, what);
@@ -410,8 +412,11 @@ internal sealed partial class XsltCompiler
             case "message":
                 return CompileMessage(element, scope);
             case "document":
-                RejectValidation(element);
-                return new DocumentConstructorExpression(CompileSequence(element.Children, scope), _settings);
+                {
+                    ValidationSpec documentSpec = ReadValidation(element, literal: false);
+                    return Validated(element, documentSpec, new DocumentConstructorExpression(CompileSequence(element.Children, scope), SettingsFor(documentSpec)));
+                }
+
             case "fallback":
                 return null;
             case "param" or "with-param" or "sort" or "when" or "otherwise" or "variable" or "template" or "key" or "function" or "output" or "attribute-set" or "strip-space" or "preserve-space" or "decimal-format" or "include" or "import" or "import-schema" or "character-map" or "namespace-alias" or "matching-substring" or "non-matching-substring":
@@ -450,14 +455,6 @@ internal sealed partial class XsltCompiler
 
         defaultSeparator = select is not null ? " " : string.Empty;
         return select is not null ? Xpath(element, select, scope) : Temporary(element.Children, scope);
-    }
-
-    private static void RejectValidation(XslElement element)
-    {
-        if (element.Attr("type") is not null || element.Attr("validation")?.Trim() is "strict" or "lax")
-        {
-            throw new XsltNotImplementedException("schema validation of constructed nodes");
-        }
     }
 
     private Expression CompileChoose(XslElement element, TemplateScope scope)
@@ -630,17 +627,17 @@ internal sealed partial class XsltCompiler
         return selected;
     }
 
-    private CopyOfExpression CompileCopyOf(XslElement element, TemplateScope scope)
+    private Expression CompileCopyOf(XslElement element, TemplateScope scope)
     {
-        RejectValidation(element);
+        ValidationSpec spec = ReadValidation(element, literal: false);
         Expression select = Xpath(element, RequiredAttribute(element, "select"), scope);
         bool copyNamespaces = YesNo(element, "copy-namespaces", true);
-        return new CopyOfExpression(select, new ConstructionSettings { Strip = element.Attr("validation")?.Trim() != "preserve", PreserveNamespaces = copyNamespaces, InheritNamespaces = true, XsltAttributes = true });
+        return Validated(element, spec, new CopyOfExpression(select, new ConstructionSettings { Strip = spec.Strip, PreserveNamespaces = copyNamespaces, InheritNamespaces = true, XsltAttributes = true }));
     }
 
-    private CopyExpression CompileCopy(XslElement element, TemplateScope scope)
+    private Expression CompileCopy(XslElement element, TemplateScope scope)
     {
-        RejectValidation(element);
+        ValidationSpec spec = ReadValidation(element, literal: false);
         if (!YesNo(element, "inherit-namespaces", true))
         {
             throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
@@ -648,12 +645,12 @@ internal sealed partial class XsltCompiler
 
         Expression? sets = UseAttributeSets(element, "use-attribute-sets");
         Expression content = CompileSequence(element.Children, scope);
-        return new CopyExpression(sets is null ? content : new SequenceExpression(new[] { new WhenElementExpression(sets), content }), _settings, YesNo(element, "copy-namespaces", true));
+        return Validated(element, spec, new CopyExpression(sets is null ? content : new SequenceExpression(new[] { new WhenElementExpression(sets), content }), SettingsFor(spec), YesNo(element, "copy-namespaces", true)));
     }
 
-    private XslElementExpression CompileElement(XslElement element, TemplateScope scope)
+    private Expression CompileElement(XslElement element, TemplateScope scope)
     {
-        RejectValidation(element);
+        ValidationSpec spec = ReadValidation(element, literal: false);
         if (!YesNo(element, "inherit-namespaces", true))
         {
             throw new XsltNotImplementedException("inherit-namespaces=\"no\"");
@@ -666,12 +663,12 @@ internal sealed partial class XsltCompiler
             isAttribute: false);
         Expression? elementSets = UseAttributeSets(element, "use-attribute-sets");
         Expression elementContent = CompileSequence(element.Children, scope);
-        return new XslElementExpression(name, elementSets is null ? elementContent : new SequenceExpression(new[] { elementSets, elementContent }), _settings);
+        return Validated(element, spec, new XslElementExpression(name, elementSets is null ? elementContent : new SequenceExpression(new[] { elementSets, elementContent }), SettingsFor(spec)));
     }
 
-    private XslAttributeExpression CompileAttribute(XslElement element, TemplateScope scope)
+    private Expression CompileAttribute(XslElement element, TemplateScope scope)
     {
-        RejectValidation(element);
+        ValidationSpec spec = ReadValidation(element, literal: false);
         var name = new XslName(
             new AvtExpression(CompileAvt(element, RequiredAttribute(element, "name"), scope)),
             element.Attr("namespace") is { } ns ? new AvtExpression(CompileAvt(element, ns, scope)) : null,
@@ -679,7 +676,7 @@ internal sealed partial class XsltCompiler
             isAttribute: true);
         Expression content = ContentOrSelect(element, scope, out string defaultSeparator);
         Expression? separator = element.Attr("separator") is { } sep ? new AvtExpression(CompileAvt(element, sep, scope)) : null;
-        return new XslAttributeExpression(name, content, separator, defaultSeparator, _settings);
+        return Validated(element, spec, new XslAttributeExpression(name, content, separator, defaultSeparator, SettingsFor(spec)));
     }
 
     private MessageExpression CompileMessage(XslElement element, TemplateScope scope)

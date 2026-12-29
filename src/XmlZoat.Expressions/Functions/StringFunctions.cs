@@ -22,7 +22,7 @@ internal static partial class StandardFunctions
         r.Add("string-join", Sig.String, new FunctionBody { Scalar = StringJoin }, Dependencies.None, Sig.StringStar, Sig.String);
 
         // fn:string-length (§7.4.4): the number of Unicode code points.
-        r.AddWithContextItem("string-length", Sig.Integer, new FunctionBody { Scalar = (c, a) => IntegerValue.Of(CodePointLength(Str(a[0], c))) }, Sig.StringOpt);
+        r.AddWithContextItem("string-length", Sig.Integer, new FunctionBody { Scalar = (c, a) => IntegerValue.Of(CodePointLength(Str(a[0], c))) }, Sig.StringOpt, contextParameter: Sig.ItemOpt);
 
         // fn:substring (§7.4.3), with positions counted in code points.
         r.Add("substring", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Substring(Str(a[0], c), Dbl(a[1], c), double.PositiveInfinity, toEnd: true)) }, Dependencies.None, Sig.StringOpt, Sig.Double);
@@ -39,7 +39,7 @@ internal static partial class StandardFunctions
         r.Add("normalize-unicode", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeUnicode(Str(a[0], c), Str(a[1], c))) }, Dependencies.None, Sig.StringOpt, Sig.String);
 
         // fn:normalize-space (§7.4.5) and fn:translate (§7.4.9).
-        r.AddWithContextItem("normalize-space", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeSpace(Str(a[0], c))) }, Sig.StringOpt);
+        r.AddWithContextItem("normalize-space", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(NormalizeSpace(Str(a[0], c))) }, Sig.StringOpt, contextParameter: Sig.ItemOpt);
         r.Add("translate", Sig.String, new FunctionBody { Scalar = (c, a) => StringValue.Of(Translate(Str(a[0], c), Str(a[1], c), Str(a[2], c))) }, Dependencies.None, Sig.StringOpt, Sig.String, Sig.String);
 
         // fn:compare (§7.3.2) and fn:codepoint-equal (§7.3.3), with the codepoint collation.

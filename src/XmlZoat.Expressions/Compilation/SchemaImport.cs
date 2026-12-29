@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
@@ -35,6 +36,49 @@ internal interface IImportedSchema
     /// </summary>
     /// <exception cref="XmlZoatDynamicException">The node is not valid (XQDY0027).</exception>
     NodeItem? Validate(NodeItem node);
+
+    /// <summary>
+    /// Validates an element or document node against the type named <paramref name="typeNamespace"/>:<paramref name="typeLocal"/> instead of an element declaration
+    /// (XSLT 2.0 §19.2, the <c>type</c> attribute) and returns a new node with the annotations the validation gave it, or null when the schema has no such type.
+    /// </summary>
+    /// <exception cref="XmlZoatDynamicException">The node is not valid (XQDY0027).</exception>
+    NodeItem? ValidateAs(NodeItem node, string typeNamespace, string typeLocal);
+
+    /// <summary>
+    /// Validates <paramref name="value"/> against the simple type named <paramref name="typeNamespace"/>:<paramref name="typeLocal"/> and returns the annotation an
+    /// attribute with that value gets, or null when the schema has no such simple type. <see cref="AttributeAnnotation.Error"/> says why a value is not valid.
+    /// </summary>
+    AttributeAnnotation? AnnotateAttribute(string typeNamespace, string typeLocal, string value, Func<string, string?> namespaces);
+
+    /// <summary>
+    /// Validates <paramref name="value"/> against the type of the top-level attribute declaration named <paramref name="attributeNamespace"/>:<paramref name="attributeLocal"/>
+    /// (XSLT 2.0 §19.2, <c>validation="strict"</c> on an attribute), or returns null when the schema has no such declaration.
+    /// </summary>
+    AttributeAnnotation? AnnotateAttributeByDeclaration(string attributeNamespace, string attributeLocal, string value, Func<string, string?> namespaces);
+}
+
+/// <summary>What validating the value of an attribute against a simple type gives it: the type code and the typed value (XDM 1.0 §3.3.2.2), or the reason it is not valid.</summary>
+internal sealed class AttributeAnnotation
+{
+    public AttributeAnnotation(int typeCode, AtomicValue[]? values, TypeRegistry? types, string? error)
+    {
+        TypeCode = typeCode;
+        Values = values;
+        Types = types;
+        Error = error;
+    }
+
+    /// <summary>The type code of the attribute.</summary>
+    public int TypeCode { get; }
+
+    /// <summary>The typed value, or null when the attribute atomizes as its untyped value.</summary>
+    public AtomicValue[]? Values { get; }
+
+    /// <summary>The registry that resolves <see cref="TypeCode"/>.</summary>
+    public TypeRegistry? Types { get; }
+
+    /// <summary>Why the value is not valid, or null when it is.</summary>
+    public string? Error { get; }
 }
 
 /// <summary>Finds the schemas for an <c>import schema</c> declaration (XQuery 1.0 §4.13).</summary>

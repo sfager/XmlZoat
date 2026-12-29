@@ -40,8 +40,9 @@ internal sealed class ConstructionSettings
 /// and does namespace fixup so that every name used by the constructed element has its binding in scope
 /// (XQuery 1.0 §3.7.4).
 /// </summary>
-internal sealed class ConstructionSink : IXdmEventSink
+internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
 {
+    private bool _strip;
     private readonly IXdmEventSink _inner;
     private readonly ConstructionSettings _settings;
     private const byte ElementKind = 0;
@@ -61,6 +62,62 @@ internal sealed class ConstructionSink : IXdmEventSink
     {
         _inner = inner;
         _settings = settings;
+        _strip = settings.Strip;
+    }
+
+    /// <summary>
+    /// Whether the nodes written now lose their type annotations. It starts as <see cref="ConstructionSettings.Strip"/> and an instruction changes it
+    /// for the nodes it writes (XSLT 2.0 §19.2: the <c>validation</c> attribute of an instruction decides what happens to the annotations of the nodes it creates or copies).
+    /// </summary>
+    public bool Strip
+    {
+        get => _strip;
+        set => _strip = value;
+    }
+
+    /// <inheritdoc />
+    public void UseTypes(TypeRegistry types)
+    {
+        if (!_strip && _inner is IXdmAnnotationSink sink)
+        {
+            sink.UseTypes(types);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Nilled()
+    {
+        if (!_strip && _inner is IXdmAnnotationSink sink)
+        {
+            sink.Nilled();
+        }
+    }
+
+    /// <inheritdoc />
+    public void TypedValue(AtomicValue[] values)
+    {
+        if (!_strip && _inner is IXdmAnnotationSink sink)
+        {
+            sink.TypedValue(values);
+        }
+    }
+
+    /// <inheritdoc />
+    public void ElementOnlyContent()
+    {
+        if (!_strip && _inner is IXdmAnnotationSink sink)
+        {
+            sink.ElementOnlyContent();
+        }
+    }
+
+    /// <inheritdoc />
+    public void AttributeTypedValue(AtomicValue[] values)
+    {
+        if (!_strip && _inner is IXdmAnnotationSink sink)
+        {
+            sink.AttributeTypedValue(values);
+        }
     }
 
     /// <summary>Whether an element's start tag is still open, so attributes and namespaces can be added.</summary>
@@ -146,7 +203,7 @@ internal sealed class ConstructionSink : IXdmEventSink
         _marks[_elements++] = _prefixes.Count;
         _kinds.Add(ElementKind);
         _nodeDepth++;
-        _inner.StartElement(nameCode, prefix, _settings.Strip ? TypeCodes.Untyped : typeCode);
+        _inner.StartElement(nameCode, prefix, _strip ? TypeCodes.Untyped : typeCode);
         _elementUri = NamePool.Shared.GetNamespaceUri(nameCode);
         _startTagOpen = true;
         EnsureElementBinding(prefix, NamePool.Shared.GetNamespaceUri(nameCode));
@@ -206,7 +263,7 @@ internal sealed class ConstructionSink : IXdmEventSink
         Produced = true;
         string uri = NamePool.Shared.GetNamespaceUri(nameCode);
         string usedPrefix = standalone ? prefix : AttributePrefix(prefix, uri);
-        _inner.Attribute(nameCode, usedPrefix, value, _settings.Strip ? TypeCodes.UntypedAtomic : typeCode);
+        _inner.Attribute(nameCode, usedPrefix, value, _strip ? TypeCodes.UntypedAtomic : typeCode);
     }
 
     /// <inheritdoc />
@@ -599,6 +656,33 @@ internal static class ConstructorSupport
     /// <summary>Writes the value of one content part to the sink: nodes are copied, and adjacent atomic values are separated by a space (XQuery 1.0 §3.7.1.3).</summary>
     public static void WriteContent(Expression part, DynamicContext context, ConstructionSink sink)
     {
+        if (part is IConstructionMode mode)
+        {
+            bool strip = sink.Strip;
+            sink.Strip = mode.StripIn(sink);
+            try
+            {
+                WriteContentCore(part, context, sink);
+            }
+            finally
+            {
+                sink.Strip = strip;
+            }
+
+            return;
+        }
+
+        WriteContentCore(part, context, sink);
+    }
+
+    private static void WriteContentCore(Expression part, DynamicContext context, ConstructionSink sink)
+    {
+        if (part is IContentWriter writer)
+        {
+            writer.WriteContent(context, sink);
+            return;
+        }
+
         if (part is ConstructorExpression constructor)
         {
             constructor.Construct(context, sink);
@@ -632,12 +716,26 @@ internal static class ConstructorSupport
         new(new NodeItemType(kind, -1, null, null, false, null), allowsZero, allowsMany: false);
 }
 
+/// <summary>An expression that wraps the content of a constructor and writes it into a <see cref="ConstructionSink"/> itself, so each instruction inside keeps its own say over type annotations.</summary>
+internal interface IContentWriter
+{
+    /// <summary>Writes the content to <paramref name="sink"/>.</summary>
+    void WriteContent(DynamicContext context, ConstructionSink sink);
+}
+
+/// <summary>An expression that decides whether the nodes it writes into a <see cref="ConstructionSink"/> lose their type annotations.</summary>
+internal interface IConstructionMode
+{
+    /// <summary>True when the nodes the expression writes into <paramref name="sink"/> are given no type annotations.</summary>
+    bool StripIn(ConstructionSink sink);
+}
+
 /// <summary>
 /// Base of the node constructors (XQuery 1.0 §3.7). A constructor creates a node with a new identity every time
 /// it is evaluated, so it is never constant-folded; inside another constructor it writes straight into that
 /// constructor's output instead of building a tree to copy.
 /// </summary>
-internal abstract class ConstructorExpression : Expression
+internal abstract class ConstructorExpression : Expression, IConstructionMode
 {
     private readonly NodeKind _kind;
     private readonly bool _mayBeEmpty;
@@ -650,6 +748,9 @@ internal abstract class ConstructorExpression : Expression
     }
 
     protected ConstructionSettings Settings { get; }
+
+    /// <inheritdoc />
+    bool IConstructionMode.StripIn(ConstructionSink sink) => Settings.Strip;
 
     public override SequenceType StaticType => ConstructorSupport.One(_kind, _mayBeEmpty);
 
@@ -673,7 +774,16 @@ internal abstract class ConstructorExpression : Expression
     {
         if (output is ConstructionSink sink)
         {
-            Construct(context, sink);
+            bool strip = sink.Strip;
+            sink.Strip = Settings.Strip;
+            try
+            {
+                Construct(context, sink);
+            }
+            finally
+            {
+                sink.Strip = strip;
+            }
         }
         else
         {

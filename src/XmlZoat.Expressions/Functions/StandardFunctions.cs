@@ -73,7 +73,7 @@ internal sealed class Registrar
     /// Declares the function with <paramref name="parameter"/>, and a zero-argument form that uses the context
     /// item as its one argument (for example <c>fn:string()</c>, F&amp;O 1.0 §2.4).
     /// </summary>
-    public void AddWithContextItem(string name, SequenceType returnType, FunctionBody body, SequenceType parameter)
+    public void AddWithContextItem(string name, SequenceType returnType, FunctionBody body, SequenceType parameter, SequenceType? contextParameter = null)
     {
         Add(name, returnType, body, Dependencies.None, parameter);
         _library.Register(new FunctionDefinition(
@@ -81,7 +81,7 @@ internal sealed class Registrar
             0,
             0,
             LanguageLevel.XPath20,
-            (_, context) => new FunctionExpression(name, Convert(new Expression[] { new ContextItemExpression() }, new[] { parameter }, context), returnType, body, Dependencies.None)));
+            (_, context) => new FunctionExpression(name, Convert(new Expression[] { new ContextItemExpression() }, new[] { contextParameter ?? parameter }, context), returnType, body, Dependencies.None)));
     }
 
     /// <summary>

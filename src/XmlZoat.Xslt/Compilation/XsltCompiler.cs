@@ -81,6 +81,7 @@ internal sealed partial class XsltCompiler
             bool recover = IsXslt10(module.Root) && !_raiseRecoverable;
             _settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, XsltAttributes = true, RecoverMisplacedAttributes = recover };
             _program.RecoverMisplacedAttributes = recover;
+            ReadDefaultValidation(module.Root);
             // With version 1.0 an implicit result tree in the XHTML namespace is serialized as XML, not XHTML (§20.1).
             _program.Outputs.PrincipalVersion = module.Root.Attr("version")?.Trim();
         }
@@ -891,8 +892,10 @@ internal sealed partial class XsltCompiler
 
     // ---- Literal result elements (XSLT 2.0 §11.1) ----
 
-    private ElementConstructorExpression CompileLiteralElement(XslElement element, TemplateScope scope)
+    private Expression CompileLiteralElement(XslElement element, TemplateScope scope)
     {
+        ValidationSpec spec = ReadValidation(element, literal: true);
+        ConstructionSettings settings = SettingsFor(spec);
         var parts = new List<Expression>();
         if (UseAttributeSets(element, "use-attribute-sets", inXslNamespace: true) is { } literalSets)
         {
@@ -914,7 +917,7 @@ internal sealed partial class XsltCompiler
             }
 
             int code = NamePool.Shared.Allocate(attributeUri, attribute.LocalName);
-            parts.Add(new AttributeConstructorExpression(NameSpec.Fixed(code, attributePrefix), CompileAvt(element, attribute.Value, scope), _settings));
+            parts.Add(new AttributeConstructorExpression(NameSpec.Fixed(code, attributePrefix), CompileAvt(element, attribute.Value, scope), settings));
         }
 
         if (element.Children.Count > 0)
@@ -926,7 +929,7 @@ internal sealed partial class XsltCompiler
         string elementPrefix = element.Prefix;
         Alias(ref elementUri, ref elementPrefix);
         int nameCode = NamePool.Shared.Allocate(elementUri, element.LocalName);
-        return new ElementConstructorExpression(NameSpec.Fixed(nameCode, elementPrefix), AliasNamespaces(NamespacesToCopy(element)), parts.ToArray(), _settings);
+        return Validated(element, spec, new ElementConstructorExpression(NameSpec.Fixed(nameCode, elementPrefix), AliasNamespaces(NamespacesToCopy(element)), parts.ToArray(), settings));
     }
 
     /// <summary>
