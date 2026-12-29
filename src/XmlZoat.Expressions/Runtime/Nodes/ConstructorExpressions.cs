@@ -120,6 +120,25 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         }
     }
 
+    /// <inheritdoc />
+    public void AttributeIdProperties(IdProperties properties)
+    {
+        // Passed on even when the annotations are stripped: that is the point of the property.
+        if (_inner is IXdmAnnotationSink sink)
+        {
+            sink.AttributeIdProperties(properties);
+        }
+    }
+
+    /// <inheritdoc />
+    public void ElementIdProperties(IdProperties properties)
+    {
+        if (_inner is IXdmAnnotationSink sink)
+        {
+            sink.ElementIdProperties(properties);
+        }
+    }
+
     /// <summary>Whether an element's start tag is still open, so attributes and namespaces can be added.</summary>
     public bool StartTagOpen => _startTagOpen;
 
@@ -312,11 +331,25 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     {
         if (node.IsAttribute)
         {
-            Attribute(node.NameCode, node.Prefix, node.GetStringValue(), node.TypeCode);
-            if (Sequences.ValidatedValue(node) is { } attributeValues && (_nodeDepth == 0 || _startTagOpen))
+            if (node.Tree.Types is { } attributeTypes)
             {
-                // The typed value goes with the attribute; a list type has several atoms, which the type code alone cannot give back.
-                AttributeTypedValue(attributeValues);
+                // The type code of a user-defined type means nothing without the registry that defines it.
+                UseTypes(attributeTypes);
+            }
+
+            Attribute(node.NameCode, node.Prefix, node.GetStringValue(), node.TypeCode);
+            if (_nodeDepth == 0 || _startTagOpen)
+            {
+                if (Sequences.ValidatedValue(node) is { } attributeValues)
+                {
+                    // The typed value goes with the attribute; a list type has several atoms, which the type code alone cannot give back.
+                    AttributeTypedValue(attributeValues);
+                }
+
+                if (node.Tree.AttributeIdProperties(node.Index) is not IdProperties.None and var ids)
+                {
+                    AttributeIdProperties(ids);
+                }
             }
 
             return;

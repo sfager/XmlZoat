@@ -61,6 +61,11 @@ internal static class TreeReplay
                         annotationSink.Nilled();
                     }
 
+                    if (annotationSink is not null && tree.ElementIdProperties(i) is not IdProperties.None and var elementIds)
+                    {
+                        annotationSink.ElementIdProperties(elementIds);
+                    }
+
                     if (annotationSink is not null && tree.Annotations is { } annotated)
                     {
                         if (annotated.ElementValue(i) is { } elementValue)
@@ -96,6 +101,11 @@ internal static class TreeReplay
                         if (annotationSink is not null && tree.Annotations?.AttributeValue(a) is { } attributeValue)
                         {
                             annotationSink.AttributeTypedValue(attributeValue);
+                        }
+
+                        if (annotationSink is not null && tree.AttributeIdProperties(a) is not IdProperties.None and var attributeIds)
+                        {
+                            annotationSink.AttributeIdProperties(attributeIds);
                         }
                     }
 

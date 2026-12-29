@@ -1,3 +1,4 @@
+using XmlZoat.Core.Events;
 using System.Collections.Generic;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Types;
@@ -14,14 +15,20 @@ internal sealed class TreeAnnotations
     private readonly Dictionary<int, AtomicValue[]>? _elementValues;
     private readonly Dictionary<int, AtomicValue[]>? _attributeValues;
     private readonly HashSet<int>? _elementOnly;
+    private readonly Dictionary<int, IdProperties>? _attributeIds;
+    private readonly Dictionary<int, IdProperties>? _elementIds;
 
     public TreeAnnotations(
         TypeRegistry? types,
         HashSet<int>? nilled,
         Dictionary<int, AtomicValue[]>? elementValues = null,
         Dictionary<int, AtomicValue[]>? attributeValues = null,
-        HashSet<int>? elementOnly = null)
+        HashSet<int>? elementOnly = null,
+        Dictionary<int, IdProperties>? attributeIds = null,
+        Dictionary<int, IdProperties>? elementIds = null)
     {
+        _attributeIds = attributeIds;
+        _elementIds = elementIds;
         Types = types;
         _nilled = nilled;
         _elementValues = elementValues;
@@ -40,6 +47,12 @@ internal sealed class TreeAnnotations
 
     /// <summary>The typed value computed for the attribute <paramref name="attribute"/> (an index into the attribute arrays), or null when it has none.</summary>
     public AtomicValue[]? AttributeValue(int attribute) => _attributeValues is not null && _attributeValues.TryGetValue(attribute, out AtomicValue[]? values) ? values : null;
+
+    /// <summary>The is-id and is-idref properties recorded for the attribute <paramref name="attribute"/> although its type annotation was not kept.</summary>
+    public IdProperties AttributeIds(int attribute) => _attributeIds is not null && _attributeIds.TryGetValue(attribute, out IdProperties p) ? p : IdProperties.None;
+
+    /// <summary>The is-id and is-idref properties recorded for the element <paramref name="node"/>.</summary>
+    public IdProperties ElementIds(int node) => _elementIds is not null && _elementIds.TryGetValue(node, out IdProperties p) ? p : IdProperties.None;
 
     /// <summary>Whether the element <paramref name="node"/> has element-only content, so no typed value.</summary>
     public bool IsElementOnly(int node) => _elementOnly is not null && _elementOnly.Contains(node);

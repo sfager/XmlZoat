@@ -1,3 +1,4 @@
+using XmlZoat.Core.Events;
 using System;
 using System.Threading;
 
@@ -120,6 +121,59 @@ internal sealed class TinyTree
     /// <summary>The registry that resolves the type codes of this tree, or null when they are all built-in codes.</summary>
     public Types.TypeRegistry? Types => Annotations?.Types;
 
+    /// <summary>Whether any element or attribute has a type annotation other than the untyped ones: a validated tree, or one whose DTD declared attribute types.</summary>
+    public bool HasTypeInformation
+    {
+        get
+        {
+            if (Annotations is not null)
+            {
+                return true;
+            }
+
+            foreach (int code in AttType)
+            {
+                if (code != global::XmlZoat.Core.Types.TypeCodes.UntypedAtomic)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>The is-id and is-idref properties of the attribute <paramref name="attribute"/> (an index into the attribute arrays): those of its type, and those recorded when the annotation was dropped.</summary>
+    public IdProperties AttributeIdProperties(int attribute) =>
+        (Annotations?.AttributeIds(attribute) ?? IdProperties.None) | IdPropertiesOf(AttType[attribute]);
+
+    /// <summary>The is-id and is-idref properties of the element <paramref name="node"/>.</summary>
+    public IdProperties ElementIdProperties(int node) =>
+        (Annotations?.ElementIds(node) ?? IdProperties.None) | IdPropertiesOf(TypeCode(node));
+
+    private IdProperties IdPropertiesOf(int code)
+    {
+        if (code == global::XmlZoat.Core.Types.TypeCodes.ID)
+        {
+            return IdProperties.Id;
+        }
+
+        if (code == global::XmlZoat.Core.Types.TypeCodes.IDREF || code == global::XmlZoat.Core.Types.TypeCodes.IDREFS)
+        {
+            return IdProperties.IdRef;
+        }
+
+        if (code < global::XmlZoat.Core.Types.TypeCodes.BuiltInCount || Annotations?.Types is not { } registry)
+        {
+            return IdProperties.None;
+        }
+
+        // A type derived by restriction from xs:ID, xs:IDREF or xs:IDREFS has the same property.
+        global::XmlZoat.Core.Types.SchemaType type = registry.Get(code);
+        return type.IsSameOrDerivedFrom(global::XmlZoat.Core.Types.BuiltInTypes.ID) ? IdProperties.Id
+            : type.IsSameOrDerivedFrom(global::XmlZoat.Core.Types.BuiltInTypes.IDREF) || type.IsSameOrDerivedFrom(global::XmlZoat.Core.Types.BuiltInTypes.IDREFS) ? IdProperties.IdRef
+            : IdProperties.None;
+    }
     /// <summary>Whether the element <paramref name="node"/> is nilled (XDM 1.0 §5.9 dm:nilled).</summary>
     public bool IsNilled(int node) => Annotations is not null && Annotations.IsNilled(node);
 
