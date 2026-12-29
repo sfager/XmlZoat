@@ -36,4 +36,10 @@ public sealed class XsltOptions
     /// In XSLT 1.0 mode a call in any other namespace is also looked up here at run time, and <see cref="XsltTransformer.WithExtensionObject"/> adds objects for one run. <c>msxsl:script</c> is not supported.
     /// </summary>
     public IDictionary<string, object>? ExtensionObjects { get; set; }
+
+    /// <summary>
+    /// Schemas the stylesheet can import with <c>xsl:import-schema</c>. A declaration is served by the sets whose target namespaces include its <c>namespace</c>;
+    /// one with no <c>namespace</c> asks for the no-namespace schema. A declaration no set serves reads its <c>xs:schema</c> child or loads its <c>schema-location</c> through the <see cref="Resolver"/>.
+    /// </summary>
+    public IList<SchemaSet> Schemas { get; } = new List<SchemaSet>();
 }

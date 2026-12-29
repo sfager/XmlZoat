@@ -39,3 +39,4 @@ XmlZoat.Xslt.XsltTransformer.TransformToWriter(XmlZoat.XdmNode? source, System.I
 XmlZoat.Xslt.XsltTransformer.TransformToStream(XmlZoat.XdmNode? source, System.IO.Stream! output) -> void
 XmlZoat.Xslt.XsltOptions.XInclude.get -> XmlZoat.XIncludeOptions?
 XmlZoat.Xslt.XsltOptions.XInclude.set -> void
+XmlZoat.Xslt.XsltOptions.Schemas.get -> System.Collections.Generic.IList<XmlZoat.SchemaSet!>!

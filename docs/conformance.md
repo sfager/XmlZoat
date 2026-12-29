@@ -8,8 +8,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15319 | 13 | 13 | 2026-12-28 |
 | QT3 | `XQ10` | 21855 | 139 | 139 | 2026-12-28 |
-| XSLT test suite | XSLT 2.0 | 5531 | 767 | 767 | 2026-12-27 |
-| XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-27 |
+| XSLT test suite | XSLT 2.0 | 5603 | 695 | 695 | 2026-12-29 |
+| XSLT test suite | XSLT 1.0 | 1895 | 33 | 33 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
@@ -1640,3 +1640,13 @@ Results: QT3 `XQ10` passes 21,855 of 21,994 (+51 over slice 86); `XP20` is uncha
 - Sources the validator does not assess, so a type test finds an untyped node (ForExprType038 and 039, with interleave content).
 
 XSLT is still not wired.
+
+## Phase 7, slice 88: `xsl:import-schema`
+
+A stylesheet can now import schemas. The types and declarations they give are in scope in every expression, pattern and `as` attribute of the stylesheet, as they are in a query after slice 86.
+
+- **Where a schema comes from.** An `xsl:import-schema` with an `xs:schema` child compiles it. Without one, the sets of the new public `XsltOptions.Schemas` that serve the `namespace` attribute are used; failing that, `schema-location` is resolved against the base URI of the declaration and compiled through `XsltOptions.Resolver`, so nothing is read unless the host allows it (`design.md` Section 6). No schema found is XTSE0220, a schema that does not compile is XTSE0220, and a child together with `schema-location` is XTSE0215. These codes are my reading, not read from the specification.
+- **Scope.** All the declarations in the modules of a stylesheet are read before any other declaration is compiled, so their order does not matter and a schema imported in an included module is visible everywhere. A stylesheet in XSLT 1.0 mode ignores `xsl:import-schema` as before.
+- **Not done.** Nothing validates yet: `validation` and `type` attributes, `xsl:validate`, `input-type-annotations` and `schema-element()` against validated source trees need the validating stage wired into the transformer, which is the next slice.
+
+Results: XSLT 2.0 passes 5,603 of 6,298 (+72), XSLT 1.0 passes 1,895 of 1,928 (+1); no test that passed before fails. `tests/expected-failures.txt` lost 73 entries. 168 of the 695 XSLT 2.0 failures that remain say that validation of constructed nodes is not implemented.
