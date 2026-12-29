@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using XmlZoat.Core.Names;
+using XmlZoat.Core.Types;
 using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Runtime;
 using XmlZoat.Expressions.Runtime.Nodes;
@@ -47,8 +49,9 @@ internal sealed partial class XsltCompiler
             return;
         }
 
-        if (value is not ("strict" or "lax" or "preserve" or "strip"))
+        if (value is not ("preserve" or "strip"))
         {
+            // validation-0110 expects XTSE0020 for "strict"; "lax" is refused on the same footing (inferred from the suite, not read from the specification).
             throw XsltErrors.Error("XTSE0020", "'" + value + "' is not a value of the default-validation attribute.");
         }
 
@@ -82,6 +85,11 @@ internal sealed partial class XsltCompiler
             throw XsltErrors.Error("XTSE1520", "The type '" + type + "' is not a built-in type or a type of an imported schema.");
         }
 
+        if (!literal && element.LocalName == "attribute" && SchemasForTypes().Select(s => s.FindType(name.NamespaceUri, name.LocalName)).FirstOrDefault(t => t is not null) is ComplexSchemaType)
+        {
+            throw XsltErrors.Error("XTSE1530", "The type '" + type + "' of an xsl:attribute is a complex type.");
+        }
+
         return new ValidationSpec("strict", name.NamespaceUri, name.LocalName);
     }
 
@@ -107,9 +115,14 @@ internal sealed partial class XsltCompiler
         }
 
         string prefix = text.Substring(0, colon);
+        if (!XmlChars.IsNCName(prefix) || !XmlChars.IsNCName(text.Substring(colon + 1)))
+        {
+            throw XsltErrors.Error("XTSE1520", "'" + lexical + "' is not a QName.");
+        }
+
         if (!at.Namespaces.TryGetValue(prefix, out string? uri))
         {
-            throw XsltErrors.Error("XTSE0280", "The prefix of the type '" + lexical + "' is not declared.");
+            throw XsltErrors.Error("XTSE1520", "The prefix of the type '" + lexical + "' is not declared.");
         }
 
         return new XdmQName(uri, text.Substring(colon + 1));

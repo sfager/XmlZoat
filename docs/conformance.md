@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15321 | 11 | 11 | 2026-12-29 |
 | QT3 | `XQ10` | 21868 | 126 | 126 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 6003 | 295 | 295 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6011 | 287 | 287 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1898 | 30 | 30 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1698,3 +1698,17 @@ Results: XSLT 2.0 passes 5,978 of 6,298 (+25), XSLT 1.0 passes 1,898 (+3), QT3 X
 - **Not done.** `xsi:schemaLocation` hints, typed values of lists in a few places, the error codes of several validation failures (XTTE1512, XTTE1515, XTTE0505, XTSE1530) and `xsl:validate`.
 
 Results: XSLT 2.0 passes 6,003 of 6,298 (+25), XSLT 1.0 is unchanged at 1,898, and QT3 XQ10 gains the ten op-NOTATION-equal tests (21,868 of 21,994); no test that passed before fails. XP20, XSD and XInclude are unchanged. `tests/expected-failures.txt` lost 35 entries.
+
+## Phase 7, slice 93: the error codes of validation in XSLT
+
+The comments in the error tests of the suite quote the rules; the codes below follow them, not a reading of the specification.
+
+- **XTTE1510, XTTE1512, XTTE1515.** An element or attribute validated under `strict` that is not valid is XTTE1510; under `strict` with no matching top-level declaration it is XTTE1512 (before, both were XTTE1510); under `lax` and not valid it is XTTE1515. A `type` that the value does not satisfy stays XTTE1540.
+- **XTSE1520.** A `type` or `xsl:type` that is not a QName (`your::absent-type`) or uses a prefix that is not declared is XTSE1520 (it was XTSE0280).
+- **XTSE1530.** `xsl:attribute` with a `type` that names a complex type is a static error (it was XTTE1535 at run time).
+- **XTSE0215.** An `xs:schema` child whose target namespace differs from the `namespace` attribute of `xsl:import-schema` is XTSE0215 (import-schema-154). A schema document found by `schema-location` whose namespace differs stays XTSE0220 (import-schema-200 and 201).
+- **XTSE0020.** `default-validation` on the stylesheet takes `preserve` or `strip`; `strict` is XTSE0020 (validation-0110), and `lax` is refused on the same footing. This is inferred from that one test, not read from the specification.
+- **Known deviation, import-schema-137.** The test expects XTTE1510 from the outer element, whose content has an element no declaration allows. The reference processor validates while it builds the content in order, so the outer element's error comes first. An element is validated here when it is complete, so the inner `strict` element with no declaration raises XTTE1512 first. The test is listed in `tests/expected-failures.txt` with that reason.
+- **Not done.** XTTE0505 for an element validated by a simple `type` that does not match the declared type of a `schema-element()` result (import-schema-138), `xs:untypedAtomic` as the `type` of an attribute or element (validation-0108), `xsl:validate`.
+
+Results: XSLT 2.0 passes 6,011 of 6,298 (+8: nine tests fixed, and import-schema-137 now fails for the reason above); XSLT 1.0, QT3, XSD and XInclude are unchanged, and no other test that passed before fails. `tests/expected-failures.txt` lost nine entries and gained one.

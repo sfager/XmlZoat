@@ -184,13 +184,16 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
         {
             // A duplicate ID or an IDREF with no ID is XTTE1555, not a failure to match the type (taken from the suite, not read from the specification).
             bool identity = e.Message.Contains("is not unique") || e.Message.Contains("matches no ID");
-            throw XsltErrors.Error(identity ? "XTTE1555" : _typeLocal is null ? "XTTE1510" : "XTTE1540", e.Message);
+            throw XsltErrors.Error(identity ? "XTTE1555" : InvalidCode(), e.Message);
         }
 
         return _lax
             ? node
-            : throw XsltErrors.Error("XTTE1510", "No imported schema declares the element " + FirstElementName(node) + ", so it cannot be validated.");
+            : throw XsltErrors.Error("XTTE1512", "No imported schema declares the element " + FirstElementName(node) + ", so it cannot be validated.");
     }
+
+    /// <summary>The error for a node the schema finds invalid: XTTE1540 for a <c>type</c>, XTTE1515 under <c>lax</c>, XTTE1510 under <c>strict</c> (the three are told apart in error-1510 to error-1515 of the suite).</summary>
+    private string InvalidCode() => _typeLocal is not null ? "XTTE1540" : _lax ? "XTTE1515" : "XTTE1510";
 
     private static string FirstElementName(NodeItem node)
     {
@@ -252,7 +255,7 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
             // No declaration: validation="lax" keeps the attribute as it is, and "strict" cannot assess it.
             if (!_lax)
             {
-                throw XsltErrors.Error("XTTE1510", "No imported schema declares the attribute " + node.LocalName + ", so it cannot be validated.");
+                throw XsltErrors.Error("XTTE1512", "No imported schema declares the attribute " + node.LocalName + ", so it cannot be validated.");
             }
 
             sink.CopyNode(node);
@@ -267,7 +270,7 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
 
         if (annotation.Error is not null)
         {
-            throw XsltErrors.Error(_typeLocal is null ? "XTTE1510" : "XTTE1540", "The attribute " + node.LocalName + " is not valid" + (_typeLocal is null ? string.Empty : " for the type " + _typeLocal) + ": " + annotation.Error);
+            throw XsltErrors.Error(InvalidCode(), "The attribute " + node.LocalName + " is not valid" + (_typeLocal is null ? string.Empty : " for the type " + _typeLocal) + ": " + annotation.Error);
         }
 
         if (annotation.Types is { } types)

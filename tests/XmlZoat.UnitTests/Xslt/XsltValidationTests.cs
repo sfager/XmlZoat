@@ -216,4 +216,84 @@ public class XsltValidationTests
         // Assert
         Assert.That(code, Is.EqualTo("XTSE1520"));
     }
-}
+
+    [Test]
+    public void ElementWithNoDeclarationUnderStrict_IsXTTE1512()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:element name='nodeclaration' validation='strict'>1</xsl:element>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1512"));
+    }
+
+    [Test]
+    public void ElementThatIsNotValidUnderLax_IsXTTE1515()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:element name='n' validation='lax'>five</xsl:element>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1515"));
+    }
+
+    [Test]
+    public void TypeWithAPrefixThatIsNotDeclared_IsXTSE1520()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<e xsl:type='nope:t'/>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE1520"));
+    }
+
+    [Test]
+    public void AttributeWhoseTypeIsAComplexType_IsXTSE1530()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t'>"
+            + "<xsl:import-schema><xs:schema targetNamespace='urn:t'><xs:complexType name='c'><xs:sequence><xs:element name='x'/></xs:sequence></xs:complexType></xs:schema></xsl:import-schema>"
+            + "<xsl:template match='/'><e><xsl:attribute name='a' type='t:c'>1</xsl:attribute></e></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE1530"));
+    }
+
+    [Test]
+    public void InlineSchemaWithAnotherNamespaceThanTheImport_IsXTSE0215()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema'>"
+            + "<xsl:import-schema namespace='urn:one'><xs:schema targetNamespace='urn:two'/></xsl:import-schema><xsl:template match='/'>x</xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE0215"));
+    }
+
+    [Test]
+    public void DefaultValidationStrict_IsXTSE0020()
+    {
+        // Arrange
+        string style = Style("default-validation='strict'", "<e/>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE0020"));
+    }}
