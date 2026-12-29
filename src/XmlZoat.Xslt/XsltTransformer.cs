@@ -218,6 +218,12 @@ public sealed class XsltTransformer
 
             start = new CallTemplateExpression(key, program.NamedTemplates, Array.Empty<WithParam>());
         }
+        else if (source is null && _initialMode is null && program.NamedTemplates.TryGetValue("{" + XslNamespaces.Xsl + "}initial-template", out NamedTemplate? defaultInitial)
+            && !Array.Exists(defaultInitial.Body.Params, p => p.Required))
+        {
+            // With no source and no named start, a template called xsl:initial-template is the entry point. XSLT 3.0 names it; the XSLT 2.0 test suite relies on it (inferred from the suite, see docs/conformance.md).
+            start = new CallTemplateExpression("{" + XslNamespaces.Xsl + "}initial-template", program.NamedTemplates, Array.Empty<WithParam>());
+        }
         else
         {
             if (source is null)
@@ -234,7 +240,8 @@ public sealed class XsltTransformer
             start = new ApplyTemplatesExpression(new ContextItemExpression(), mode, program.Modes);
         }
 
-        var settings = new ConstructionSettings { Strip = true, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true, RecoverMisplacedAttributes = program.RecoverMisplacedAttributes };
+        // The implicit result document keeps the annotations of the nodes its instructions validated; an instruction that does not validate has stripped them already.
+        var settings = new ConstructionSettings { Strip = false, PreserveNamespaces = true, InheritNamespaces = true, BaseUri = program.BaseUri, XsltAttributes = true, RecoverMisplacedAttributes = program.RecoverMisplacedAttributes };
         var document = new DocumentConstructorExpression(start, settings);
         _resultDocuments.Clear();
         NodeItem principal = (NodeItem)document.EvaluateItem(root)!;

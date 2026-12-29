@@ -38,6 +38,13 @@ internal interface IImportedSchema
     NodeItem? Validate(NodeItem node);
 
     /// <summary>
+    /// Validates an element or document node whose outermost element names its type with <c>xsi:type</c>, though no top-level declaration covers it, and returns the
+    /// annotated node; null when the element has no <c>xsi:type</c>. XSLT uses it after <see cref="Validate"/> finds no declaration; XQuery does not (inferred from the suite).
+    /// </summary>
+    /// <exception cref="XmlZoatDynamicException">The node is not valid (XQDY0027).</exception>
+    NodeItem? ValidateByXsiType(NodeItem node);
+
+    /// <summary>
     /// Validates an element or document node against the type named <paramref name="typeNamespace"/>:<paramref name="typeLocal"/> instead of an element declaration
     /// (XSLT 2.0 §19.2, the <c>type</c> attribute) and returns a new node with the annotations the validation gave it, or null when the schema has no such type.
     /// </summary>

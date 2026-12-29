@@ -92,6 +92,18 @@ internal sealed partial class XsltCompiler
             }
         }
 
+        if (found.Count == 0 && ns is not null && ns.Trim() == XslNamespaces.Xml)
+        {
+            // The attribute declarations of the XML namespace are supplied by the processor, so importing the namespace needs no document.
+            found = new[] { _xmlNamespaceSchema ??= Wrap(() => SchemaSet.Parse(XmlNamespaceSchema, SchemaVersion.Xsd11, null, _resolver)) };
+        }
+
+        if (found.Count == 0 && location is null && inline is null)
+        {
+            // A namespace or nothing is only a hint: a stylesheet that uses no component of it still runs (inferred from the suite, not read from the specification).
+            return;
+        }
+
         if (found.Count == 0)
         {
             throw XsltErrors.Error("XTSE0220", "No schema was found for xsl:import-schema" + (ns is null ? "." : " of the namespace '" + ns + "'."));
@@ -166,4 +178,15 @@ internal sealed partial class XsltCompiler
 
     private static string Escape(string value) =>
         value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+
+    private ImportedSchema? _xmlNamespaceSchema;
+
+    /// <summary>The attributes the XML namespace defines: xml:lang (which also allows the empty string), xml:space, xml:base and xml:id.</summary>
+    private const string XmlNamespaceSchema =
+        "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"http://www.w3.org/XML/1998/namespace\">" +
+        "<xs:attribute name=\"lang\"><xs:simpleType><xs:union memberTypes=\"xs:language\"><xs:simpleType><xs:restriction base=\"xs:string\"><xs:enumeration value=\"\"/></xs:restriction></xs:simpleType></xs:union></xs:simpleType></xs:attribute>" +
+        "<xs:attribute name=\"space\"><xs:simpleType><xs:restriction base=\"xs:NCName\"><xs:enumeration value=\"default\"/><xs:enumeration value=\"preserve\"/></xs:restriction></xs:simpleType></xs:attribute>" +
+        "<xs:attribute name=\"base\" type=\"xs:anyURI\"/>" +
+        "<xs:attribute name=\"id\" type=\"xs:ID\"/>" +
+        "</xs:schema>";
 }

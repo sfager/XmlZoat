@@ -42,6 +42,9 @@ internal sealed class ValidatingSink : IXdmEventSink
     /// <summary>The verdict, available once <see cref="EndDocument"/> has been called; null before that.</summary>
     public ValidationResult? Result { get; private set; }
 
+    /// <summary>Whether a duplicate ID, or an IDREF that matches no ID, makes the document invalid; true unless set otherwise.</summary>
+    public bool CheckIdentity { get; set; } = true;
+
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
     {
@@ -63,7 +66,7 @@ internal sealed class ValidatingSink : IXdmEventSink
             throw new InvalidOperationException("EndDocument with an element still open.");
         }
 
-        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version);
+        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity);
         Result = outcome.Result;
         if (outcome.Document is not null)
         {

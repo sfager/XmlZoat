@@ -167,6 +167,18 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
                     return validated;
                 }
             }
+
+            // An element that names its type with xsi:type is assessed by that type though no declaration covers it.
+            if (_typeLocal is null)
+            {
+                foreach (IImportedSchema schema in _schemas)
+                {
+                    if (schema.ValidateByXsiType(node) is { } byType)
+                    {
+                        return byType;
+                    }
+                }
+            }
         }
         catch (XmlZoatException e) when (e.ErrorCode.LocalName == "XQDY0027")
         {

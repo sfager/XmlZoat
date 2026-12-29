@@ -140,7 +140,7 @@ public sealed class XsltEngine : ITestEngine
                 XmlZoat.Xslt.XsltResultDocument? principal = transformer.ResultDocuments.FirstOrDefault(d => d.Uri.Length == 0);
                 if (principal is not null)
                 {
-                    return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = principal.Serialize(), Messages = messages, ResultDocuments = ResultDocuments(transformer) });
+                    return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = principal.Serialize(), Messages = messages, ResultDocuments = ResultDocuments(transformer), Schemas = options.Schemas.ToArray() });
                 }
 
                 XmlZoat.Serialization.SerializationOptions serializationOptions = executable.Program.Outputs.Options(string.Empty, null, null, result.Item as NodeItem);
@@ -152,7 +152,7 @@ public sealed class XsltEngine : ITestEngine
             }
 
             List<KeyValuePair<string, Outcome>> secondary = ResultDocuments(transformer);
-            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized, Messages = messages, ResultDocuments = secondary });
+            return EngineResult.Success(new Outcome(new Item[] { result.Item }) { Serialized = serialized, Messages = messages, ResultDocuments = secondary, Schemas = options.Schemas.ToArray() });
         }
         catch (XsltNotImplementedException ex)
         {
@@ -387,6 +387,29 @@ public sealed class XsltEngine : ITestEngine
             }
         }
 
+        // The assertions of the suite write names as Q{uri}local, which XPath 2.0 does not have: each uri gets a prefix of its own.
+        var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+        expression = System.Text.RegularExpressions.Regex.Replace(expression, @"Q\{([^}]*)\}", m =>
+        {
+            if (!generated.TryGetValue(m.Groups[1].Value, out string? prefix))
+            {
+                prefix = "zq" + generated.Count;
+                generated[m.Groups[1].Value] = prefix;
+                context.DeclareNamespace(prefix, m.Groups[1].Value);
+            }
+
+            return prefix + ":";
+        });
+
+        if (o.Schemas.Length > 0)
+        {
+            context.SchemaProvider = new SchemaSetProvider(o.Schemas);
+            foreach (SchemaSet set in o.Schemas)
+            {
+                context.ImportedSchemas.Add(new ImportedSchema(set));
+            }
+        }
+
         var bindings = new List<KeyValuePair<int, Item[]>>
         {
             new(context.DeclareVariable(new XdmQName(string.Empty, ResultVariable)), o.Items),
@@ -428,5 +451,8 @@ public sealed class XsltEngine : ITestEngine
         public List<Item[]> Messages { get; init; } = new();
 
         public List<KeyValuePair<string, Outcome>> ResultDocuments { get; init; } = new();
+
+        /// <summary>The schemas of the environment, which are in scope for the XPath of an assertion.</summary>
+        public SchemaSet[] Schemas { get; init; } = Array.Empty<SchemaSet>();
     }
 }

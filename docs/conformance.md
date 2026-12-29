@@ -7,9 +7,9 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15321 | 11 | 11 | 2026-12-29 |
-| QT3 | `XQ10` | 21857 | 137 | 137 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 5953 | 345 | 345 | 2026-12-29 |
-| XSLT test suite | XSLT 1.0 | 1895 | 33 | 33 | 2026-12-29 |
+| QT3 | `XQ10` | 21858 | 136 | 136 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 5978 | 320 | 320 | 2026-12-29 |
+| XSLT test suite | XSLT 1.0 | 1898 | 30 | 30 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
@@ -1675,3 +1675,17 @@ Results: XSLT 2.0 passes 5,720 of 6,298 (+117), XSLT 1.0 is unchanged at 1,895; 
 - **Known limits.** `xsl:validate` is not built. QName and NOTATION values, ID and entity checks beyond those the schema layer makes, `xsi:schemaLocation` and the typed values of lists in a few more places are in the remaining failures.
 
 Results: XSLT 2.0 passes 5,953 of 6,298 (+233), XSLT 1.0 is unchanged at 1,895, and QT3 gains four (fn-string-length-24 and fn-normalize-space-25 in both XP20 and XQ10, from the no-argument fix); no test that passed before fails. `tests/expected-failures.txt` lost 237 entries, and the reason of the schema entries that remain says what is left.
+
+## Phase 7, slice 91: the XML namespace, NOTATION values and ID checks by node kind
+
+- **`xsl:import-schema namespace="http://www.w3.org/XML/1998/namespace"`** needs no document: the processor supplies the declarations of `xml:lang` (a `xs:language` or the empty string), `xml:space` (`default` or `preserve`), `xml:base` and `xml:id`. They are used by `validation="strict"` on `xsl:attribute`, and `xml:id` is an ID, so `fn:id` finds it. The schema is a small text in `XsltCompiler.Schemas.cs`, not the W3C `xml.xsd`; the suite imports the namespace with no location (attribute-1501 to 1507).
+- **A namespace-only import that finds no schema is not an error.** `xsl:import-schema` with no `schema-location` and no inline schema, and nothing the host has for the namespace, is ignored; a stylesheet that uses nothing from the namespace still runs (import-schema-178, 183, 184). A `schema-location` that cannot be found is still XTSE0220. Inferred from the suite, not read from the specification.
+- **No document, no named start: `xsl:initial-template`.** With no source document, no initial mode and no initial template, a template named `xsl:initial-template` is the entry point. XSLT 3.0 defines that name; the XSLT 2.0 suite relies on it (attribute-1501 and others), so it is a deliberate deviation from a 2.0 processor, which reports XTDE0040.
+- **ID and IDREF checks apply to a document node.** Validating an element on its own (`xsl:validation`, `xsl:element validation`, `xsl:copy-of` of an element) does not report a duplicate ID or an IDREF with no ID; validating a document node (`xsl:document validation`, a variable's document) does, as XTTE1555 (validation-1602, attribute-1506 and 1507 expect the error; validation-1601, 1603, 1604 and 1605 validate an element with duplicate IDs and expect success). `ValidatingSink.CheckIdentity` switches the checks. Inferred from the suite, not read from the specification.
+- **An element with `xsi:type` and no declaration** is validated by the type under `strict` in XSLT (attribute-1506 builds `<doc xsi:type="xs:anyType">`; `IImportedSchema.ValidateByXsiType`). XQuery `validate strict` does not do this: cbcl-validateexpr-5 to 7 expect XQDY0084 for such an element. Both are inferred from the suite.
+- **The implicit result document keeps the annotations of the nodes its instructions validated**, so `/*` of the principal result is not `xs:untyped` when its element was validated (validation-1601, 1603, 1604, 1605). An instruction that does not validate has stripped them already.
+- **NOTATION and QName constructors.** A value cast to a type derived from `xs:NOTATION` or `xs:QName` is checked against the facets by its expanded name, with the prefix of the value standing for its own namespace; before, `one:not1-NOTATION-enumeration-Type('one:mp3')` was rejected because the prefix could not be resolved (notation-0401 to 0404, import-schema-065).
+- **Harness.** The XPath of an XSLT assertion accepts `Q{uri}local`, which XPath 2.0 lacks: each uri gets a generated prefix. The schemas of the environment are in scope for `schema-element()` and `schema-attribute()` in an assertion.
+- **Not done.** Unparsed entities of a source document for `xs:ENTITY` values (as-3301, as-3401, match-208, match-209), the rest of NOTATION equality and `instance of` cases (notation-01xx to 07xx), XTTE1545, `xsl:validate`.
+
+Results: XSLT 2.0 passes 5,978 of 6,298 (+25), XSLT 1.0 passes 1,898 (+3), QT3 XQ10 gains notation-cast-3, and no test that passed before fails. XSD and XInclude are unchanged. 	ests/expected-failures.txt lost 29 entries.

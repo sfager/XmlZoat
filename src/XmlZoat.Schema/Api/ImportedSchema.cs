@@ -67,6 +67,13 @@ internal sealed class ImportedSchema : IImportedSchema
     }
 
     /// <inheritdoc />
+    public NodeItem? ValidateByXsiType(NodeItem node)
+    {
+        NodeItem element = node.NodeKind == NodeKind.Document ? FirstElementChild(node) : node;
+        return NamesType(element) ? ValidateWith(node, element, null) : null;
+    }
+
+    /// <inheritdoc />
     public NodeItem? ValidateAs(NodeItem node, string typeNamespace, string typeLocal)
     {
         if (FindType(typeNamespace, typeLocal) is null)
@@ -118,7 +125,8 @@ internal sealed class ImportedSchema : IImportedSchema
     private NodeItem ValidateWith(NodeItem node, NodeItem element, KeyValuePair<string, string>? type)
     {
         var builder = new TreeBuilder(fragment: false, baseUri: null);
-        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder);
+        // ID and IDREF constraints are checked for a document node and not for an element on its own (inferred from the suite, not read from the specification).
+        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document };
         IXdmEventSink target = type is { } named ? new XsiTypeSink(sink, named.Key, named.Value) : sink;
         if (node.NodeKind == NodeKind.Document)
         {
@@ -280,6 +288,20 @@ internal sealed class ImportedSchema : IImportedSchema
         public void Comment(string text) => _inner.Comment(text);
 
         public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
+    }
+
+    /// <summary>Whether the element carries <c>xsi:type</c>, which lets it be assessed with no declaration of its own (inferred from the suite, not read from the specification).</summary>
+    private static bool NamesType(NodeItem element)
+    {
+        foreach (NodeItem attribute in NodeAxes.Select(element, Axis.Attribute))
+        {
+            if (attribute.LocalName == "type" && attribute.NamespaceUri == "http://www.w3.org/2001/XMLSchema-instance")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static NodeItem FirstElementChild(NodeItem document)
