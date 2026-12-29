@@ -17,6 +17,9 @@ internal sealed class ImportedSchema : IImportedSchema
 
     public ImportedSchema(SchemaSet set) => _set = set;
 
+    /// <summary>The set this wraps.</summary>
+    public SchemaSet Set => _set;
+
     /// <inheritdoc />
     public bool Serves(string namespaceUri) => _set.TargetNamespaces.Contains(namespaceUri);
 
@@ -180,4 +183,12 @@ internal sealed class SchemaSetProvider : ISchemaProvider
     /// <inheritdoc />
     public IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri) =>
         _schemas.Where(s => s.Serves(namespaceUri)).ToArray();
+
+    /// <summary>The sets that were compiled from the schema document at <paramref name="fullPath"/>.</summary>
+    public IReadOnlyList<IImportedSchema> ImportFromLocation(string fullPath)
+    {
+        string path = System.IO.Path.GetFullPath(fullPath);
+        StringComparison comparison = System.IO.Path.DirectorySeparatorChar == (char)47 ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return _schemas.Where(s => s.Set.Locations.Any(l => string.Equals(l, path, comparison))).ToArray();
+    }
 }

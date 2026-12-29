@@ -44,6 +44,9 @@ internal sealed class XsltProgram
     /// <summary>True for an XSLT 1.0 stylesheet that recovers from misplaced attribute and namespace nodes.</summary>
     public bool RecoverMisplacedAttributes { get; set; }
 
+    /// <summary><c>input-type-annotations="strip"</c> (XSLT 2.0 §3.6.2): the source tree loses its type annotations before the transformation starts.</summary>
+    public bool StripInputAnnotations { get; set; }
+
     /// <summary>The global variables and parameters, in the order the compiler declared them; an expression reads them by index.</summary>
     public XmlZoat.Expressions.Runtime.Nodes.GlobalVariable[] Globals { get; set; } = System.Array.Empty<XmlZoat.Expressions.Runtime.Nodes.GlobalVariable>();
 

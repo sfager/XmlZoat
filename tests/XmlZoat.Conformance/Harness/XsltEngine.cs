@@ -47,6 +47,26 @@ public sealed class XsltEngine : ITestEngine
                 Resolver = new FileSystemResourceResolver(AllowedRoot(testCase.BaseDirectory)),
                 VersionMode = profile.Run == "xslt10" ? XsltVersionMode.Auto : XsltVersionMode.Force20,
             };
+            var sourceSchemas = new List<SchemaSet>();
+            foreach (XElement schema in testCase.Environment?.Element.Elements().Where(e => e.Name.LocalName == "schema") ?? Enumerable.Empty<XElement>())
+            {
+                // A schema of the environment is one the stylesheet imports or one that assesses the source; one that does not compile is left out.
+                string schemaPath = Path.GetFullPath(Path.Combine(testCase.Environment!.BaseDirectory, (string?)schema.Attribute("file") ?? string.Empty));
+                try
+                {
+                    SchemaSet set = SchemaSet.Compile(new[] { schemaPath }, new FileSystemResourceResolver(Path.GetDirectoryName(schemaPath)!), SchemaVersion.Xsd11);
+                    // Every schema is also one the stylesheet can import, so the types of a validated source are those the stylesheet sees.
+                    options.Schemas.Add(set);
+                    if (((string?)schema.Attribute("role")) != "stylesheet-import")
+                    {
+                        sourceSchemas.Add(set);
+                    }
+                }
+                catch (XmlZoatException)
+                {
+                }
+            }
+
             XsltExecutable executable = XsltExecutable.Load(new Uri(stylesheetPath).AbsoluteUri, options);
             XsltTransformer transformer = executable.CreateTransformer();
             if (test.Elements().FirstOrDefault(e => e.Name.LocalName == "initial-template") is { } template && QName(template, "name") is { } templateName)
@@ -87,6 +107,19 @@ public sealed class XsltEngine : ITestEngine
                 string sourcePath = Path.GetFullPath(Path.Combine(testCase.Environment!.BaseDirectory, sourceFile));
                 using FileStream stream = File.OpenRead(sourcePath);
                 source = XdmDocument.Load(stream, new Uri(sourcePath).AbsoluteUri);
+            }
+
+            if (source is not null && (string?)sourceElement?.Attribute("validation") is "strict" or "lax")
+            {
+                // A source the environment asks to have validated is replaced by the validated document, by the first schema that can assess it.
+                foreach (SchemaSet set in sourceSchemas.Concat(options.Schemas))
+                {
+                    if (new ImportedSchema(set).Validate((NodeItem)source.Item) is { } validated)
+                    {
+                        source = new XdmNode(validated);
+                        break;
+                    }
+                }
             }
 
             if (source is not null && (string?)sourceElement?.Attribute("select") is { } sourceSelect)

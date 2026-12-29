@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15319 | 13 | 13 | 2026-12-28 |
 | QT3 | `XQ10` | 21855 | 139 | 139 | 2026-12-28 |
-| XSLT test suite | XSLT 2.0 | 5603 | 695 | 695 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 5720 | 578 | 578 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1895 | 33 | 33 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1650,3 +1650,13 @@ A stylesheet can now import schemas. The types and declarations they give are in
 - **Not done.** Nothing validates yet: `validation` and `type` attributes, `xsl:validate`, `input-type-annotations` and `schema-element()` against validated source trees need the validating stage wired into the transformer, which is the next slice.
 
 Results: XSLT 2.0 passes 5,603 of 6,298 (+72), XSLT 1.0 passes 1,895 of 1,928 (+1); no test that passed before fails. `tests/expected-failures.txt` lost 73 entries. 168 of the 695 XSLT 2.0 failures that remain say that validation of constructed nodes is not implemented.
+
+## Phase 7, slice 89: typed sources and `input-type-annotations`
+
+A source tree that a schema validated now runs through a stylesheet with its type annotations, and a stylesheet can remove them.
+
+- **`input-type-annotations="strip"`** (on `xsl:stylesheet` or `xsl:transform` of any module; `preserve` and `unspecified` leave the source alone, and two modules that disagree are XTSE0265 as before). The source tree is copied without its annotations before the whitespace rules apply. Documents that `doc()` and `document()` load are never validated, so they need no stripping.
+- **One schema, one set.** An `xsl:import-schema` that names a `schema-location` is served first by a host set (`XsltOptions.Schemas`) that was compiled from the same document (`SchemaSet.Compile` now records the full paths it compiled), then by a host set that serves its `namespace`, and only then compiled afresh. Types from two compilations of one document are different objects and never match, so a stylesheet whose source was validated by a host set must see that set's types.
+- **Harness.** The XSLT engine compiles every `<schema>` of an environment, offers all of them to the stylesheet as `XsltOptions.Schemas`, and replaces a context source marked `validation="strict"` or `"lax"` by the validated document (the first schema with a matching global declaration). A schema that does not compile is left out. This is the same rule the QT3 engine follows.
+
+Results: XSLT 2.0 passes 5,720 of 6,298 (+117), XSLT 1.0 is unchanged at 1,895; no test that passed before fails. `tests/expected-failures.txt` lost 117 entries. 171 of the 578 XSLT 2.0 failures that remain say that validation of constructed nodes (`validation` and `type` attributes, `xsl:validate`) is not implemented; that is the next slice.

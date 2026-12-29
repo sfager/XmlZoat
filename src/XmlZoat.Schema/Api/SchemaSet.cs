@@ -37,6 +37,9 @@ public sealed class SchemaSet
 
     internal CompiledSchema Compiled => _schema;
 
+    /// <summary>The full paths of the schema documents the set was compiled from by <see cref="Compile"/>; empty for a set made by <see cref="Parse"/>.</summary>
+    internal IReadOnlyList<string> Locations { get; private set; } = Array.Empty<string>();
+
     internal XsdVersion Xsd => _version;
 
     /// <summary>The namespaces the set has element, attribute or type declarations in; the empty string stands for no namespace.</summary>
@@ -63,7 +66,10 @@ public sealed class SchemaSet
         }
 
         XsdVersion xsd = Map(version);
-        return From(SchemaChecker.Check(schemaPaths.ToList(), xsd, resolver), xsd);
+        List<string> paths = schemaPaths.ToList();
+        SchemaSet set = From(SchemaChecker.Check(paths, xsd, resolver), xsd);
+        set.Locations = paths.Select(p => System.IO.Path.GetFullPath(p)).ToArray();
+        return set;
     }
 
     /// <summary>Compiles one schema document given as text.</summary>

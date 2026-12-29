@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using XmlZoat.Xslt;
+
+namespace XmlZoat.UnitTests.Xslt;
+
+/// <summary>A source tree that a schema validated keeps its type annotations in a stylesheet, unless <c>input-type-annotations="strip"</c> removes them.</summary>
+[TestFixture]
+public class XsltTypedSourceTests
+{
+    private const string SchemaText = @"<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t' xmlns:t='urn:t' elementFormDefault='qualified'>
+  <xs:simpleType name='Small'><xs:restriction base='xs:integer'><xs:maxInclusive value='10'/></xs:restriction></xs:simpleType>
+  <xs:element name='n' type='t:Small'/>
+</xs:schema>";
+
+    private const string Source = "<n xmlns='urn:t'>5</n>";
+
+    private static string Style(string attributes, string import) =>
+        "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' " + attributes + ">"
+        + import + "<xsl:output method='text'/><xsl:template match='/'><xsl:value-of select='(t:n instance of element(*, xs:integer)), (t:n instance of element(*, xs:untyped))'/></xsl:template></xsl:stylesheet>";
+
+    private static XdmNode ValidatedSource(SchemaSet set)
+    {
+        SchemaValidationResult result = set.Validate(Source);
+        Assert.That(result.IsValid, Is.True);
+        return result.Document!;
+    }
+
+    [Test]
+    public void AValidatedSource_KeepsItsTypeAnnotations()
+    {
+        // Arrange
+        SchemaSet set = SchemaSet.Parse(SchemaText);
+        var options = new XsltOptions();
+        options.Schemas.Add(set);
+        XsltExecutable executable = XsltExecutable.Compile(Style(string.Empty, "<xsl:import-schema namespace='urn:t'/>"), options);
+
+        // Act
+        string result = executable.CreateTransformer().TransformToString(ValidatedSource(set));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true false"));
+    }
+
+    [Test]
+    public void InputTypeAnnotationsStrip_RemovesTheAnnotationsOfTheSource()
+    {
+        // Arrange
+        SchemaSet set = SchemaSet.Parse(SchemaText);
+        var options = new XsltOptions();
+        options.Schemas.Add(set);
+        XsltExecutable executable = XsltExecutable.Compile(Style("input-type-annotations='strip'", "<xsl:import-schema namespace='urn:t'/>"), options);
+
+        // Act
+        string result = executable.CreateTransformer().TransformToString(ValidatedSource(set));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("false true"));
+    }
+
+    [Test]
+    public void ASchemaLocation_IsServedByAHostSetCompiledFromTheSameDocument()
+    {
+        // Arrange: the types of the validated source and those of the stylesheet come from one set, so they match.
+        string directory = Path.Combine(Path.GetTempPath(), "xmlzoat-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string path = Path.Combine(directory, "small.xsd");
+            File.WriteAllText(path, SchemaText);
+            var resolver = new FileSystemResourceResolver(directory);
+            SchemaSet set = SchemaSet.Compile(new[] { path }, resolver);
+            var options = new XsltOptions { Resolver = resolver, BaseUri = new Uri(Path.Combine(directory, "main.xsl")).AbsoluteUri };
+            options.Schemas.Add(set);
+            string style = Style(string.Empty, "<xsl:import-schema schema-location='small.xsd'/>").Replace("xs:integer)), (t:n instance of element(*, xs:untyped))", "t:Small)), (t:n instance of element(*, xs:untyped))");
+            XsltExecutable executable = XsltExecutable.Compile(style, options);
+
+            // Act
+            string result = executable.CreateTransformer().TransformToString(ValidatedSource(set));
+
+            // Assert
+            Assert.That(result, Is.EqualTo("true false"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}
