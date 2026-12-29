@@ -109,7 +109,9 @@ public sealed class XsltEngine : ITestEngine
                 source = XdmDocument.Load(stream, new Uri(sourcePath).AbsoluteUri);
             }
 
-            if (source is not null && (string?)sourceElement?.Attribute("validation") is "strict" or "lax")
+            // A source that refers to its schema (role "source-reference") is one the processor validates with that schema, as a schema-aware processor does with xsi:schemaLocation.
+            bool refersToSchema = testCase.Environment?.Element.Elements().Any(e => e.Name.LocalName == "schema" && (string?)e.Attribute("role") == "source-reference") == true;
+            if (source is not null && ((string?)sourceElement?.Attribute("validation") is "strict" or "lax" || refersToSchema))
             {
                 // A source the environment asks to have validated is replaced by the validated document, by the first schema that can assess it.
                 foreach (SchemaSet set in sourceSchemas.Concat(options.Schemas))

@@ -345,4 +345,104 @@ public class XsltValidationTests
 
         // Assert
         Assert.That(result, Is.EqualTo("red,green,blue"));
-    }}
+    }
+
+    [Test]
+    public void AttributeAndElementValidatedAsUntypedAtomic_AreInstancesOfIt()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v' as='node()*'><xsl:attribute name='a' type='xs:untypedAtomic'>abcd</xsl:attribute><z xsl:type='xs:untypedAtomic'>abcd</z></xsl:variable>"
+            + "<xsl:value-of select='$v[1] instance of attribute(*, xs:untypedAtomic), $v[2] instance of element(*, xs:untypedAtomic)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true true"));
+    }
+
+    [Test]
+    public void ElementWithElementContentValidatedAsUntypedAtomic_IsXTTE1540()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<z xsl:type='xs:untypedAtomic'>abcd<a/>wxyz</z>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1540"));
+    }
+
+    [Test]
+    public void ElementValidatedByASimpleTypeWhoseDeclarationIsComplex_IsAssessedByTheTypeAlone()
+    {
+        // Arrange
+        string style = ContentStyle("<xsl:variable name='v'><xsl:element name='doc' namespace='urn:t' type='xs:integer'>32</xsl:element></xsl:variable><xsl:value-of select='$v/t:doc instance of element(*, xs:integer)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void CopyOfAQNameAttributeWithPreserve_IsXTTE0950()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' exclude-result-prefixes='xs'>"
+            + "<xsl:import-schema><xs:schema xmlns:t='urn:t' targetNamespace='urn:t'><xs:element name='e'><xs:complexType><xs:attribute name='q' type='xs:QName'/></xs:complexType></xs:element></xs:schema></xsl:import-schema>"
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:variable name='x' as='element()'><t:e q='t:value' xsl:validation='strict'/></xsl:variable>"
+            + "<out><xsl:copy-of select='$x/@q' validation='preserve'/></out></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE0950"));
+    }
+
+    [Test]
+    public void TypeAvailable_SeesTheTypesOfAnImportedSchema()
+    {
+        // Arrange
+        string style = ContentStyle("<xsl:value-of select=\"type-available('t:price'), type-available('t:absent'), type-available('xs:integer')\"/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true false true"));
+    }
+
+    [Test]
+    public void FunctionNamedLikeTheConstructorOfAnImportedType_IsXTSE0770()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' exclude-result-prefixes='xs t'>"
+            + "<xsl:import-schema><xs:schema targetNamespace='urn:t'><xs:simpleType name='code'><xs:restriction base='xs:string'/></xs:simpleType></xs:schema></xsl:import-schema>"
+            + "<xsl:function name='t:code' as='xs:string'><xsl:param name='in' as='xs:string'/><xsl:sequence select='$in'/></xsl:function>"
+            + "<xsl:template match='/'/></xsl:stylesheet>";
+
+        // Act
+        string code = Assert.Catch<XmlZoatException>(() => XsltExecutable.Compile(style))!.ErrorCode.LocalName;
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTSE0770"));
+    }
+
+    [Test]
+    public void PatternStartingAtTheRoot_DoesNotMatchAnElementWithNoDocumentNode()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v' as='element()'><x>text</x></xsl:variable><xsl:apply-templates select='$v'/>")
+            .Replace("</xsl:stylesheet>", "<xsl:template match='//x'>MATCHED</xsl:template></xsl:stylesheet>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("text"));
+    }
+}

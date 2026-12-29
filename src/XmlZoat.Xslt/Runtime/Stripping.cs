@@ -4,6 +4,7 @@ using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
+using XmlZoat.Core.Types;
 
 namespace XmlZoat.Xslt.Runtime;
 
@@ -197,13 +198,13 @@ internal sealed class WhitespaceRules
     }
 
     /// <summary>Forwards events, leaving out the text nodes flagged in <c>textDrop</c> (in document order).</summary>
-    private sealed class StrippingSink : IXdmEventSink
+    private sealed class StrippingSink : IXdmEventSink, IXdmAnnotationSink
     {
-        private readonly IXdmEventSink _inner;
+        private readonly TreeBuilder _inner;
         private readonly List<bool> _textDrop;
         private int _next;
 
-        public StrippingSink(IXdmEventSink inner, List<bool> textDrop)
+        public StrippingSink(TreeBuilder inner, List<bool> textDrop)
         {
             _inner = inner;
             _textDrop = textDrop;
@@ -232,5 +233,20 @@ internal sealed class WhitespaceRules
         public void Comment(string text) => _inner.Comment(text);
 
         public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
+
+        // The annotations of a validated source go with the nodes: stripping whitespace must not turn it into an unvalidated tree (validation-0201).
+        public void UseTypes(TypeRegistry types) => _inner.UseTypes(types);
+
+        public void Nilled() => _inner.Nilled();
+
+        public void TypedValue(AtomicValue[] values) => _inner.TypedValue(values);
+
+        public void ElementOnlyContent() => _inner.ElementOnlyContent();
+
+        public void AttributeTypedValue(AtomicValue[] values) => _inner.AttributeTypedValue(values);
+
+        public void AttributeIdProperties(IdProperties properties) => _inner.AttributeIdProperties(properties);
+
+        public void ElementIdProperties(IdProperties properties) => _inner.ElementIdProperties(properties);
     }
 }

@@ -44,7 +44,7 @@ internal sealed partial class XsltCompiler
             Register(functions, "system-property", 1, 1, (a, c) => new SystemPropertyExpression(a[0], c.Snapshot(), c.Level == LanguageLevel.XPath10));
             Register(functions, "function-available", 1, 2, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Function, a[0], a.Length > 1 ? a[1] : null, c.Snapshot(), string.Empty, functions, c.Level));
             Register(functions, "element-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Element, a[0], null, c.Snapshot(), _defaultNamespace, functions, c.Level));
-            Register(functions, "type-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Type, a[0], null, c.Snapshot(), string.Empty, functions, c.Level));
+            Register(functions, "type-available", 1, 1, (a, c) => new AvailabilityExpression(AvailabilityExpression.Kind.Type, a[0], null, c.Snapshot(), string.Empty, functions, c.Level, c.FindImportedType));
         }
 
         MsxslFunctions.RegisterAll(_functions);
@@ -113,6 +113,20 @@ internal sealed partial class XsltCompiler
 
     // ---- xsl:function (XSLT 2.0 §10.3) ----
 
+    /// <summary>The atomic type of an imported schema whose constructor function has the name <paramref name="name"/>, or null.</summary>
+    private XmlZoat.Core.Types.SchemaType? ConstructorFunctionOf(XdmQName name)
+    {
+        foreach (XmlZoat.Expressions.Compilation.IImportedSchema schema in _importedSchemas)
+        {
+            if (schema.FindType(name.NamespaceUri, name.LocalName) is { Variety: XmlZoat.Core.Types.TypeVariety.Atomic } type)
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Registers the signature of every stylesheet function, so that any expression can call any function whatever the order (§10.3).</summary>
     private void DeclareFunctions()
     {
@@ -136,6 +150,12 @@ internal sealed partial class XsltCompiler
                 {
                     break;
                 }
+            }
+
+            if (arity == 1 && ConstructorFunctionOf(name) is not null)
+            {
+                // The constructor function of an atomic type of an imported schema has the name of the type (type-functions-0503; the clash is inferred from the test).
+                throw XsltErrors.Error("XTSE0770", "The function " + name.ClarkName + " has the name of the constructor function of a type of an imported schema.");
             }
 
             string key = name.ClarkName + "#" + arity.ToString(System.Globalization.CultureInfo.InvariantCulture);

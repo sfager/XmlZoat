@@ -107,9 +107,9 @@ internal static class InstanceValidator
     /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
     /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). Attributes a schema would default are not added.
     /// </summary>
-    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true)
+    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true, bool byTypeOnly = false)
     {
-        var run = new Run(schema, version, annotate: true, checkIdentity, checkEntities);
+        var run = new Run(schema, version, annotate: true, checkIdentity, checkEntities) { ByTypeOnly = byTypeOnly };
         ValidationResult result = run.Validate(document);
         return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
     }
@@ -157,6 +157,9 @@ internal static class InstanceValidator
         private readonly Dictionary<XElement, ContentKind> _annotatedContentKinds = new();
         private readonly Dictionary<XAttribute, SimpleTypeDefinition> _annotatedAttributeTypes = new();
 
+        /// <summary>Whether the root element is assessed by its xsi:type alone, whatever its declaration says.</summary>
+        public bool ByTypeOnly { get; init; }
+
         public Run(CompiledSchema schema, XsdVersion version, bool annotate = false, bool checkIdentity = true, bool checkEntities = true)
         {
             _checkEntities = checkEntities;
@@ -201,7 +204,7 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("The schema location hints give the namespace '" + conflicting + "' more than one document.");
             }
 
-            ElementDeclaration? declaration = _schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
+            ElementDeclaration? declaration = ByTypeOnly && root.Attribute(Xsi + "type") is not null ? null : _schema.FindElement(root.Name.NamespaceName, root.Name.LocalName);
             if (declaration is null)
             {
                 if (root.Attribute(Xsi + "type") is { } rootType)

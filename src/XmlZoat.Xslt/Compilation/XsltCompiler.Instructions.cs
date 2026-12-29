@@ -632,7 +632,7 @@ internal sealed partial class XsltCompiler
         ValidationSpec spec = ReadValidation(element, literal: false);
         Expression select = Xpath(element, RequiredAttribute(element, "select"), scope);
         bool copyNamespaces = YesNo(element, "copy-namespaces", true);
-        return Validated(element, spec, new CopyOfExpression(select, new ConstructionSettings { Strip = spec.Strip, PreserveNamespaces = copyNamespaces, InheritNamespaces = true, XsltAttributes = true }));
+        return Validated(element, spec, new CopyOfExpression(select, new ConstructionSettings { Strip = spec.Strip, PreserveNamespaces = copyNamespaces, InheritNamespaces = true, XsltAttributes = true }, preservesTypes: spec.Mode == "preserve"));
     }
 
     private Expression CompileCopy(XslElement element, TemplateScope scope)

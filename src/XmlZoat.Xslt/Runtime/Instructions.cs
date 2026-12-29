@@ -78,17 +78,95 @@ internal sealed class CopyOfExpression : Expression, IConstructionMode
 {
     private readonly Expression _select;
     private readonly ConstructionSettings _settings;
+    private readonly bool _preservesTypes;
 
-    public CopyOfExpression(Expression select, ConstructionSettings settings)
+    public CopyOfExpression(Expression select, ConstructionSettings settings, bool preservesTypes = false)
     {
         _select = select;
         _settings = settings;
+        _preservesTypes = preservesTypes;
     }
 
     public override Expression[] Children => new[] { _select };
 
     /// <inheritdoc />
     public bool StripIn(ConstructionSink sink) => _settings.Strip;
+
+    /// <summary>
+    /// With validation="preserve", copying an attribute whose typed value has a QName or NOTATION, or an element that has one, without its namespaces
+    /// (copy-namespaces="no") is a type error, since the value depends on the namespace context (error-0950a and b; the condition is quoted in their comments).
+    /// </summary>
+    private void CheckNamespaceSensitive(NodeItem node)
+    {
+        if (!_preservesTypes || node.Tree.Annotations is null || (!node.IsAttribute && _settings.PreserveNamespaces))
+        {
+            return;
+        }
+
+        if (HasNamespaceSensitiveContent(node))
+        {
+            throw XsltErrors.Error("XTTE0950", "A node with a QName or NOTATION in its typed value is copied with validation=\"preserve\" without its namespace context.");
+        }
+    }
+
+    private static bool HasNamespaceSensitiveContent(NodeItem node)
+    {
+        TreeAnnotations? annotations = node.Tree.Annotations;
+        if (annotations is null || node.IsNamespace)
+        {
+            return false;
+        }
+
+        if (node.IsAttribute)
+        {
+            return ContainsQName(annotations.AttributeValue(node.Index));
+        }
+
+        if (node.NodeKind == NodeKind.Element)
+        {
+            if (ContainsQName(annotations.ElementValue(node.Index)))
+            {
+                return true;
+            }
+
+            foreach (NodeItem attribute in NodeAxes.Select(node, Axis.Attribute))
+            {
+                if (HasNamespaceSensitiveContent(attribute))
+                {
+                    return true;
+                }
+            }
+        }
+
+        if (node.NodeKind is NodeKind.Element or NodeKind.Document)
+        {
+            foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
+            {
+                if (child.NodeKind == NodeKind.Element && HasNamespaceSensitiveContent(child))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsQName(AtomicValue[]? values)
+    {
+        if (values is not null)
+        {
+            foreach (AtomicValue value in values)
+            {
+                if (value is QNameValue)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
 
@@ -121,6 +199,7 @@ internal sealed class CopyOfExpression : Expression, IConstructionMode
         {
             if (items.Current is NodeItem node)
             {
+                CheckNamespaceSensitive(node);
                 results.Add(Copy(node, _settings));
             }
             else

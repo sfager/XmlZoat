@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using XmlZoat.Core.Events;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
+using XmlZoat.Core.Types;
 using XmlZoat.Core.Trees;
 using XmlZoat.Expressions.Compilation;
 using XmlZoat.Expressions.Runtime;
@@ -152,6 +154,11 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
     /// <summary>Validates an element or document node and returns the node with its annotations; a lax node no declaration covers comes back as it is.</summary>
     private NodeItem ValidateTree(NodeItem node)
     {
+        if (IsUntypedAtomicType && node.NodeKind == NodeKind.Element)
+        {
+            return AsUntypedAtomic(node);
+        }
+
         if (node.NodeKind == NodeKind.Document)
         {
             CheckDocumentContent(node);
@@ -191,6 +198,62 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
             ? node
             : throw XsltErrors.Error("XTTE1512", "No imported schema declares the element " + FirstElementName(node) + ", so it cannot be validated.");
     }
+
+    /// <summary>The element with the type annotation xs:untypedAtomic, which no schema defines (validation-0108); its content is copied as it is.</summary>
+    private NodeItem AsUntypedAtomic(NodeItem element)
+    {
+        foreach (NodeItem child in NodeAxes.Select(element, Axis.Child))
+        {
+            if (child.NodeKind == NodeKind.Element)
+            {
+                // xs:untypedAtomic is a simple type, so an element with element children cannot be of it (validation-0109).
+                throw XsltErrors.Error(InvalidCode(), "The element " + element.LocalName + " has element content, which the type xs:untypedAtomic does not allow.");
+            }
+        }
+
+        var builder = new TreeBuilder(fragment: true, baseUri: null);
+        var sink = new ConstructionSink(builder, Preserving);
+        TreeReplay.Replay(element, new RetypingSink(sink, TypeCodes.UntypedAtomic));
+        return sink.Finish(builder)!;
+    }
+
+    /// <summary>Passes events on, giving the outermost element the type code it was made with.</summary>
+    private sealed class RetypingSink : IXdmEventSink
+    {
+        private readonly IXdmEventSink _inner;
+        private readonly int _typeCode;
+        private bool _done;
+
+        public RetypingSink(IXdmEventSink inner, int typeCode)
+        {
+            _inner = inner;
+            _typeCode = typeCode;
+        }
+
+        public void StartDocument(string? baseUri) => _inner.StartDocument(baseUri);
+
+        public void EndDocument() => _inner.EndDocument();
+
+        public void StartElement(int nameCode, string prefix, int typeCode)
+        {
+            _inner.StartElement(nameCode, prefix, _done ? typeCode : _typeCode);
+            _done = true;
+        }
+
+        public void Namespace(string prefix, string uri) => _inner.Namespace(prefix, uri);
+
+        public void Attribute(int nameCode, string prefix, string value, int typeCode) => _inner.Attribute(nameCode, prefix, value, typeCode);
+
+        public void EndElement() => _inner.EndElement();
+
+        public void Text(ReadOnlySpan<char> text) => _inner.Text(text);
+
+        public void Comment(string text) => _inner.Comment(text);
+
+        public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
+    }
+
+    private bool IsUntypedAtomicType => _typeLocal == "untypedAtomic" && _typeNamespace == NamespaceUris.Xs;
 
     /// <summary>The error for a node the schema finds invalid: XTTE1540 for a <c>type</c>, XTTE1515 under <c>lax</c>, XTTE1510 under <c>strict</c> (the three are told apart in error-1510 to error-1515 of the suite).</summary>
     private string InvalidCode() => _typeLocal is not null ? "XTTE1540" : _lax ? "XTTE1515" : "XTTE1510";
@@ -233,6 +296,13 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
     private void WriteAttribute(ConstructionSink sink, NodeItem node)
     {
         string value = node.GetStringValue();
+        if (IsUntypedAtomicType)
+        {
+            // xs:untypedAtomic is not a simple type of a schema, but the annotation of a node that has none (validation-0108).
+            sink.Attribute(node.NameCode, node.Prefix, value, TypeCodes.UntypedAtomic);
+            return;
+        }
+
         AttributeAnnotation? annotation = null;
         foreach (IImportedSchema schema in _schemas)
         {
