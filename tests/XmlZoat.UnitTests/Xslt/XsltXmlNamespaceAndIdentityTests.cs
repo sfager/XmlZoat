@@ -128,4 +128,50 @@ public class XsltXmlNamespaceAndIdentityTests
         // Assert
         Assert.That(result, Is.EqualTo("true true"));
     }
-}
+
+    private const string NotationSchema = "<xsl:import-schema xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:n'><xs:schema targetNamespace='urn:n' elementFormDefault='qualified'><xs:notation name='mp3' public='audio/mpeg'/>"
+        + "<xs:simpleType name='nt'><xs:restriction base='xs:NOTATION'><xs:enumeration value='t:mp3'/></xs:restriction></xs:simpleType>"
+        + "<xs:element name='e'><xs:complexType><xs:attribute name='n' type='t:nt'/><xs:attribute name='ent' type='xs:ENTITY'/></xs:complexType></xs:element></xs:schema></xsl:import-schema>";
+
+    [Test]
+    public void NotationAttributeOfAValidatedElement_HasATypedValueOfItsTypeAndOfNotation()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + " xmlns:t='urn:n' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='t xs'>" + NotationSchema
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:variable name='v'><t:e xsl:validation='strict' n='t:mp3'/></xsl:variable>"
+            + "<xsl:value-of select='data($v/t:e/@n) instance of t:nt, data($v/t:e/@n) instance of xs:NOTATION'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true true"));
+    }
+
+    [Test]
+    public void AttributeConstructedWithAQNameType_IsXTTE1545()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + " xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:my='urn:my'><xsl:template match='/'>"
+            + "<out><xsl:attribute name='n' type='xs:QName'>my:name</xsl:attribute></out></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1545"));
+    }
+
+    [Test]
+    public void EntityAttributeOfAValidatedElement_IsNotCheckedAgainstTheDtd()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + " xmlns:t='urn:n' exclude-result-prefixes='t'>" + NotationSchema
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:variable name='v'><t:e xsl:validation='strict' ent='eac'/></xsl:variable><xsl:value-of select='count($v/t:e)'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("1"));
+    }}

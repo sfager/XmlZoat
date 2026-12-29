@@ -67,8 +67,9 @@ internal interface IImportedSchema
 /// <summary>What validating the value of an attribute against a simple type gives it: the type code and the typed value (XDM 1.0 §3.3.2.2), or the reason it is not valid.</summary>
 internal sealed class AttributeAnnotation
 {
-    public AttributeAnnotation(int typeCode, AtomicValue[]? values, TypeRegistry? types, string? error)
+    public AttributeAnnotation(int typeCode, AtomicValue[]? values, TypeRegistry? types, string? error, bool involvesQName = false)
     {
+        InvolvesQName = involvesQName;
         TypeCode = typeCode;
         Values = values;
         Types = types;
@@ -86,6 +87,9 @@ internal sealed class AttributeAnnotation
 
     /// <summary>Why the value is not valid, or null when it is.</summary>
     public string? Error { get; }
+
+    /// <summary>Whether the type is derived from, or built by list or union from, xs:QName or xs:NOTATION.</summary>
+    public bool InvolvesQName { get; }
 }
 
 /// <summary>Finds the schemas for an <c>import schema</c> declaration (XQuery 1.0 §4.13).</summary>

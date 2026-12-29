@@ -107,10 +107,19 @@ internal sealed class ImportedSchema : IImportedSchema
         ValidationResult result = InstanceValidator.ValidateSimpleValue(_set.Compiled, type, value, new LookupResolver(namespaces), _set.Xsd, out AtomicValue[]? typed);
         TypeRegistry registry = _set.Compiled.TypeCodes.Registry;
         int code = _set.Compiled.TypeCodes.For(type).Code;
+        bool qname = InvolvesQName(type);
         return result.Outcome == ValidationOutcome.Valid
-            ? new AttributeAnnotation(code, typed, registry, null)
-            : new AttributeAnnotation(code, null, registry, result.Message ?? "The value is not valid for the type.");
+            ? new AttributeAnnotation(code, typed, registry, null, qname)
+            : new AttributeAnnotation(code, null, registry, result.Message ?? "The value is not valid for the type.", qname);
     }
+
+    private static bool InvolvesQName(SimpleTypeDefinition type) => type.Variety switch
+    {
+        TypeVariety.Atomic => type.Primitive?.BuiltIn?.Code is TypeCodes.QName or TypeCodes.Notation,
+        TypeVariety.List => type.ItemType is { } item && InvolvesQName(item),
+        TypeVariety.Union => type.MemberTypes.Any(InvolvesQName),
+        _ => false,
+    };
 
     private sealed class LookupResolver : INamespaceResolver
     {
@@ -125,8 +134,8 @@ internal sealed class ImportedSchema : IImportedSchema
     private NodeItem ValidateWith(NodeItem node, NodeItem element, KeyValuePair<string, string>? type)
     {
         var builder = new TreeBuilder(fragment: false, baseUri: null);
-        // ID and IDREF constraints are checked for a document node and not for an element on its own (inferred from the suite, not read from the specification).
-        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document };
+        // ID and IDREF constraints are checked for a document node and not for an element on its own; ENTITY values are not checked, as the tree no longer has its DTD (both inferred from the suite, not read from the specification).
+        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document, CheckEntities = false };
         IXdmEventSink target = type is { } named ? new XsiTypeSink(sink, named.Key, named.Value) : sink;
         if (node.NodeKind == NodeKind.Document)
         {
