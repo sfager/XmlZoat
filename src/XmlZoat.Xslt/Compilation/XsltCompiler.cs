@@ -215,6 +215,7 @@ internal sealed partial class XsltCompiler
     private XsltProgram Compile()
     {
         ImportSchemas();
+        _program.StripInputAnnotations = _inputTypeAnnotations == "strip";
         DeclareNamespaceAliases();
         DeclareGlobals();
         DeclareFunctions();

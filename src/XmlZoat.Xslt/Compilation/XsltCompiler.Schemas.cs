@@ -64,15 +64,28 @@ internal sealed partial class XsltCompiler
         }
         else
         {
-            found = _hostSchemas is null ? Array.Empty<IImportedSchema>() : _hostSchemas.Import(ns?.Trim() ?? string.Empty, Array.Empty<string>(), declaration.BaseUri);
-            if (found.Count == 0 && location is not null)
+            string? absolute = null;
+            if (location is not null)
             {
                 string baseUri = declaration.BaseUri ?? string.Empty;
-                string absolute = UriResolver.IsAbsolute(location.Trim()) ? location.Trim() : UriResolver.Resolve(location.Trim(), baseUri);
-                if (!_schemasByLocation.TryGetValue(absolute, out IImportedSchema? loaded))
+                absolute = UriResolver.IsAbsolute(location.Trim()) ? location.Trim() : UriResolver.Resolve(location.Trim(), baseUri);
+            }
+
+            // A host set compiled from the document the declaration names is that schema, so the types of nodes it validated are the ones the stylesheet sees;
+            // failing that the namespace picks the host sets, and last the document is compiled.
+            found = absolute is not null && _hostSchemas is not null ? _hostSchemas.ImportFromLocation(LocalPathOf(absolute)) : Array.Empty<IImportedSchema>();
+            if (found.Count == 0 && _hostSchemas is not null && (ns is not null || location is null))
+            {
+                found = _hostSchemas.Import(ns?.Trim() ?? string.Empty, Array.Empty<string>(), declaration.BaseUri);
+            }
+
+            if (found.Count == 0 && location is not null)
+            {
+                string documentLocation = absolute!;
+                if (!_schemasByLocation.TryGetValue(documentLocation, out IImportedSchema? loaded))
                 {
-                    loaded = Wrap(() => SchemaSet.Compile(new[] { LocalPathOf(absolute) }, _resolver, SchemaVersion.Xsd11));
-                    _schemasByLocation[absolute] = loaded;
+                    loaded = Wrap(() => SchemaSet.Compile(new[] { LocalPathOf(documentLocation) }, _resolver, SchemaVersion.Xsd11));
+                    _schemasByLocation[documentLocation] = loaded;
                 }
 
                 found = new[] { loaded };
