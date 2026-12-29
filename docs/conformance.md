@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15319 | 13 | 13 | 2026-12-28 |
-| QT3 | `XQ10` | 21804 | 190 | 190 | 2026-12-28 |
+| QT3 | `XQ10` | 21855 | 139 | 139 | 2026-12-28 |
 | XSLT test suite | XSLT 2.0 | 5531 | 767 | 767 | 2026-12-27 |
 | XSLT test suite | XSLT 1.0 | 1894 | 34 | 34 | 2026-12-27 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
@@ -1612,7 +1612,7 @@ What still fails, from the harness messages:
 The types and declarations of an imported schema are now in scope in a query.
 
 - **Types by name.** `IImportedSchema` answers `FindType`, so an atomic type of an imported schema works in `cast as`, `castable as`, `instance of`, `treat as`, sequence types and as a constructor function (`t:Small('7')`), and any type works in `element(E, T)` and `attribute(A, T)`. A list or union type is not an atomic type (`XPST0051`).
-- **Facets on a cast.** A user-defined atomic type now has an `IAtomicRestriction`, which `AtomicCaster` checks on every step of the derivation after the value is cast to the primitive type. The schema layer implements it with the validator's own facet checks, run on the canonical lexical form of the value (an `xs:decimal` always has a fraction part, so `12` is `12.0`; this is how the pattern tests CastableAs653 to 658 want it). A type whose facets the validator cannot decide is accepted. QName-based types are not covered (their value needs the namespaces in scope).
+- **Facets on a cast.** A user-defined atomic type now has an `IAtomicRestriction`, which `AtomicCaster` checks on every step of the derivation after the value is cast to the primitive type. The schema layer implements it with the validator's own facet checks, run on the canonical lexical form of the value (an `xs:decimal` always has a fraction part, so `12` is `12.0`; an `xs:double` or `xs:float` is `9.37E1`; this is how the pattern tests CastableAs653 to 658 want it, the last four from slice 87). A type whose facets the validator cannot decide is accepted. QName-based types are not covered (their value needs the namespaces in scope).
 - **`schema-element(E)` and `schema-attribute(A)`.** A top-level declaration in an imported schema gives the test. An element matches if its name is E or a member of E's substitution group, its type is that of its own declaration or derived from it, and it is nilled only if the declaration is nillable. An attribute matches by name and declared type. A node of a tree that was not validated by the schema never matches. These rules are my reading of XPath 2.0 §2.5.4, not the specification text. An undeclared name is still `XPST0008`.
 - **`fn:nilled`** returns the nilled property of a validated element; it was always false.
 
@@ -1622,5 +1622,21 @@ Results: QT3 `XQ10` passes 21,804 of 21,994 (+83 over slice 85) and `XP20` 15,31
 - `XQST0036` (18 tests that expect a static error when an imported module uses schema components its own prolog did not import): not checked.
 - Sources the validator cannot assess, so `element(E, T)` and `for $x as element(...)` find an untyped node (about 15 tests, `SpecialTypes`-style environments).
 - `op-NOTATION-equal`, `xs:NOTATION` casts from QNames, and QName-based user types.
+
+XSLT is still not wired.
+
+## Phase 7, slice 87: `fn:id` and `fn:idref` on validated trees
+
+`fn:id` and `fn:idref` already read the type annotations of a tree (an attribute or element typed `xs:ID`, `xs:IDREF` or `xs:IDREFS`), so a tree validated by a schema needed no new code in the functions. The failures were in the harness and in the facet check.
+
+- **Harness.** A QT3 environment lists its `<source>` before its `<schema>`, and the context source was validated when it was read, before any schema was known. It stayed unvalidated, so no ID was typed. The context source is now validated on first use, after the whole environment is read. This also helps any other test whose environment lists the source first.
+- **Canonical form of a double.** The facet check of a user-defined `xs:double` or `xs:float` type now uses the canonical form (`93.7` is `9.37E1`, zero is `0.0E0`), which settles CastableAs655 to 658.
+
+Results: QT3 `XQ10` passes 21,855 of 21,994 (+51 over slice 86); `XP20` is unchanged at 15,319. No test that passed before fails. `tests/expected-failures.txt` lost 51 entries. The 67 XQuery entries that remain with the schema reason are mostly:
+
+- `XQST0036` (18 tests), as before.
+- `fn:idref` over a list or union of IDREF types, and a nillable IDREF (fn-idref-30 to 32).
+- `op-NOTATION-equal`, `xs:NOTATION` casts and QName-based user types.
+- Sources the validator does not assess, so a type test finds an untyped node (ForExprType038 and 039, with interleave content).
 
 XSLT is still not wired.

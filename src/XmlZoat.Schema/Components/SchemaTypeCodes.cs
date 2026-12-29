@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Types;
@@ -131,9 +132,55 @@ internal sealed class SchemaTypeCodes
             {
                 lexical += ".0";
             }
+            else if (value is DoubleValue d)
+            {
+                lexical = CanonicalFloating(d.Value.ToString("R", CultureInfo.InvariantCulture), lexical);
+            }
+            else if (value is FloatValue f)
+            {
+                lexical = CanonicalFloating(f.Value.ToString("R", CultureInfo.InvariantCulture), lexical);
+            }
 
             return _validator.Validate(_definition, lexical, null).Outcome != ValidationOutcome.Invalid;
         }
+    }
+
+    /// <summary>The canonical form of an <c>xs:double</c> or <c>xs:float</c>: one digit, a fraction, <c>E</c> and the exponent (for example <c>9.37E1</c>).</summary>
+    private static string CanonicalFloating(string shortest, string fallback)
+    {
+        if (shortest.IndexOf('N') >= 0 || shortest.IndexOf('I') >= 0)
+        {
+            return fallback;
+        }
+
+        bool negative = shortest.StartsWith("-", StringComparison.Ordinal);
+        string unsigned = negative ? shortest.Substring(1) : shortest;
+        int exponent = 0;
+        int e = unsigned.IndexOfAny(new[] { 'E', 'e' });
+        if (e >= 0)
+        {
+            exponent = int.Parse(unsigned.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            unsigned = unsigned.Substring(0, e);
+        }
+
+        int point = unsigned.IndexOf('.');
+        string digits = point < 0 ? unsigned : unsigned.Remove(point, 1);
+        int integerDigits = point < 0 ? unsigned.Length : point;
+        int leading = 0;
+        while (leading < digits.Length - 1 && digits[leading] == '0')
+        {
+            leading++;
+        }
+
+        digits = digits.Substring(leading).TrimEnd('0');
+        if (digits.Length == 0)
+        {
+            return (negative ? "-" : string.Empty) + "0.0E0";
+        }
+
+        exponent += integerDigits - leading - 1;
+        string fraction = digits.Length > 1 ? digits.Substring(1) : "0";
+        return (negative ? "-" : string.Empty) + digits[0] + "." + fraction + "E" + exponent.ToString(CultureInfo.InvariantCulture);
     }
 
     private static int NameOf(string? name, string? targetNamespace) =>

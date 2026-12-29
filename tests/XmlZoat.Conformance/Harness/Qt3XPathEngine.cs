@@ -297,6 +297,8 @@ public sealed class Qt3XPathEngine : ITestEngine
         private string? _baseUri;
         private string? _defaultCollation;
         private NodeItem? _contextItem;
+        private string? _contextUri;
+        private bool _contextValidated;
         private readonly Dictionary<string, List<string>> _modules = new(StringComparer.Ordinal);
         private readonly List<SchemaSet> _schemas = new();
         private readonly Dictionary<string, string> _validation = new(StringComparer.Ordinal);
@@ -376,7 +378,9 @@ public sealed class Qt3XPathEngine : ITestEngine
                         string role = (string?)e.Attribute("role") ?? string.Empty;
                         if (role == ".")
                         {
-                            _contextItem = Validated(NodeItem.Root(Load(path, documentUri)), documentUri);
+                            // Validated once the whole environment is read: its schema can follow the source.
+                            _contextItem = NodeItem.Root(Load(path, documentUri));
+                            _contextUri = documentUri;
                         }
                         else if (role.StartsWith("$", StringComparison.Ordinal))
                         {
@@ -416,7 +420,19 @@ public sealed class Qt3XPathEngine : ITestEngine
             return Uri.TryCreate(uri, UriKind.Absolute, out Uri? absolute) ? absolute.OriginalString : new Uri(new Uri(_baseUri ?? new Uri(path).AbsoluteUri), uri).AbsoluteUri;
         }
 
-        public NodeItem? ContextItem => _contextItem;
+        public NodeItem? ContextItem
+        {
+            get
+            {
+                if (_contextItem is not null && !_contextValidated)
+                {
+                    _contextItem = Validated(_contextItem, _contextUri!);
+                    _contextValidated = true;
+                }
+
+                return _contextItem;
+            }
+        }
 
         public StaticContext CreateStaticContext()
         {
