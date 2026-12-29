@@ -1,0 +1,131 @@
+using XmlZoat.Xslt;
+
+namespace XmlZoat.UnitTests.Xslt;
+
+/// <summary>The XML namespace import, ID checks by node kind, the default initial template, NOTATION constructors and namespace-only schema imports.</summary>
+[TestFixture]
+public class XsltXmlNamespaceAndIdentityTests
+{
+    private const string Xsl = "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'";
+
+    private static string Run(string stylesheet, XdmNode? source = null) =>
+        XsltExecutable.Compile(stylesheet).CreateTransformer().TransformToString(source);
+
+    private static string ErrorOf(string stylesheet) =>
+        Assert.Catch<XmlZoatException>(() => Run(stylesheet, XdmDocument.Parse("<a/>")))!.ErrorCode.LocalName;
+
+    [Test]
+    public void XmlLangValidatedStrictly_AllowsTheEmptyString()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + "><xsl:import-schema namespace='http://www.w3.org/XML/1998/namespace'/><xsl:output method='text'/>"
+            + "<xsl:template match='/' name='xsl:initial-template'><xsl:variable name='v'><e><xsl:attribute name='xml:lang' select=\"''\" validation='strict'/></e></xsl:variable>"
+            + "<xsl:value-of select='count($v/e/@xml:lang)'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("1"));
+    }
+
+    [Test]
+    public void XmlSpaceValidatedStrictly_RejectsAValueThatIsNotDefaultOrPreserve()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + "><xsl:import-schema namespace='http://www.w3.org/XML/1998/namespace'/>"
+            + "<xsl:template match='/'><e><xsl:attribute name='xml:space' select=\"'foo-bar'\" validation='strict'/></e></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1510"));
+    }
+
+    private const string IdSchema = "<xsl:import-schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:schema><xs:element name='doc'><xs:complexType><xs:sequence><xs:element name='item' maxOccurs='unbounded'>"
+        + "<xs:complexType><xs:attribute name='id' type='xs:ID'/></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element></xs:schema></xsl:import-schema>";
+
+    [Test]
+    public void DuplicateIds_AreAllowedWhenAnElementIsValidated()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + ">" + IdSchema + "<xsl:output method='text'/><xsl:template match='/'>"
+            + "<xsl:variable name='v'><doc xsl:validation='strict'><item id='a'/><item id='a'/></doc></xsl:variable><xsl:value-of select='count($v/doc/item)'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("2"));
+    }
+
+    [Test]
+    public void DuplicateIds_AreXTTE1555WhenADocumentIsValidated()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + ">" + IdSchema + "<xsl:template match='/'>"
+            + "<xsl:document validation='strict'><doc><item id='a'/><item id='a'/></doc></xsl:document></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE1555"));
+    }
+
+    [Test]
+    public void NoSourceAndNoNamedStart_RunsTheTemplateCalledXslInitialTemplate()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + "><xsl:output method='text'/><xsl:template name='xsl:initial-template'>started</xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("started"));
+    }
+
+    [Test]
+    public void NamespaceOnlyImportWithNoSchema_IsNotAnError()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + "><xsl:import-schema namespace='http://example.com/none'/><xsl:output method='text'/><xsl:template match='/'>ok</xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("ok"));
+    }
+
+    [Test]
+    public void ImportWithALocationThatCannotBeFound_IsStillXTSE0220()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + "><xsl:import-schema namespace='http://example.com/none' schema-location='missing.xsd'/><xsl:template match='/'>ok</xsl:template></xsl:stylesheet>";
+
+        // Act
+        XmlZoatException? error = Assert.Catch<XmlZoatException>(() => Run(style, XdmDocument.Parse("<a/>")));
+
+        // Assert
+        Assert.That(error, Is.Not.Null);
+    }
+
+    [Test]
+    public void ConstructorOfANotationType_AcceptsAnEnumeratedNotationByItsExpandedName()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' " + Xsl + " xmlns:t='urn:n' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='t xs'>"
+            + "<xsl:import-schema xmlns:t='urn:n'><xs:schema targetNamespace='urn:n'><xs:notation name='mp3' public='audio/mpeg'/>"
+            + "<xs:simpleType name='nt'><xs:restriction base='xs:NOTATION'><xs:enumeration value='t:mp3'/></xs:restriction></xs:simpleType></xs:schema></xsl:import-schema>"
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:variable name='a' select=\"t:nt('t:mp3')\"/><xsl:value-of select='$a instance of t:nt, $a instance of xs:NOTATION'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true true"));
+    }
+}

@@ -141,8 +141,24 @@ internal sealed class SchemaTypeCodes
                 lexical = CanonicalFloating(f.Value.ToString("R", CultureInfo.InvariantCulture), lexical);
             }
 
-            return _validator.Validate(_definition, lexical, null).Outcome != ValidationOutcome.Invalid;
+            // A QName or NOTATION is checked by its expanded name, so the prefix of the value stands for its own namespace.
+            INamespaceResolver? namespaces = value is QNameValue name ? new OwnPrefix(name.Prefix, name.NamespaceUri) : null;
+            return _validator.Validate(_definition, lexical, namespaces).Outcome != ValidationOutcome.Invalid;
         }
+    }
+
+    private sealed class OwnPrefix : INamespaceResolver
+    {
+        private readonly string _prefix;
+        private readonly string _namespace;
+
+        public OwnPrefix(string prefix, string ns)
+        {
+            _prefix = prefix;
+            _namespace = ns;
+        }
+
+        public string? LookupNamespace(string prefix) => prefix == _prefix ? _namespace : prefix.Length == 0 ? string.Empty : null;
     }
 
     /// <summary>The canonical form of an <c>xs:double</c> or <c>xs:float</c>: one digit, a fraction, <c>E</c> and the exponent (for example <c>9.37E1</c>).</summary>

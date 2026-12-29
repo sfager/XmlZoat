@@ -90,10 +90,11 @@ internal sealed partial class XsltCompiler
     /// <summary>The imported schemas, then a schema with no declarations of its own, which stands for the built-in types that every stylesheet can name.</summary>
     private List<IImportedSchema> SchemasForTypes()
     {
-        _builtInSchema ??= Wrap(() => SchemaSet.Parse("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>", SchemaVersion.Xsd11, null, _resolver));
-        var all = new List<IImportedSchema>(_importedSchemas) { _builtInSchema };
+        var all = new List<IImportedSchema>(_importedSchemas) { BuiltInTypesSchema() };
         return all;
     }
+
+    private ImportedSchema BuiltInTypesSchema() => _builtInSchema ??= Wrap(() => SchemaSet.Parse("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>", SchemaVersion.Xsd11, null, _resolver));
 
     /// <summary>Resolves the QName of a <c>type</c> attribute: an unprefixed name is in the <c>xpath-default-namespace</c> in scope (inferred from the suite, not read from the specification).</summary>
     private static XdmQName ResolveTypeName(XslElement at, string lexical)

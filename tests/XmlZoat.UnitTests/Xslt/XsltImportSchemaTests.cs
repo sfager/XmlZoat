@@ -61,10 +61,10 @@ public class XsltImportSchemaTests
     }
 
     [Test]
-    public void ADeclarationNoSchemaServes_IsXtse0220()
+    public void ADeclarationWithALocationNoSchemaServes_IsXtse0220()
     {
         // Arrange
-        string style = Style("<xsl:import-schema namespace='urn:missing'/>", "x");
+        string style = Style("<xsl:import-schema namespace='urn:missing' schema-location='missing.xsd'/>", "x");
 
         // Act and Assert
         Assert.That(ErrorOf(style), Is.EqualTo("XTSE0220"));

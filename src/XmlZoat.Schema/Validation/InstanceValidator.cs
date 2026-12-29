@@ -107,9 +107,9 @@ internal static class InstanceValidator
     /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
     /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). Attributes a schema would default are not added.
     /// </summary>
-    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version)
+    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true)
     {
-        var run = new Run(schema, version, annotate: true);
+        var run = new Run(schema, version, annotate: true, checkIdentity);
         ValidationResult result = run.Validate(document);
         return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
     }
@@ -156,13 +156,13 @@ internal static class InstanceValidator
         private readonly Dictionary<XElement, ContentKind> _annotatedContentKinds = new();
         private readonly Dictionary<XAttribute, SimpleTypeDefinition> _annotatedAttributeTypes = new();
 
-        public Run(CompiledSchema schema, XsdVersion version, bool annotate = false)
+        public Run(CompiledSchema schema, XsdVersion version, bool annotate = false, bool checkIdentity = true)
         {
             _annotate = annotate;
             _schema = schema;
             _simple = new SimpleTypeValidator(version);
             _version = version;
-            _checkIdrefs = true;
+            _checkIdrefs = checkIdentity;
             _multipleIds = version != XsdVersion.Xsd10;
         }
 
@@ -236,7 +236,7 @@ internal static class InstanceValidator
                 return f;
             }
 
-            if (_duplicateId is not null)
+            if (_duplicateId is not null && _checkIdrefs)
             {
                 return ValidationResult.Invalid("The ID '" + _duplicateId + "' is not unique.");
             }
@@ -1802,7 +1802,7 @@ internal static class InstanceValidator
                 RecordInheritable(element, uses);
             }
 
-            if (_duplicateId is not null)
+            if (_duplicateId is not null && _checkIdrefs)
             {
                 return ValidationResult.Invalid("The ID '" + _duplicateId + "' is not unique.");
             }
