@@ -66,7 +66,28 @@ public abstract class Assertion
     internal static string ReadTextOrFile(XElement element, string baseDirectory)
     {
         string? file = Attr(element, "file");
-        return file is null ? element.Value : System.IO.File.ReadAllText(System.IO.Path.Combine(baseDirectory, file));
+        return file is null ? element.Value : ReadFile(System.IO.Path.Combine(baseDirectory, file));
+    }
+
+    /// <summary>Reads a file as text in the encoding its XML declaration names (UTF-8 when it names none), so a result file in ISO-8859-1 is not read as mangled UTF-8.</summary>
+    private static string ReadFile(string path)
+    {
+        byte[] bytes = System.IO.File.ReadAllBytes(path);
+        string head = System.Text.Encoding.ASCII.GetString(bytes, 0, System.Math.Min(bytes.Length, 200));
+        System.Text.RegularExpressions.Match declaration = System.Text.RegularExpressions.Regex.Match(head, @"^\s*<\?xml[^>]*\sencoding\s*=\s*[""']([A-Za-z0-9._\-]+)[""']");
+        if (declaration.Success)
+        {
+            try
+            {
+                return System.Text.Encoding.GetEncoding(declaration.Groups[1].Value).GetString(bytes);
+            }
+            catch (System.ArgumentException)
+            {
+                // An encoding this platform does not know is read as UTF-8, as before.
+            }
+        }
+
+        return System.IO.File.ReadAllText(path);
     }
 }
 

@@ -48,6 +48,9 @@ internal sealed class ValidatingSink : IXdmEventSink
     /// <summary>Whether an ENTITY value must name an unparsed entity of the document; true unless set otherwise. A tree built from events no longer has the declarations to check against.</summary>
     public bool CheckEntities { get; set; } = true;
 
+    /// <summary>Whether the root element is assessed by the type its <c>xsi:type</c> names and not by its declaration, if it has one (validation by <c>type</c> in XSLT, import-schema-138).</summary>
+    public bool ByTypeOnly { get; set; }
+
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
     {
@@ -69,7 +72,7 @@ internal sealed class ValidatingSink : IXdmEventSink
             throw new InvalidOperationException("EndDocument with an element still open.");
         }
 
-        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity, CheckEntities);
+        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity, CheckEntities, ByTypeOnly);
         Result = outcome.Result;
         if (outcome.Document is not null)
         {

@@ -60,6 +60,29 @@ public class XsltTypedSourceTests
     }
 
     [Test]
+    public void AValidatedSource_KeepsItsTypeAnnotationsWhenWhitespaceIsStripped()
+    {
+        // Arrange: a source with a whitespace-only text node, which strip-space makes the transformer copy.
+        SchemaSet set = SchemaSet.Parse(@"<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t' xmlns:t='urn:t' elementFormDefault='qualified'>
+  <xs:simpleType name='Small'><xs:restriction base='xs:integer'><xs:maxInclusive value='10'/></xs:restriction></xs:simpleType>
+  <xs:element name='w'><xs:complexType mixed='true'><xs:sequence><xs:element name='n' type='t:Small'/></xs:sequence></xs:complexType></xs:element>
+</xs:schema>");
+        SchemaValidationResult validated = set.Validate("<w xmlns='urn:t'> <n>5</n> </w>");
+        var options = new XsltOptions();
+        options.Schemas.Add(set);
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t'>"
+            + "<xsl:import-schema namespace='urn:t'/><xsl:strip-space elements='*'/><xsl:output method='text'/>"
+            + "<xsl:template match='/'><xsl:value-of select='t:w/t:n instance of element(*, t:Small)'/></xsl:template></xsl:stylesheet>";
+        XsltExecutable executable = XsltExecutable.Compile(style, options);
+
+        // Act
+        string result = executable.CreateTransformer().TransformToString(validated.Document!);
+
+        // Assert
+        Assert.That(validated.IsValid, Is.True);
+        Assert.That(result, Is.EqualTo("true"));
+    }
+    [Test]
     public void ASchemaLocation_IsServedByAHostSetCompiledFromTheSameDocument()
     {
         // Arrange: the types of the validated source and those of the stylesheet come from one set, so they match.

@@ -135,7 +135,7 @@ internal sealed class ImportedSchema : IImportedSchema
     {
         var builder = new TreeBuilder(fragment: false, baseUri: null);
         // ID and IDREF constraints are checked for a document node and not for an element on its own; ENTITY values are not checked, as the tree no longer has its DTD (both inferred from the suite, not read from the specification).
-        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document, CheckEntities = false };
+        var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document, CheckEntities = false, ByTypeOnly = type is not null };
         IXdmEventSink target = type is { } named ? new XsiTypeSink(sink, named.Key, named.Value) : sink;
         if (node.NodeKind == NodeKind.Document)
         {
@@ -264,6 +264,7 @@ internal sealed class ImportedSchema : IImportedSchema
         private readonly string _typeNamespace;
         private readonly string _typeLocal;
         private bool _done;
+        private bool _pending;
 
         public XsiTypeSink(IXdmEventSink inner, string typeNamespace, string typeLocal)
         {
@@ -278,13 +279,26 @@ internal sealed class ImportedSchema : IImportedSchema
 
         public void StartElement(int nameCode, string prefix, int typeCode)
         {
+            Flush();
             _inner.StartElement(nameCode, prefix, typeCode);
             if (_done)
             {
                 return;
             }
 
+            // The declaration of the type's prefix goes after those the element has, so that an element in the namespace of the type keeps its own prefix (match-185).
             _done = true;
+            _pending = true;
+        }
+
+        private void Flush()
+        {
+            if (!_pending)
+            {
+                return;
+            }
+
+            _pending = false;
             const string Prefix = "xzt";
             string value = _typeLocal;
             if (_typeNamespace.Length > 0)
@@ -298,15 +312,35 @@ internal sealed class ImportedSchema : IImportedSchema
 
         public void Namespace(string prefix, string uri) => _inner.Namespace(prefix, uri);
 
-        public void Attribute(int nameCode, string prefix, string value, int typeCode) => _inner.Attribute(nameCode, prefix, value, typeCode);
+        public void Attribute(int nameCode, string prefix, string value, int typeCode)
+        {
+            Flush();
+            _inner.Attribute(nameCode, prefix, value, typeCode);
+        }
 
-        public void EndElement() => _inner.EndElement();
+        public void EndElement()
+        {
+            Flush();
+            _inner.EndElement();
+        }
 
-        public void Text(ReadOnlySpan<char> text) => _inner.Text(text);
+        public void Text(ReadOnlySpan<char> text)
+        {
+            Flush();
+            _inner.Text(text);
+        }
 
-        public void Comment(string text) => _inner.Comment(text);
+        public void Comment(string text)
+        {
+            Flush();
+            _inner.Comment(text);
+        }
 
-        public void ProcessingInstruction(string target, string data) => _inner.ProcessingInstruction(target, data);
+        public void ProcessingInstruction(string target, string data)
+        {
+            Flush();
+            _inner.ProcessingInstruction(target, data);
+        }
     }
 
     /// <summary>Whether the element carries <c>xsi:type</c>, which lets it be assessed with no declaration of its own (inferred from the suite, not read from the specification).</summary>

@@ -59,13 +59,20 @@ internal sealed class PatternAlternative
         for (NodeItem? candidate = node; candidate is not null; candidate = candidate.Parent)
         {
             frame.SetFocus(candidate, 1, 1);
-            SequenceIterator selected = _expression.Iterate(frame);
-            while (selected.MoveNext())
+            try
             {
-                if (selected.Current is NodeItem found && found.Equals(node))
+                SequenceIterator selected = _expression.Iterate(frame);
+                while (selected.MoveNext())
                 {
-                    return true;
+                    if (selected.Current is NodeItem found && found.Equals(node))
+                    {
+                        return true;
+                    }
                 }
+            }
+            catch (XmlZoatException e) when (e.ErrorCode.LocalName == "XPDY0050")
+            {
+                // A pattern that starts at the root, evaluated for a node in a tree with no document node, does not match (match-178, 183 and 190; inferred from the suite).
             }
         }
 

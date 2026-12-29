@@ -8,8 +8,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
 | QT3 | `XQ10` | 21877 | 117 | 117 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 6032 | 266 | 266 | 2026-12-29 |
-| XSLT test suite | XSLT 1.0 | 1899 | 29 | 29 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6046 | 252 | 252 | 2026-12-29 |
+| XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
@@ -1734,3 +1734,23 @@ The rules below are inferred from the tests, not read from the specification.
 - **Not done.** The tests listed in earlier slices as needing schema-typed behaviour, apart from the six above.
 
 Results: XSLT 2.0 passes 6,032 of 6,298 (+6); XSLT 1.0, QT3, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 6 entries.
+
+## Phase 7, slice 96: validation by type alone, type availability and the sources of the schema-aware tests
+
+The rules below are inferred from the tests, not read from the specification, unless a comment of the test quotes the rule.
+
+- **`xs:untypedAtomic` as a `type`.** An attribute or element built with `type="xs:untypedAtomic"` (or `xsl:type`) gets that annotation, though no schema defines the type (validation-0108). An element with element children cannot be of it: XTTE1540 (validation-0109).
+- **A `type` is assessed without the declaration.** An element built by `xsl:element` with a simple `type` while the schema declares an element of that name with a complex type is validated against the `type` alone, not tested against the declaration, so the failure comes later from the `as` of the result as XTTE0505 (import-schema-138). `ValidatingSink.ByTypeOnly` and `InstanceValidator.Run.ByTypeOnly` do this.
+- **Types match by name across compiles.** `element(*, T)` compared schema types by reference, so a source validated by one compile of a schema did not match a type the stylesheet imported by `schema-location`, which compiled the same schema again. A type that has a name also matches a type of the same name in the base chain of the node's type. This is why the harness used to see `validation-0201` fail with XTTE0790.
+- **`xsl:strip-space` keeps the annotations.** `WhitespaceRules.Apply` copies the source when it removes whitespace, and the copy lost the type registry and typed values of a validated source. `StrippingSink` now passes the annotation events on.
+- **`type-available`** also finds the types of the imported schemas (type-available-0149).
+- **XTSE0770 for a function with the name of a type constructor.** A stylesheet function of one parameter whose name is that of an atomic type of an imported schema clashes with the constructor function of that type (type-functions-0503).
+- **XTTE0950.** `xsl:copy-of` with `validation="preserve"` of an attribute whose typed value contains a QName or NOTATION, or of an element that has one in its subtree when `copy-namespaces="no"`, is a type error; the rule is quoted in the comment of error-0950a and b. `xsl:copy` is not checked.
+- **A pattern that starts at the root does not match a node with no document node.** The XPDY0050 of `//element(n, T)` evaluated for a parentless element is taken as no match (match-178, 183 and 190).
+- **A type declaration keeps the prefix of its element.** `XsiTypeSink` declared its own prefix first, so an element in the namespace of its type got that prefix back from the validated tree (match-185). The declaration now comes after those of the element.
+- **Harness.** A source whose environment has a schema with `role="source-reference"` is validated with that schema, as a schema-aware processor does with `xsi:schemaLocation` (type-functions-0101, select-6101, sequence-0124, sequence-0125). A result file with an XML declaration is read in the encoding it names, not as UTF-8 (the file of validation-0201 is ISO-8859-1).
+- **Known deviation, validation-0201.** The output equals the expected serialization apart from the indentation whitespace of `indent="yes"`, which the reference processor lays out differently (8 spaces inside `head`, none after the XML declaration). It cannot pass without copying that layout.
+- **Known deviation, type-functions-0401.** The result has the newlines of the `xsl:text` instructions of the stylesheet, which the expected result does not; the harness drops whitespace-only text next to elements only at the top of the result.
+- **Not done.** treat-as-0101 and 0301 (a function with no `as` that returns two text nodes gives `true true` where the test expects `truetrue`; the rule is not found), import-schema-177 (two schemas of one namespace with different import precedence), match-287 (XPath 3.0 syntax), validation-0214 and 0215 (`item-separator` is XSLT 3.0), validation-0701, import-schema-048, 076 and 164, and the rest of the list of earlier slices.
+
+Results: XSLT 2.0 passes 6,046 of 6,298 (+14), XSLT 1.0 1,900 (+1); QT3, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 14 entries and two reasons were made specific.

@@ -354,9 +354,11 @@ internal sealed class AvailabilityExpression : Expression
     private readonly string _defaultNamespace;
     private readonly FunctionLibrary _functions;
     private readonly LanguageLevel _level;
+    private readonly Func<string, string, SchemaType?>? _findImportedType;
 
-    public AvailabilityExpression(Kind kind, Expression name, Expression? arity, INamespaceResolver namespaces, string defaultNamespace, FunctionLibrary functions, LanguageLevel level)
+    public AvailabilityExpression(Kind kind, Expression name, Expression? arity, INamespaceResolver namespaces, string defaultNamespace, FunctionLibrary functions, LanguageLevel level, Func<string, string, SchemaType?>? findImportedType = null)
     {
+        _findImportedType = findImportedType;
         _kind = kind;
         _name = name;
         _arity = arity;
@@ -385,7 +387,7 @@ internal sealed class AvailabilityExpression : Expression
             case Kind.Element:
                 return IsInstruction(QNames.Resolve(lexical, _namespaces, _defaultNamespace, "XTDE1440", "element name"));
             case Kind.Type:
-                return IsType(QNames.Resolve(lexical, _namespaces, string.Empty, "XTDE1428", "type name"));
+                return IsType(QNames.Resolve(lexical, _namespaces, string.Empty, "XTDE1428", "type name"), _findImportedType);
             default:
                 return IsFunction(context, QNames.Resolve(lexical, _namespaces, NamespaceUris.Fn, "XTDE1400", "function name"));
         }
@@ -421,10 +423,30 @@ internal sealed class AvailabilityExpression : Expression
         return _functions.TryResolve(uri, local, arity, _level, out _);
     }
 
-    private static bool IsType(string clarkName)
+    /// <summary>A built-in type of the xs namespace, or a user-defined type of an imported schema (XSLT 2.0 §18.2).</summary>
+    private static bool IsType(string clarkName, Func<string, string, SchemaType?>? findImportedType)
     {
         const string xs = "{" + NamespaceUris.Xs + "}";
-        return clarkName.StartsWith(xs, StringComparison.Ordinal) && BuiltInTypes.TryGetByLocalName(clarkName.Substring(xs.Length), out _);
+        if (clarkName.StartsWith(xs, StringComparison.Ordinal))
+        {
+            return BuiltInTypes.TryGetByLocalName(clarkName.Substring(xs.Length), out _);
+        }
+
+        if (findImportedType is null)
+        {
+            return false;
+        }
+
+        string uri = string.Empty;
+        string local = clarkName;
+        if (clarkName.Length > 0 && clarkName[0] == '{')
+        {
+            int end = clarkName.IndexOf('}');
+            uri = clarkName.Substring(1, end - 1);
+            local = clarkName.Substring(end + 1);
+        }
+
+        return findImportedType(uri, local) is not null;
     }
 
     /// <summary>The instruction elements this processor supports (XSLT 2.0 §6 to §17), as expanded names. Each slice that adds an instruction adds it here.</summary>
