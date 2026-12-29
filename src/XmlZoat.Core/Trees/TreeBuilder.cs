@@ -56,6 +56,8 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
     private HashSet<int>? _nilled;
     private Dictionary<int, AtomicValue[]>? _elementValues;
     private Dictionary<int, AtomicValue[]>? _attributeValues;
+    private Dictionary<int, IdProperties>? _attributeIds;
+    private Dictionary<int, IdProperties>? _elementIds;
     private HashSet<int>? _elementOnly;
     private Dictionary<string, UnparsedEntityInfo>? _entities;
     private Dictionary<string, NotationInfo>? _notations;
@@ -189,6 +191,28 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
         }
 
         (_attributeValues ??= new Dictionary<int, AtomicValue[]>())[_attCount - 1] = values;
+    }
+
+    /// <inheritdoc />
+    public void AttributeIdProperties(IdProperties properties)
+    {
+        if (_attCount == 0)
+        {
+            throw new InvalidOperationException("There is no attribute to give ID properties.");
+        }
+
+        (_attributeIds ??= new Dictionary<int, IdProperties>())[_attCount - 1] = properties;
+    }
+
+    /// <inheritdoc />
+    public void ElementIdProperties(IdProperties properties)
+    {
+        if (!_inStartTag)
+        {
+            throw new InvalidOperationException("ID properties must be given directly after StartElement.");
+        }
+
+        (_elementIds ??= new Dictionary<int, IdProperties>())[_open[_level]] = properties;
     }
 
     /// <inheritdoc />
@@ -358,9 +382,9 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
             _prefixes.ToArray(), _documentUri, _fragment,
             _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()),
-            _types is null && _nilled is null && _elementValues is null && _attributeValues is null && _elementOnly is null
+            _types is null && _nilled is null && _elementValues is null && _attributeValues is null && _elementOnly is null && _attributeIds is null && _elementIds is null
                 ? null
-                : new TreeAnnotations(_types, _nilled, _elementValues, _attributeValues, _elementOnly));
+                : new TreeAnnotations(_types, _nilled, _elementValues, _attributeValues, _elementOnly, _attributeIds, _elementIds));
     }
 
     private void BeginContent()

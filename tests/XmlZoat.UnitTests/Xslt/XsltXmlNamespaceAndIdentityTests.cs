@@ -174,4 +174,50 @@ public class XsltXmlNamespaceAndIdentityTests
 
         // Assert
         Assert.That(result, Is.EqualTo("1"));
+    }
+
+    private static string IdStyle(string body) =>
+        "<xsl:stylesheet version='2.0' " + Xsl + " xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' default-validation='preserve' exclude-result-prefixes='t xs'>"
+        + "<xsl:import-schema><xs:schema targetNamespace='urn:t'><xs:simpleType name='tetra'><xs:restriction base='xs:ID'><xs:pattern value='[a-z]{4}'/></xs:restriction></xs:simpleType></xs:schema></xsl:import-schema>"
+        + "<xsl:output method='text'/><xsl:template match='/'>" + body + "</xsl:template></xsl:stylesheet>";
+
+    [Test]
+    public void IdFunction_FindsAnAttributeWhoseTypeIsDerivedFromXsID()
+    {
+        // Arrange
+        string style = IdStyle("<xsl:variable name='v'><p><xsl:attribute name='code' type='t:tetra'>ghjk</xsl:attribute></p></xsl:variable><xsl:value-of select=\"count(id('ghjk', $v))\"/>");
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("1"));
+    }
+
+    [Test]
+    public void IdAttributeCopiedWithStrip_IsStillAnIdButHasNoType()
+    {
+        // Arrange
+        string style = IdStyle("<xsl:variable name='typed'><x><e><xsl:attribute name='id' type='xs:ID'>A1</xsl:attribute></e></x></xsl:variable><xsl:variable name='v'><xsl:copy-of select='$typed/x' validation='strip'/></xsl:variable>"
+            + "<xsl:value-of select=\"count(id('A1', $v)), $v/x/e/@id instance of attribute(*, xs:ID)\"/>");
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("1 false"));
+    }
+
+    [Test]
+    public void IdrefAttributeCopiedWithStrip_IsStillAnIdref()
+    {
+        // Arrange
+        string style = IdStyle("<xsl:variable name='typed'><x><e><xsl:attribute name='id' type='xs:ID'>A1</xsl:attribute></e><r><xsl:attribute name='ref' type='xs:IDREF'>A1</xsl:attribute></r></x></xsl:variable><xsl:variable name='v'><xsl:copy-of select='$typed/x' validation='strip'/></xsl:variable>"
+            + "<xsl:value-of select=\"count(idref('A1', $v)), $v/x/r/@ref instance of attribute(*, xs:IDREF)\"/>");
+
+        // Act
+        string result = Run(style, XdmDocument.Parse("<a/>"));
+
+        // Assert
+        Assert.That(result, Is.EqualTo("1 false"));
     }}

@@ -161,7 +161,7 @@ public sealed class XsltTransformer
             Item? sourceItem = source.Item;
             if (sourceItem is NodeItem sourceNode)
             {
-                if (program.StripInputAnnotations && sourceNode.Tree.Annotations is not null)
+                if (program.StripInputAnnotations && sourceNode.Tree.HasTypeInformation)
                 {
                     sourceNode = CopyOfExpression.Copy(sourceNode, new ConstructionSettings { Strip = true, BaseUri = sourceNode.Tree.DocumentUri });
                 }

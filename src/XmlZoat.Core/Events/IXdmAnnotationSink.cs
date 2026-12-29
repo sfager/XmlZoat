@@ -31,4 +31,13 @@ internal interface IXdmAnnotationSink
 
     /// <summary>Gives the typed value of the attribute just added with <see cref="IXdmEventSink.Attribute"/>.</summary>
     void AttributeTypedValue(AtomicValue[] values);
+
+    /// <summary>
+    /// Gives the is-id and is-idref properties of the attribute just added, which it keeps when the type annotation is not: stripping annotations does not
+    /// make an ID attribute an ordinary one (import-schema-005 and strip-type-annotations-021; inferred from the suite).
+    /// </summary>
+    void AttributeIdProperties(IdProperties properties);
+
+    /// <summary>Gives the is-id and is-idref properties of the element just started, in the same place as <see cref="TypedValue"/>.</summary>
+    void ElementIdProperties(IdProperties properties);
 }

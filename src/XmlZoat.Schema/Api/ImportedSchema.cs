@@ -245,6 +245,16 @@ internal sealed class ImportedSchema : IImportedSchema
                 _inner.AttributeTypedValue(values);
             }
         }
+
+        public void AttributeIdProperties(IdProperties properties)
+        {
+            if (!_skipped)
+            {
+                _inner.AttributeIdProperties(properties);
+            }
+        }
+
+        public void ElementIdProperties(IdProperties properties) => _inner.ElementIdProperties(properties);
     }
 
     /// <summary>Gives the outermost element it passes on an <c>xsi:type</c> attribute naming a type, so the validator assesses the element against that type.</summary>

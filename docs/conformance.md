@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
 | QT3 | `XQ10` | 21877 | 117 | 117 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 6026 | 272 | 272 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6032 | 266 | 266 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1899 | 29 | 29 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1722,3 +1722,15 @@ Results: XSLT 2.0 passes 6,011 of 6,298 (+8: nine tests fixed, and import-schema
 - **Not done.** import-schema-005, 077 and 079 (they give an empty result; the cause is not found yet), validation-0201, XTTE0505 for a simple `type` on an element whose declaration is complex (import-schema-138), `xs:untypedAtomic` as a `type` (validation-0108).
 
 Results: XSLT 2.0 passes 6,026 of 6,298 (+15), XSLT 1.0 1,899 (+1), QT3 XP20 15,324 (+3) and QT3 XQ10 21,877 (+9); no test that passed before fails. XSD and XInclude are unchanged. `tests/expected-failures.txt` lost 28 entries.
+
+## Phase 7, slice 95: ID properties and derived ID types
+
+The rules below are inferred from the tests, not read from the specification.
+
+- **Types derived from `xs:ID`, `xs:IDREF` and `xs:IDREFS` count.** `fn:id` and `fn:idref` compared the type code with the built-in code only, so an attribute of a user-defined type derived by restriction from `xs:ID` was never found (import-schema-077, 079). `TinyTree.AttributeIdProperties` and `ElementIdProperties` now resolve a user-defined type through the tree's registry.
+- **The is-id and is-idref properties outlive the annotation.** A node copied or validated with `strip`, or from a source with `input-type-annotations="strip"`, loses its type but stays an ID or IDREF (import-schema-005, strip-type-annotations-021, copy-5034). `IXdmAnnotationSink` gained `AttributeIdProperties` and `ElementIdProperties`; `TreeAnnotations` stores them, `TreeReplay` and `ConstructionSink.CopyNode` pass them on even when the annotations are stripped, and the ID index of `fn:id` reads them.
+- **A copied attribute brings its type registry.** `CopyNode` of an attribute did not tell the new tree which registry its user-defined type code belongs to (import-schema-077).
+- **`input-type-annotations="strip"` also applies to DTD types.** A source tree with attribute types from its DTD, not from a schema, was not stripped, because the test looked only for schema annotations (strip-type-annotations-026). `TinyTree.HasTypeInformation` covers both.
+- **Not done.** The tests listed in earlier slices as needing schema-typed behaviour, apart from the six above.
+
+Results: XSLT 2.0 passes 6,032 of 6,298 (+6); XSLT 1.0, QT3, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 6 entries.

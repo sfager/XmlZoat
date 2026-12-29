@@ -1,4 +1,5 @@
 using System;
+using XmlZoat.Core.Events;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using XmlZoat.Core;
@@ -162,12 +163,12 @@ internal static partial class StandardFunctions
                 }
 
                 var element = NodeItem.ForTreeNode(tree, e);
-                int type = tree.TypeCode(e);
-                if (type == TypeCodes.ID)
+                IdProperties elementIds = tree.ElementIdProperties(e);
+                if ((elementIds & IdProperties.Id) != 0)
                 {
                     AddFirst(Ids, element.GetStringValue().Trim(), element);
                 }
-                else if (type == TypeCodes.IDREF || type == TypeCodes.IDREFS)
+                else if ((elementIds & IdProperties.IdRef) != 0)
                 {
                     AddRefs(element.GetStringValue(), element);
                 }
@@ -175,12 +176,12 @@ internal static partial class StandardFunctions
                 IndexRange attributes = tree.Attributes(e);
                 for (int i = attributes.First; i < attributes.End; i++)
                 {
-                    int attType = tree.AttType[i];
-                    if (attType == TypeCodes.ID || (xmlId >= 0 && tree.AttName[i] == xmlId))
+                    IdProperties attributeIds = tree.AttributeIdProperties(i);
+                    if ((attributeIds & IdProperties.Id) != 0 || (xmlId >= 0 && tree.AttName[i] == xmlId))
                     {
                         AddFirst(Ids, tree.AttValue[i].Trim(), element);
                     }
-                    else if (attType == TypeCodes.IDREF || attType == TypeCodes.IDREFS)
+                    else if ((attributeIds & IdProperties.IdRef) != 0)
                     {
                         AddRefs(tree.AttValue[i], NodeItem.ForAttribute(tree, i));
                     }
