@@ -259,6 +259,12 @@ internal sealed class ValidatedConstructExpression : Expression, IConstructionMo
             return;
         }
 
+        if (annotation.InvolvesQName)
+        {
+            // A constructed attribute may not be validated against a type derived from or built from xs:QName or xs:NOTATION (the condition is quoted in error-1545a of the suite).
+            throw XsltErrors.Error("XTTE1545", "The attribute " + node.LocalName + " would be validated against a type that is derived from or built from xs:QName or xs:NOTATION.");
+        }
+
         if (annotation.Error is not null)
         {
             throw XsltErrors.Error(_typeLocal is null ? "XTTE1510" : "XTTE1540", "The attribute " + node.LocalName + " is not valid" + (_typeLocal is null ? string.Empty : " for the type " + _typeLocal) + ": " + annotation.Error);

@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text.RegularExpressions;
 using XmlZoat.Core;
 using XmlZoat.Core.Items;
+using XmlZoat.Core.Names;
 using XmlZoat.Core.Types;
 using XmlZoat.Core.Types.Casting;
 using XmlZoat.Core.Types.Comparison;
@@ -243,6 +244,18 @@ internal sealed class SimpleTypeValidator
             if (error is not null)
             {
                 return ValidationResult.Invalid(error);
+            }
+        }
+
+        if (isQName && value is null)
+        {
+            // The value of a QName or NOTATION is its expanded name, which needs the namespaces in scope where the text was written.
+            int colon = s.IndexOf(':');
+            string prefix = colon < 0 ? string.Empty : s.Substring(0, colon);
+            string? uri = namespaces?.LookupNamespace(prefix) ?? (prefix.Length == 0 ? string.Empty : null);
+            if (uri is not null)
+            {
+                value = new QNameValue(prefix, NamePool.Shared.Allocate(uri, colon < 0 ? s : s.Substring(colon + 1)), builtIn);
             }
         }
 

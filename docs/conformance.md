@@ -7,8 +7,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15321 | 11 | 11 | 2026-12-29 |
-| QT3 | `XQ10` | 21858 | 136 | 136 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 5978 | 320 | 320 | 2026-12-29 |
+| QT3 | `XQ10` | 21868 | 126 | 126 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6003 | 295 | 295 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1898 | 30 | 30 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1689,3 +1689,12 @@ Results: XSLT 2.0 passes 5,953 of 6,298 (+233), XSLT 1.0 is unchanged at 1,895, 
 - **Not done.** Unparsed entities of a source document for `xs:ENTITY` values (as-3301, as-3401, match-208, match-209), the rest of NOTATION equality and `instance of` cases (notation-01xx to 07xx), XTTE1545, `xsl:validate`.
 
 Results: XSLT 2.0 passes 5,978 of 6,298 (+25), XSLT 1.0 passes 1,898 (+3), QT3 XQ10 gains notation-cast-3, and no test that passed before fails. XSD and XInclude are unchanged. 	ests/expected-failures.txt lost 29 entries.
+
+## Phase 7, slice 92: typed QName and NOTATION values
+
+- **A QName or NOTATION value has a typed value.** The simple-type validator gave no value for a type derived from `xs:QName` or `xs:NOTATION`, so `data()` of such a node returned its untyped text and `instance of` the schema type or `xs:NOTATION` was false (notation-0101 to 0702 and type-functions-0501). The value is now the expanded name, resolved with the namespaces in scope where the text was written, and carries the schema type.
+- **XTTE1545.** A constructed attribute whose `type` or `validation` leads to a type derived from, or built by list or union from, `xs:QName` or `xs:NOTATION` is XTTE1545, whether or not the value is valid (error-1545a and import-schema-123 to 127; the condition is the one quoted in error-1545a, not read from the specification). `AttributeAnnotation.InvolvesQName` carries it.
+- **ENTITY values in a tree are not checked.** A node validated by `IImportedSchema.Validate` or `ValidateAs` is built from events and has lost the DTD of its document, so every ENTITY value was reported invalid (as-3301, as-3401, match-208, match-209: the source names a parsed entity, which the suite accepts). `ValidatingSink.CheckEntities` is off for those; the XSD suite still checks entities against the document it reads from disk. This is a leniency inferred from the suite, not read from the specification.
+- **Not done.** `xsi:schemaLocation` hints, typed values of lists in a few places, the error codes of several validation failures (XTTE1512, XTTE1515, XTTE0505, XTSE1530) and `xsl:validate`.
+
+Results: XSLT 2.0 passes 6,003 of 6,298 (+25), XSLT 1.0 is unchanged at 1,898, and QT3 XQ10 gains the ten op-NOTATION-equal tests (21,868 of 21,994); no test that passed before fails. XP20, XSD and XInclude are unchanged. `tests/expected-failures.txt` lost 35 entries.

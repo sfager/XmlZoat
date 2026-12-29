@@ -107,9 +107,9 @@ internal static class InstanceValidator
     /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
     /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). Attributes a schema would default are not added.
     /// </summary>
-    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true)
+    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true)
     {
-        var run = new Run(schema, version, annotate: true, checkIdentity);
+        var run = new Run(schema, version, annotate: true, checkIdentity, checkEntities);
         ValidationResult result = run.Validate(document);
         return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
     }
@@ -146,6 +146,7 @@ internal static class InstanceValidator
         // (msData idIDREF s3_3_4ii26 and s3_3_4ii27, "ID on root does not denote any element"). Inferred from those two tests.
         private readonly XElement _noOwner = new("noOwner");
         private readonly bool _checkIdrefs;
+        private readonly bool _checkEntities;
         private bool _unknown;
         private string? _unknownReason;
 
@@ -156,8 +157,9 @@ internal static class InstanceValidator
         private readonly Dictionary<XElement, ContentKind> _annotatedContentKinds = new();
         private readonly Dictionary<XAttribute, SimpleTypeDefinition> _annotatedAttributeTypes = new();
 
-        public Run(CompiledSchema schema, XsdVersion version, bool annotate = false, bool checkIdentity = true)
+        public Run(CompiledSchema schema, XsdVersion version, bool annotate = false, bool checkIdentity = true, bool checkEntities = true)
         {
+            _checkEntities = checkEntities;
             _annotate = annotate;
             _schema = schema;
             _simple = new SimpleTypeValidator(version);
@@ -193,7 +195,7 @@ internal static class InstanceValidator
                 return ValidationResult.Invalid("The document has no element.");
             }
 
-            _simple.UnparsedEntities = unparsedEntities ?? UnparsedEntitiesOf(document);
+            _simple.UnparsedEntities = _checkEntities ? unparsedEntities ?? UnparsedEntitiesOf(document) : null;
             if (_schema.ConflictingHintNamespace is { } conflicting)
             {
                 return ValidationResult.Invalid("The schema location hints give the namespace '" + conflicting + "' more than one document.");

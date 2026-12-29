@@ -45,6 +45,9 @@ internal sealed class ValidatingSink : IXdmEventSink
     /// <summary>Whether a duplicate ID, or an IDREF that matches no ID, makes the document invalid; true unless set otherwise.</summary>
     public bool CheckIdentity { get; set; } = true;
 
+    /// <summary>Whether an ENTITY value must name an unparsed entity of the document; true unless set otherwise. A tree built from events no longer has the declarations to check against.</summary>
+    public bool CheckEntities { get; set; } = true;
+
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
     {
@@ -66,7 +69,7 @@ internal sealed class ValidatingSink : IXdmEventSink
             throw new InvalidOperationException("EndDocument with an element still open.");
         }
 
-        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity);
+        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity, CheckEntities);
         Result = outcome.Result;
         if (outcome.Document is not null)
         {
