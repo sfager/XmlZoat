@@ -105,7 +105,10 @@ internal sealed class SchemaTypeCodes
             return known;
         }
 
-        SchemaType baseType = definition.Base is null ? BuiltInTypes.AnyType : ComplexLocked(definition.Base);
+        // A complex type with simple content that is derived from a simple type has that simple type as its base, so it is an xs:decimal if it extends xs:decimal (match-144).
+        SchemaType baseType = definition.Base is not null ? ComplexLocked(definition.Base)
+            : definition is { Content: ContentKind.Simple, SimpleContent: { } simpleBase } ? SimpleLocked(simpleBase)
+            : BuiltInTypes.AnyType;
         int nameCode = NameOf(definition.Name, definition.TargetNamespace);
         SchemaType created = Registry.Register(code => new ComplexSchemaType(code, nameCode, baseType));
         _complex.Add(definition, created);

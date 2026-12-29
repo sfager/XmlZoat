@@ -53,6 +53,7 @@ internal static class AnnotatedTree
         builder.StartDocument(string.IsNullOrEmpty(document.BaseUri) ? null : document.BaseUri);
         XNode? next = document.FirstNode;
         XContainer current = document;
+        var elementOnlyElements = new HashSet<XElement>();
         while (true)
         {
             if (next is null)
@@ -72,12 +73,17 @@ internal static class AnnotatedTree
             switch (next)
             {
                 case XElement element:
-                    StartElement(builder, element, elementCodes, attributeCodes, nilled, typedValues);
+                    StartElement(builder, element, elementCodes, attributeCodes, nilled, typedValues, elementOnlyElements);
                     current = element;
                     next = element.FirstNode;
                     continue;
                 case XText text:
-                    builder.Text(text.Value.AsSpan());
+                    // The whitespace between the children of an element with element-only content is not in the tree (inferred from the suite, not read from the specification).
+                    if (!(text.Parent is { } textParent && elementOnlyElements.Contains(textParent) && IsWhitespace(text.Value)))
+                    {
+                        builder.Text(text.Value.AsSpan());
+                    }
+
                     break;
                 case XComment comment:
                     builder.Comment(comment.Value);
@@ -94,8 +100,21 @@ internal static class AnnotatedTree
         return NodeItem.Root(builder.Build());
     }
 
+    private static bool IsWhitespace(string value)
+    {
+        foreach (char c in value)
+        {
+            if (c is not (' ' or '\t' or '\r' or '\n'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static void StartElement(
-        TreeBuilder builder, XElement element, IReadOnlyDictionary<XElement, int> elementCodes, IReadOnlyDictionary<XAttribute, int> attributeCodes, ISet<XElement> nilled, ITypedValues? typedValues)
+        TreeBuilder builder, XElement element, IReadOnlyDictionary<XElement, int> elementCodes, IReadOnlyDictionary<XAttribute, int> attributeCodes, ISet<XElement> nilled, ITypedValues? typedValues, HashSet<XElement> elementOnlyElements)
     {
         string prefix = element.GetPrefixOfNamespace(element.Name.Namespace) ?? string.Empty;
         int code = elementCodes.TryGetValue(element, out int known) ? known : TypeCodes.AnyType;
@@ -114,6 +133,7 @@ internal static class AnnotatedTree
             else if (elementOnly)
             {
                 builder.ElementOnlyContent();
+                elementOnlyElements.Add(element);
             }
         }
 

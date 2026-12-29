@@ -313,6 +313,12 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         if (node.IsAttribute)
         {
             Attribute(node.NameCode, node.Prefix, node.GetStringValue(), node.TypeCode);
+            if (Sequences.ValidatedValue(node) is { } attributeValues && (_nodeDepth == 0 || _startTagOpen))
+            {
+                // The typed value goes with the attribute; a list type has several atoms, which the type code alone cannot give back.
+                AttributeTypedValue(attributeValues);
+            }
+
             return;
         }
 
