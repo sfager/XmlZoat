@@ -114,6 +114,24 @@ internal static class InstanceValidator
         return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
     }
 
+    /// <summary>
+    /// Validates <paramref name="text"/> against the simple type <paramref name="type"/> and gives the typed value it has: the atoms, annotated with the
+    /// type (the member type for a union), or null when the type is xs:anySimpleType or the validator gives no value.
+    /// </summary>
+    public static ValidationResult ValidateSimpleValue(CompiledSchema schema, SimpleTypeDefinition type, string text, INamespaceResolver? namespaces, XsdVersion version, out AtomicValue[]? typed)
+    {
+        var run = new Run(schema, version);
+        INamespaceResolver resolver = namespaces ?? new NoNamespaces();
+        ValidationResult result = run.ValidateSimple(type, text, resolver);
+        typed = result.Outcome == ValidationOutcome.Valid ? run.TypedValueFor(type, text, resolver) : null;
+        return result;
+    }
+
+    private sealed class NoNamespaces : INamespaceResolver
+    {
+        public string? LookupNamespace(string prefix) => prefix.Length == 0 ? string.Empty : null;
+    }
+
     private sealed class Run : ITypedValues
     {
         private readonly CompiledSchema _schema;
@@ -924,6 +942,10 @@ internal static class InstanceValidator
             ValidationResult? constraints = declaration is { Constraints.Count: > 0 } ? RunConstraints(element, declaration) : null;
             return constraints ?? result;
         }
+
+        public ValidationResult ValidateSimple(SimpleTypeDefinition type, string text, INamespaceResolver namespaces) => _simple.Validate(type, text, namespaces);
+
+        public AtomicValue[]? TypedValueFor(SimpleTypeDefinition type, string text, INamespaceResolver namespaces) => TypedValueOf(type, text, namespaces);
 
         /// <summary>The tree of the validated document with its type annotations; call it after <see cref="Validate"/> returned valid.</summary>
         public NodeItem BuildAnnotatedTree(XDocument document) =>

@@ -35,6 +35,7 @@ internal sealed class ResultDocumentExpression : Expression
     private readonly KeyValuePair<string, Expression>[] _attributes;
     private readonly Expression _content;
     private readonly ConstructionSettings _settings;
+    private readonly Func<Expression, Expression>? _validate;
     private readonly OutputTable _outputs;
     private readonly Func<string, string> _resolveName;
     private readonly Func<string, string> _cdataNames;
@@ -46,6 +47,7 @@ internal sealed class ResultDocumentExpression : Expression
         KeyValuePair<string, Expression>[] attributes,
         Expression content,
         ConstructionSettings settings,
+        Func<Expression, Expression>? validate,
         OutputTable outputs,
         Func<string, string> resolveName,
         Func<string, string> cdataNames,
@@ -56,6 +58,7 @@ internal sealed class ResultDocumentExpression : Expression
         _attributes = attributes;
         _content = content;
         _settings = settings;
+        _validate = validate;
         _outputs = outputs;
         _resolveName = resolveName;
         _cdataNames = cdataNames;
@@ -137,7 +140,8 @@ internal sealed class ResultDocumentExpression : Expression
         }
 
         var settings = new ConstructionSettings { Strip = _settings.Strip, PreserveNamespaces = _settings.PreserveNamespaces, InheritNamespaces = _settings.InheritNamespaces, XsltAttributes = _settings.XsltAttributes, BaseUri = baseUri };
-        NodeItem root = (NodeItem)new DocumentConstructorExpression(_content, settings).EvaluateItem(context)!;
+        Expression document = new DocumentConstructorExpression(_content, settings);
+        NodeItem root = (NodeItem)(_validate is null ? document : _validate(document)).EvaluateItem(context)!;
 
         foreach (ResultTree existing in state.Results)
         {
@@ -153,7 +157,7 @@ internal sealed class ResultDocumentExpression : Expression
 }
 
 /// <summary>Evaluates its operand in temporary output state (XSLT 2.0 §19.1), where <c>xsl:result-document</c> is an error (XTDE1480).</summary>
-internal sealed class TemporaryStateExpression : Expression
+internal sealed class TemporaryStateExpression : Expression, IContentWriter
 {
     private readonly Expression _inner;
 
@@ -162,6 +166,21 @@ internal sealed class TemporaryStateExpression : Expression
     public override Expression[] Children => new[] { _inner };
 
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink)
+    {
+        RunState state = RunState.Of(context);
+        state.TemporaryDepth++;
+        try
+        {
+            ConstructorSupport.WriteContent(_inner, context, sink);
+        }
+        finally
+        {
+            state.TemporaryDepth--;
+        }
+    }
 
     public override SequenceIterator Iterate(DynamicContext context)
     {

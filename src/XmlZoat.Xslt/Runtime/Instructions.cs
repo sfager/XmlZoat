@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using XmlZoat.Core.Errors;
+using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
@@ -73,7 +74,7 @@ internal sealed class ForEachExpression : Expression
 }
 
 /// <summary><c>xsl:copy-of</c> (XSLT 2.0 §11.9.2): a deep copy of each selected node; atomic values are returned as they are.</summary>
-internal sealed class CopyOfExpression : Expression
+internal sealed class CopyOfExpression : Expression, IConstructionMode
 {
     private readonly Expression _select;
     private readonly ConstructionSettings _settings;
@@ -86,7 +87,31 @@ internal sealed class CopyOfExpression : Expression
 
     public override Expression[] Children => new[] { _select };
 
+    /// <inheritdoc />
+    public bool StripIn(ConstructionSink sink) => _settings.Strip;
+
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    public override void Process(DynamicContext context, IXdmEventSink output)
+    {
+        if (output is ConstructionSink sink)
+        {
+            bool strip = sink.Strip;
+            sink.Strip = _settings.Strip;
+            try
+            {
+                base.Process(context, output);
+            }
+            finally
+            {
+                sink.Strip = strip;
+            }
+        }
+        else
+        {
+            base.Process(context, output);
+        }
+    }
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
