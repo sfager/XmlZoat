@@ -296,4 +296,53 @@ public class XsltValidationTests
 
         // Assert
         Assert.That(code, Is.EqualTo("XTSE0020"));
+    }
+
+    private const string ContentSchema = "<xsl:import-schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:schema xmlns:t='urn:t' targetNamespace='urn:t' elementFormDefault='qualified'>"
+        + "<xs:element name='doc'><xs:complexType><xs:sequence><xs:element name='item' maxOccurs='unbounded'/></xs:sequence></xs:complexType></xs:element>"
+        + "<xs:complexType name='price'><xs:simpleContent><xs:extension base='xs:decimal'><xs:attribute name='cur' type='xs:string'/></xs:extension></xs:simpleContent></xs:complexType>"
+        + "</xs:schema></xsl:import-schema>";
+
+    private static string ContentStyle(string body) =>
+        "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' exclude-result-prefixes='t xs'>"
+        + ContentSchema + "<xsl:output method='text'/><xsl:template match='/'>" + body + "</xsl:template></xsl:stylesheet>";
+
+    [Test]
+    public void WhitespaceBetweenTheChildrenOfElementOnlyContent_IsNotInAValidatedTree()
+    {
+        // Arrange
+        string style = ContentStyle("<xsl:variable name='v'><t:doc xsl:validation='strict'><t:item/><xsl:text> </xsl:text><t:item/></t:doc></xsl:variable><xsl:value-of select='count($v/t:doc/node())'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("2"));
+    }
+
+    [Test]
+    public void ElementOfAComplexTypeWithSimpleContentExtendingDecimal_IsAnInstanceOfDecimal()
+    {
+        // Arrange
+        string style = ContentStyle("<xsl:variable name='v'><xsl:element name='e' type='t:price'>5</xsl:element></xsl:variable><xsl:value-of select='$v/e instance of element(*, xs:decimal)'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void AttributeOfAListType_PassesAllItsAtomsToAFunctionParameterOfASequenceType()
+    {
+        // Arrange
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><e><xsl:attribute name='a' type='xs:NMTOKENS' select=\"'red green blue'\"/></e></xsl:variable>"
+            + "<xsl:value-of select=\"string-join($v/e/@a, ',')\"/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("red,green,blue"));
     }}

@@ -113,6 +113,8 @@ internal sealed class ArgumentConversion : Expression
         private readonly SequenceIterator _source;
         private readonly SequenceType _expected;
         private int _count;
+        private AtomicValue[]? _pending;
+        private int _pendingNext;
 
         public ConvertingIterator(SequenceIterator source, SequenceType expected)
         {
@@ -122,23 +124,56 @@ internal sealed class ArgumentConversion : Expression
 
         public override bool MoveNext()
         {
-            if (!_source.MoveNext())
+            while (true)
             {
-                if (_count == 0 && !_expected.AllowsZero)
+                if (_pending is not null)
                 {
-                    throw Mismatch("an empty sequence");
+                    if (_pendingNext < _pending.Length)
+                    {
+                        Count();
+                        Current = ConvertItem(_pending[_pendingNext++], _expected.Item!);
+                        return true;
+                    }
+
+                    _pending = null;
                 }
 
-                return false;
-            }
+                if (!_source.MoveNext())
+                {
+                    if (_count == 0 && !_expected.AllowsZero)
+                    {
+                        throw Mismatch("an empty sequence");
+                    }
 
-            if (_expected.Item is null || (++_count > 1 && !_expected.AllowsMany))
+                    return false;
+                }
+
+                if (_expected.Item is null)
+                {
+                    throw Mismatch("more items than allowed");
+                }
+
+                Item item = _source.Current;
+                if (_expected.Item is AtomicItemType or NumericItemType && item is NodeItem node && Sequences.ValidatedValue(node) is { Length: not 1 } values)
+                {
+                    // A validated node of a list type has several atoms and an empty one has none, so it is not converted one-for-one.
+                    _pending = values;
+                    _pendingNext = 0;
+                    continue;
+                }
+
+                Count();
+                Current = ConvertItem(item, _expected.Item);
+                return true;
+            }
+        }
+
+        private void Count()
+        {
+            if (++_count > 1 && !_expected.AllowsMany)
             {
                 throw Mismatch("more items than allowed");
             }
-
-            Current = ConvertItem(_source.Current, _expected.Item);
-            return true;
         }
     }
 }

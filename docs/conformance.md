@@ -6,10 +6,10 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
-| QT3 | `XP20` | 15321 | 11 | 11 | 2026-12-29 |
-| QT3 | `XQ10` | 21868 | 126 | 126 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 6011 | 287 | 287 | 2026-12-29 |
-| XSLT test suite | XSLT 1.0 | 1898 | 30 | 30 | 2026-12-29 |
+| QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
+| QT3 | `XQ10` | 21877 | 117 | 117 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6026 | 272 | 272 | 2026-12-29 |
+| XSLT test suite | XSLT 1.0 | 1899 | 29 | 29 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
@@ -1712,3 +1712,13 @@ The comments in the error tests of the suite quote the rules; the codes below fo
 - **Not done.** XTTE0505 for an element validated by a simple `type` that does not match the declared type of a `schema-element()` result (import-schema-138), `xs:untypedAtomic` as the `type` of an attribute or element (validation-0108), `xsl:validate`.
 
 Results: XSLT 2.0 passes 6,011 of 6,298 (+8: nine tests fixed, and import-schema-137 now fails for the reason above); XSLT 1.0, QT3, XSD and XInclude are unchanged, and no other test that passed before fails. `tests/expected-failures.txt` lost nine entries and gained one.
+
+## Phase 7, slice 94: whitespace in validated trees, derived complex types and list-typed values
+
+- **Whitespace in element-only content.** The whitespace-only text between the children of an element whose type has element-only content is not in the tree a validation returns (match-148 to 150, 156, strip-space-007, validation-0202). `AnnotatedTree` leaves it out. This applies to every validated tree, including XQuery `validate`. Inferred from the suite, not read from the specification.
+- **A complex type with simple content has its simple type as base.** `SchemaTypeCodes` gave every such type `xs:anyType` as its base, so `element(*, xs:decimal)` did not match an element of a complex type that extends `xs:decimal` (match-144 to 147, 151).
+- **List-typed values reach function parameters.** Converting an argument to an atomic type or a sequence of one went item by item, so a node with a typed value of several atoms (an attribute of type `xs:NMTOKENS`) was XPTY0004; it now gives all its atoms, and none for an empty one (import-schema-020, 029, 030, validation-0301).
+- **A copied attribute keeps its typed value.** Copying an attribute node into an element kept its type code and dropped its typed value, so a list-typed attribute of an element atomized to its text. `ConstructionSink.CopyNode` now passes the typed value on.
+- **Not done.** import-schema-005, 077 and 079 (they give an empty result; the cause is not found yet), validation-0201, XTTE0505 for a simple `type` on an element whose declaration is complex (import-schema-138), `xs:untypedAtomic` as a `type` (validation-0108).
+
+Results: XSLT 2.0 passes 6,026 of 6,298 (+15), XSLT 1.0 1,899 (+1), QT3 XP20 15,324 (+3) and QT3 XQ10 21,877 (+9); no test that passed before fails. XSD and XInclude are unchanged. `tests/expected-failures.txt` lost 28 entries.
