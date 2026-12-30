@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Events;
@@ -107,7 +108,8 @@ internal sealed class TypeswitchExpression : Expression
 
 /// <summary>
 /// <c>validate</c> (XQuery 1.0 §3.13). An element with a top-level declaration in an imported schema is validated against it. Without one,
-/// strict validation raises XQDY0084; lax validation assesses an element that has <c>xsi:type</c> by that type, and copies any other.
+/// strict validation raises XQDY0084; lax validation assesses an element that has <c>xsi:type</c> by that type, and otherwise assesses the content
+/// of the element (<see cref="LaxAssessment"/>).
 /// </summary>
 internal sealed class ValidateExpression : Expression
 {
@@ -179,9 +181,8 @@ internal sealed class ValidateExpression : Expression
             return byType;
         }
 
-        var builder = new TreeBuilder(fragment: true, null);
-        TreeReplay.Replay(node, builder);
-        return NodeItem.Root(builder.Build());
+        IReadOnlyList<IImportedSchema> schemas = _schemas.Count > 0 ? _schemas : _builtInTypes is { } builtIn ? new[] { builtIn } : Array.Empty<IImportedSchema>();
+        return new LaxAssessment(schemas, static (schema, element) => schema.ValidateByXsiType(element)).Assess(node);
     }
 
     public override SequenceIterator Iterate(DynamicContext context) =>
