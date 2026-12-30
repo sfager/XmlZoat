@@ -27,7 +27,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Year range of date/time values | F&O 1.0 §17.1.1 (FODT0001) | Years within ±2,147,483,646; outside that, FODT0001. |
 | `xs:anyURI` validation | F&O 1.0 §17.1.1 | No lexical check: every string is accepted, as in XSD 1.1. |
 | Name characters | XSD 1.1 Part 2 §3.4.4–3.4.6 | XML 1.0 Fifth Edition `NameStartChar`/`NameChar` for `xs:Name`, `xs:NCName`, `xs:NMTOKEN` and derived types, under both XSD versions. |
-| Unicode version | F&O 1.0 §1.4; XSLT 2.0 §2.6 | The Unicode tables of the .NET runtime (Unicode 15.0 on `net8.0`; older on .NET Framework). Catalog tests pinned to one Unicode version (QT3 `unicode-version`, XSLT `unicode-version` 6.0 and 9.0) are not applicable. |
+| Unicode version | F&O 1.0 §1.4; XSLT 2.0 §2.6 | The Unicode tables of the .NET runtime (Unicode 15.0 on `net8.0`; older on .NET Framework). Catalog tests pinned to one Unicode version (QT3 `unicode-version`, XSLT `unicode-version` 6.0 and 9.0) are not applicable. The XSD runs differ: both claim 6.0.0 for the XSD suite (slice 99). |
 | Normalization forms | F&O 1.0 §7.4.6 | `fn:normalize-unicode` supports NFC, NFD, NFKC, NFKD and the empty form; `FULLY-NORMALIZED` raises FOCH0003, so QT3 tests that need it are not applicable. |
 | Regular-expression extensions | F&O 1.0 §7.6.1 | A hyphen after a range inside a class (`[0-9-.]`) is a literal, as QT3 expects. Case-insensitive matching folds literals and ranges (including the Kelvin and long-s signs) but not `p{..}` escapes. In multi-line mode `^` does not match after a newline that ends the input. |
 | Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, XML 1.0 (tests that need XML 1.1 are not applicable), codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
@@ -608,7 +608,7 @@ The W3C XML Schema test suite (XSTS, `github.com/w3c/xsdtests`) is pinned in `te
 | --- | --- |
 | Tests whose status is `queried` (57 in 1.1), `submitted` (12) or `disputed-test` (1) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
 | Type alternatives use full XPath 2.0 (`full-xpath-in-CTA`) | Design Section 7 compiles them with the shared XPath 2.0 engine; the tests that expect the restricted subset to be rejected (`restricted-xpath-in-CTA`) are not applicable. |
-| The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. |
+| The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. Resolved in slice 99: both runs claim 6.0.0. |
 
 Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 41,614 and 121. All fail as "not implemented", all expected. Other suites are unchanged.
 
@@ -1392,9 +1392,9 @@ This slice changes no code. It sorts the 39 (XSD 1.0) and 44 (XSD 1.1) tests tha
 | Cause | XSD 1.0 | XSD 1.1 | Tests |
 | --- | --- | --- | --- |
 | `length` beside `minLength` or `maxLength` in one step; the suite has no version and expects the XSD 1.0 error | 0 | 30 | `*_length006_*` and `*_length007_*` (see slice 40). Corrected in slice 98: XSD 1.1 does not allow it, and these pass now |
-| Regular-expression results that depend on the Unicode version or on the engine | 8 | 2 | `reS17`, `reS38`, `reS51`, `reT17`, `reT38`, `reT51`, `reU6`, `reZ004v`; XSD 1.1 `reK88`, `reK88.v` |
+| Regular-expression results that depend on the Unicode version or on the engine | 8 | 2 | `reS17`, `reS38`, `reS51`, `reT17`, `reT38`, `reT51`, `reU6`, `reZ004v`; XSD 1.1 `reK88`, `reK88.v` Corrected since: `reK88` passes (slice 98) and the rest too (slice 99). |
 | XSD 1.1 `notQName` / `notNamespace` run without a version, so XSD 1.0 rejects them | 5 | 0 | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` |
-| XSD 1.0 reading that a schema holds an invalid `anyURI` (the XSD 1.0 run only) | 4 | 0 | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` |
+| XSD 1.0 reading that a schema holds an invalid `anyURI` (the XSD 1.0 run only) | 4 | 0 | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` Corrected in slice 99: three pass, and `b006` is a disagreement with the suite. |
 | XSD 1.0 attribute-wildcard intersection erratum | 1 | 0 | `wildZ013` |
 
 **Fixable, grouped by the slice that would fix them (33 results).**
@@ -1511,7 +1511,7 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 
 | Cause | Tests | Why it stays |
 | --- | --- | --- |
-| Regular expressions that depend on the Unicode version or the engine (8) | `reS17.v`, `reS38.v`, `reS51.i`, `reT17.i`, `reT38.i`, `reT51.v`, `reU6.i`, `reZ004v.v` | The suite marks the expectation by Unicode version (`reS17` expects `\d` to match U+1369, an Ethiopic digit, with a `Unicode_4.0.0` variant); the character data of the platform's `Regex` is not the version the expectation names. |
+| Regular expressions that depend on the Unicode version or the engine (8) | `reS17.v`, `reS38.v`, `reS51.i`, `reT17.i`, `reT38.i`, `reT51.v`, `reU6.i`, `reZ004v.v` | The suite marks the expectation by Unicode version (`reS17` expects `\d` to match U+1369, an Ethiopic digit, with a `Unicode_4.0.0` variant); the character data of the platform's `Regex` is not the version the expectation names. Corrected in slice 99: the run claimed the wrong Unicode version, and these pass or no longer apply. |
 | XSD 1.1 wildcard keywords run without a version (5) | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` | `notQName` and `notNamespace` are XSD 1.1; the suite gives no version, so the XSD 1.0 run correctly rejects them. |
 | An `anyURI` that XSD 1.0 reads as invalid (4) | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` | XSD 1.0 rejects, for example, an `anyURI` that starts or ends with a colon. The Core caster accepts every string, as XSD 1.1 does (F&O 1.0 §17.1.1 leaves the check implementation-defined), and the Core caster is shared with XPath. |
 | XSD 1.0 structural restriction rules left unfixed (4) | `groupH021v`, `particlesZ023`, `particlesZ024`, `particlesZ028` | Slice 76 compares occurrence ranges of a restriction in XSD 1.0. A stricter version rejected these four, but it also rejected five valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), and no rule that separates them was found. |
@@ -1527,7 +1527,7 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 | `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | (Corrected in slice 98: XSD 1.1 does not allow it; these pass now.) |
 | An `xs:all` restricted to a `sequence` (1) | `particlesK006` | The suite has no version and expects the XSD 1.0 error. XSD 1.1 compares what the two types accept, and they accept it; XSD 1.0 gives the expected error since slice 79. |
 | Large occurrence bounds and a wildcard overlap (1) | `particlesZ033_g` | Probably a suite quirk: the schema has an element and a wildcard that overlap, which XSD 1.1 allows, and the suite has no version. Not confirmed. |
-| Regular expressions (2) | `reK88`, `reK88.v` | The suite expects XSD 1.0 to reject `\p{IsaA0-a9}` and XSD 1.1 to accept it (an unknown Unicode block name); the regex translation rejects it in both, and the suite has no version here. |
+| Regular expressions (2) | `reK88`, `reK88.v` | The suite expects XSD 1.0 to reject `\p{IsaA0-a9}` and XSD 1.1 to accept it (an unknown Unicode block name); the regex translation rejects it in both, and the suite has no version here. Corrected in slice 98: XSD 1.1 accepts it, and these pass. |
 | XML 1.1 documents (31) | as above | Phase 10. |
 | No expectation for XSD 1.1 (2) | `attP029.v`, `attP031.i` | The test gives no expected outcome for XSD 1.1. |
 
