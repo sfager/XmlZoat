@@ -187,7 +187,7 @@ public sealed class Qt3XPathEngine : ITestEngine
             return actual == expected ? null : "Expected '" + expected + "' but got '" + actual + "'.";
         }
 
-        Item[] flat = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node() else $i");
+        Item[] flat = UntypedCopy.Of(Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node() else $i"));
         bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", flat), new KeyValuePair<string, Item[]>("b", expectedNodes));
         return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml;
     }

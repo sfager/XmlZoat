@@ -380,7 +380,7 @@ public sealed class XsltEngine : ITestEngine
     {
         Item[] expected = Evaluate(o, "$w/w/node()[not(self::text()[normalize-space(.) = ''] and ../*)]", new KeyValuePair<string, Item[]>("w", new Item[] { NodeItem.Root(XmlReaderParser.Load("<w>" + System.Text.RegularExpressions.Regex.Replace(a.ExpectedXml, @"^[﻿\s]*<\?xml[^>]*\?>", string.Empty) + "</w>")) }));
         Item[] actual = Evaluate(o, "for $i in $result return if ($i instance of document-node()) then $i/node()[not(self::text()[normalize-space(.) = ''] and ../*)] else $i");
-        bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", actual), new KeyValuePair<string, Item[]>("b", expected));
+        bool equal = Holds(o, "deep-equal($a, $b)", new KeyValuePair<string, Item[]>("a", UntypedCopy.Of(actual)), new KeyValuePair<string, Item[]>("b", expected));
         return equal ? null : "The result is not equal to the expected XML " + a.ExpectedXml + " (got " + XmlZoat.Serialization.Serializer.ToString(actual).Replace("\n", " ") + ")";
     }
 

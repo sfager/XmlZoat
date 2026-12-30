@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21914 | 80 | 80 | 2026-12-30 |
+| QT3 | `XQ10` | 21917 | 77 | 77 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -31,7 +31,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Normalization forms | F&O 1.0 §7.4.6 | `fn:normalize-unicode` supports NFC, NFD, NFKC, NFKD and the empty form; `FULLY-NORMALIZED` raises FOCH0003, so QT3 tests that need it are not applicable. |
 | Regular-expression extensions | F&O 1.0 §7.6.1 | A hyphen after a range inside a class (`[0-9-.]`) is a literal, as QT3 expects. Case-insensitive matching folds literals and ranges (including the Kelvin and long-s signs) but not `p{..}` escapes. In multi-line mode `^` does not match after a newline that ends the input. |
 | Conformance run settings | QT3 and XSLT catalog dependencies | Runs use XSD 1.1, XML 1.0 (tests that need XML 1.1 are not applicable), codepoint collation only, Static Typing off and `on-multiple-match` recovery. Tests that need XSD 1.0, Static Typing, UCA collations, non-English languages or 3.x features are reported as not applicable; `tests/XmlZoat.Conformance/Harness/RunProfile.cs` declares the full list. |
-| QT3 adapter for XPath 2.0 | QT3 catalog `environment`, `assert-xml` | The test set file is the static base URI unless the environment sets one; the implicit timezone is UTC; documents and collections are served only from the environment (`source`, `resource`, `collection`). `assert-xml` is checked by `deep-equal` over parsed nodes, not by serializing; serialization assertions (`assert-serialization`, `serialization-matches`) are not run until the serializer is wired in. |
+| QT3 adapter for XPath 2.0 | QT3 catalog `environment`, `assert-xml` | The test set file is the static base URI unless the environment sets one; the implicit timezone is UTC; documents and collections are served only from the environment (`source`, `resource`, `collection`). `assert-xml` is checked by `deep-equal` over parsed nodes, with the type annotations of the result removed first (the expected XML has none), not by serializing; serialization assertions (`assert-serialization`, `serialization-matches`) are not run until the serializer is wired in. |
 | Document order across trees | XDM 1.0 §2.4 | Stable and implementation-dependent: trees order by creation. Within a tree, an element is followed by its namespace nodes (by binding index, `xml` first), then its attributes, then its children. |
 | Expression nesting depth | XPath 2.0 §2 (no limit stated) | The parser accepts 200 levels of nested parentheses, predicates and the like (`ParserOptions.MaxNesting`); the compiler walks at most 1000 levels of AST, so a very long left-nested chain such as 1,000+ operands joined by `or` raises XPST0003 (static) instead of overflowing the stack. Evaluation depth is separately capped by `DynamicContext.MaxDepth` (FOER0000). |
 | Errors found while pre-evaluating | XPath 2.0 §2.3.4 (errors and optimization) | Context-free expressions are pre-evaluated at compile time into constants, but an error raised then is ignored and the expression is left to raise it at run time if it is evaluated, so `if (false) then 1 div 0 else 2` still works. |
@@ -1833,3 +1833,11 @@ Results: QT3 `XQ10` passes 21,913 of 21,994 (+5); XSD, XSLT, QT3 `XP20` and XInc
 - **Not done.** XSLT's `validation="lax"` has the same gap and is unchanged.
 
 Results: QT3 `XQ10` passes 21,914 of 21,994 (+1, `cbcl-validated-schema-element-3`), with no test that passed before failing. Only the XQuery `validate` expression changed, so the other suites were not rerun.
+
+## Phase 7, slice 106: deep-equal over typed nodes
+
+- **`fn:deep-equal` follows the type annotations** (F&O 1.0 §15.3.1). Elements must both have the same kind of content. Simple content compares by typed value, element-only content by child elements (whitespace and other text ignored), mixed content by child elements and text, and empty content by name and attributes. Attributes compare by typed value, not string value.
+- So a typed element is no longer equal to an untyped copy of itself. A complex type with simple content counts as simple content, which is our reading of "annotated as having simple content".
+- **Harness.** `assert-xml` in the XPath, XQuery and XSLT adapters removes the type annotations from the result before comparing. `assert-deep-eq` and `assert-permutation` use `fn:deep-equal` as it is.
+
+Results: QT3 `XQ10` passes 21,917 of 21,994 (+3, `K2-SeqDeepEqualFunc-38`, `-39` and `-42`); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.
