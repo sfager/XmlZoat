@@ -103,69 +103,10 @@ internal sealed class CopyOfExpression : Expression, IConstructionMode
             return;
         }
 
-        if (HasNamespaceSensitiveContent(node))
+        if (ConstructionSink.HasNamespaceSensitiveContent(node))
         {
             throw XsltErrors.Error("XTTE0950", "A node with a QName or NOTATION in its typed value is copied with validation=\"preserve\" without its namespace context.");
         }
-    }
-
-    private static bool HasNamespaceSensitiveContent(NodeItem node)
-    {
-        TreeAnnotations? annotations = node.Tree.Annotations;
-        if (annotations is null || node.IsNamespace)
-        {
-            return false;
-        }
-
-        if (node.IsAttribute)
-        {
-            return ContainsQName(annotations.AttributeValue(node.Index));
-        }
-
-        if (node.NodeKind == NodeKind.Element)
-        {
-            if (ContainsQName(annotations.ElementValue(node.Index)))
-            {
-                return true;
-            }
-
-            foreach (NodeItem attribute in NodeAxes.Select(node, Axis.Attribute))
-            {
-                if (HasNamespaceSensitiveContent(attribute))
-                {
-                    return true;
-                }
-            }
-        }
-
-        if (node.NodeKind is NodeKind.Element or NodeKind.Document)
-        {
-            foreach (NodeItem child in NodeAxes.Select(node, Axis.Child))
-            {
-                if (child.NodeKind == NodeKind.Element && HasNamespaceSensitiveContent(child))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool ContainsQName(AtomicValue[]? values)
-    {
-        if (values is not null)
-        {
-            foreach (AtomicValue value in values)
-            {
-                if (value is QNameValue)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;

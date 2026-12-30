@@ -284,9 +284,6 @@ qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | Constructed elements g
 qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-25 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/fn-subsequence/fn-subsequence-mix-args-025 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-CombinedErrorCodes/XPTY0019_3 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_1 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_2 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
-qt3/xq10/misc-CombinedErrorCodes/XQTY0086_3 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
 qt3/xq10/misc-XMLEdition/line-ending-Q002 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-XMLEdition/line-ending-Q003 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-XMLEdition/line-ending-Q007 | Known gap, see the Phase 4 close-out in docs/conformance.md
@@ -301,9 +298,6 @@ qt3/xq10/prod-DirAttributeList/K2-DirectConElemAttr-76 | Known gap, see the Phas
 qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-10 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-7 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
-qt3/xq10/prod-DirElemContent/Constr-cont-nsmode-8 | Copies a QName-typed node from a schema-typed source; blocked on Phases 7 and 8 (schema validation and schema-aware integration)
 qt3/xq10/prod-DirElemContent/K2-DirectConElemContent-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-FunctionDecl/K-FunctionProlog-12a | Known gap, see the Phase 4 close-out in docs/conformance.md

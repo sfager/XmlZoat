@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21930 | 64 | 64 | 2026-12-30 |
+| QT3 | `XQ10` | 21936 | 58 | 58 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1889,3 +1889,14 @@ The `app-CatalogCheck` tests of QT3 had been listed since the Phase 4 close-out 
 A validated node has no document URI: `fn:doc` returns the operand's document for that URI, not the new one.
 
 QT3 `XQ10` goes from 21,919 to 21,930 of 21,994. No other suite changes.
+
+## Phase 8, slice 111: copying namespace-sensitive nodes (XQTY0086)
+
+A value of type `xs:QName` or `xs:NOTATION` means nothing without the namespace bindings its prefix refers to. Under `declare construction preserve` a copy keeps that type, and XQuery 1.0 §3.7.1.3 (step 1e, which §3.7.3.3 applies to computed document constructors too) makes it a type error to copy one without the bindings:
+
+- an element whose typed value, or an attribute's, holds such a value, under `copy-namespaces no-preserve`;
+- such an attribute copied without its element, whatever the copy-namespaces mode.
+
+XmlZoat raised neither and built the element. A descendant of the copied element counts too. XSLT already had the matching error (XTTE0950), and both now share one check, which no longer recurses over the depth of the data.
+
+QT3 `XQ10` goes from 21,930 to 21,936 of 21,994 (`XQTY0086_1` to `_3` and `Constr-cont-nsmode-7`, `-8` and `-10`). No other result changes.

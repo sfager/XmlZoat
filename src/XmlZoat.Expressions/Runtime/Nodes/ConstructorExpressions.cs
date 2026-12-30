@@ -326,11 +326,81 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         _inner.ProcessingInstruction(target, data);
     }
 
+    private static XmlZoatException NamespaceSensitive() => ErrorCodes.CreateException(
+        ErrorCodes.XQTY0086,
+        "A node with a QName or NOTATION in its typed value is copied under construction preserve without its namespace bindings.");
+
+    /// <summary>
+    /// Whether the typed value of <paramref name="node"/>, or of an element or attribute below it, holds an <c>xs:QName</c> or <c>xs:NOTATION</c>
+    /// value (namespace-sensitive, XQuery 1.0 §3.7.1.3). A loop, so that the depth of the data does not reach the stack.
+    /// </summary>
+    internal static bool HasNamespaceSensitiveContent(NodeItem node)
+    {
+        if (node.IsNamespace || node.Tree.Annotations is not { } annotations)
+        {
+            return false;
+        }
+
+        if (node.IsAttribute)
+        {
+            return ContainsQName(annotations.AttributeValue(node.Index));
+        }
+
+        TinyTree tree = node.Tree;
+        int end = tree.SubtreeEnd(node.Index);
+        for (int i = node.Index; i < end; i++)
+        {
+            if (tree.Kind(i) != NodeKind.Element)
+            {
+                continue;
+            }
+
+            if (ContainsQName(annotations.ElementValue(i)))
+            {
+                return true;
+            }
+
+            IndexRange attributes = tree.Attributes(i);
+            for (int a = attributes.First; a < attributes.End; a++)
+            {
+                if (ContainsQName(annotations.AttributeValue(a)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsQName(AtomicValue[]? values)
+    {
+        if (values is not null)
+        {
+            foreach (AtomicValue value in values)
+            {
+                if (value is QNameValue)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Copies a node into the content being built: an attribute is added to the element, a document node is replaced by its children (XQuery 1.0 §3.7.1.3).</summary>
     public void CopyNode(NodeItem node)
     {
         if (node.IsAttribute)
         {
+            // An attribute copied without its element keeps a QName or NOTATION type only with the binding of its prefix, which it does not bring
+            // (XQuery 1.0 §3.7.1.3 step 1e, which §3.7.3.3 applies to a document constructor too; XQTY0086). XSLT has its own error and condition.
+            if (!_settings.XsltAttributes && !Strip && HasNamespaceSensitiveContent(node))
+            {
+                throw NamespaceSensitive();
+            }
+
             if (node.Tree.Types is { } attributeTypes)
             {
                 // The type code of a user-defined type means nothing without the registry that defines it.
@@ -395,6 +465,11 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
 
                 break;
             case NodeKind.Element:
+                if (!_settings.XsltAttributes && !Strip && !_settings.PreserveNamespaces && HasNamespaceSensitiveContent(node))
+                {
+                    throw NamespaceSensitive();
+                }
+
                 if (_settings.InheritNamespaces || _nodeDepth == 0 || _kinds[_kinds.Count - 1] != ElementKind)
                 {
                     TreeReplay.Replay(node, this, _settings.PreserveNamespaces);
