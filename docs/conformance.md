@@ -1761,6 +1761,6 @@ Results: XSLT 2.0 passes 6,046 of 6,298 (+14), XSLT 1.0 1,900 (+1); QT3, XSD and
 - **`xs:anyType` under `validation="preserve"`.** An element built by `xsl:element`, a literal result element or `xsl:copy` is `xs:anyType` and not `xs:untyped` (XSLT 2.0 §19.2.1.1; import-schema-076).
 - **Default and fixed attributes.** Validation adds the absent attributes that have a default or fixed value (XSLT 2.0 §19.2.1.3; import-schema-048, 164, validation-0701). It applies to every validated tree, including XQuery `validate` and the schema API. Default values of empty elements are still not supplied.
 - **Harness.** A source with a `uri` and a `validation` is validated and returned by `doc()` for that URI (validation-2001 and 2002), through an internal `XsltTransformer.PreloadedDocuments`.
-- **Not done.** import-schema-177 (two schemas of one namespace with different import precedence).
+- **Not done.** import-schema-177 (two schemas of one namespace with different import precedence). The typed value of a defaulted QName or NOTATION attribute is read in the namespaces of the element, not of the schema, so it can be missing or wrong.
 
 Results: XSLT 2.0 passes 6,055 of 6,298 (+9) and QT3 XQ10 21,879 (+2, cbcl-default-attribute-1 and cbcl-fixed-attribute-1); XSLT 1.0, QT3 XP20, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 11 entries.

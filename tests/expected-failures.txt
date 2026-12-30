@@ -161,7 +161,7 @@ xslt/xslt20/match/match-250 | Known gap, see the Phase 5 close-out in docs/confo
 xslt/xslt20/match/match-251 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-252 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-254 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-287 | Needs schema-typed behaviour that is not built yet (schema location hints, typed values of lists, xsl:validate, the error codes of validation); xsl:import-schema, schema types in expressions, typed sources, input-type-annotations and validation of constructed nodes work (Phase 7 slices 88 to 97), the rest is Phases 7 and 8
+xslt/xslt20/match/match-287 | Needs XPath 3.0 syntax (the || and => operators), which is after v1
 xslt/xslt20/math/math-3303 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/math/math-3303a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/message/message-0304 | Known gap, see the Phase 5 close-out in docs/conformance.md
@@ -241,8 +241,8 @@ xslt/xslt20/use-when/use-when-0116 | Known gap, see the Phase 5 close-out in doc
 xslt/xslt20/use-when/use-when-0222 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/use-when/use-when-0227 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/validation/validation-0201 | Known deviation: the output equals the expected serialization apart from indentation whitespace (indent="yes"), which the reference processor lays out in a way this serializer does not reproduce (docs/conformance.md, slice 96)
-xslt/xslt20/validation/validation-0214 | Needs schema-typed behaviour that is not built yet (schema location hints, typed values of lists, xsl:validate, the error codes of validation); xsl:import-schema, schema types in expressions, typed sources, input-type-annotations and validation of constructed nodes work (Phase 7 slices 88 to 97), the rest is Phases 7 and 8
-xslt/xslt20/validation/validation-0215 | Needs schema-typed behaviour that is not built yet (schema location hints, typed values of lists, xsl:validate, the error codes of validation); xsl:import-schema, schema types in expressions, typed sources, input-type-annotations and validation of constructed nodes work (Phase 7 slices 88 to 97), the rest is Phases 7 and 8
+xslt/xslt20/validation/validation-0214 | Needs the item-separator output parameter of XSLT 3.0, which is after v1
+xslt/xslt20/validation/validation-0215 | Needs the item-separator output parameter of XSLT 3.0, which is after v1
 xslt/xslt20/variable/variable-4802 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/whitespace/whitespace-011 | The XML parser does not process DTD declarations or external entities; see docs/conformance.md.
 xslt/xslt20/xml-version/xml-version-002 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md

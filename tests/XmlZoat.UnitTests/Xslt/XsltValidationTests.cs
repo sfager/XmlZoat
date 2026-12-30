@@ -465,14 +465,14 @@ public class XsltValidationTests
     public void ElementsBuiltUnderPreserve_AreOfTypeAnyType()
     {
         // Arrange
-        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><a/><xsl:element name='b'/></xsl:variable>"
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><a/><xsl:element name='b'/><xsl:for-each select='a'><xsl:copy/></xsl:for-each></xsl:variable>"
             + "<xsl:value-of select='for $e in $v/* return ($e instance of element(*, xs:untyped))'/>");
 
         // Act
         string result = Run(style);
 
         // Assert
-        Assert.That(result, Is.EqualTo("false false"));
+        Assert.That(result, Is.EqualTo("false false false"));
     }
 
     [Test]
