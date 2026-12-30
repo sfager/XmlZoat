@@ -31,7 +31,7 @@ public class DeepEqualTypedNodesTests
 
     // The elements compared are given one name, so that only their types and values differ.
     private static string Compare(string first, string second) =>
-        "let $a := validate { <r>" + first + "</r> }/*, $b := validate { <r>" + second + "</r> }/* return deep-equal($a, $b)";
+        "let $a := (validate { <r>" + first + "</r> })/*, $b := (validate { <r>" + second + "</r> })/* return deep-equal($a, $b)";
 
     [TestCase("<int>01</int>", "<int>1</int>", "true")]
     [TestCase("<union>01</union>", "<union>1</union>", "true")]
@@ -51,7 +51,7 @@ public class DeepEqualTypedNodesTests
         Assert.That(result, Is.EqualTo(expected));
     }
 
-    [TestCase("let $a := validate { <r><int>1</int></r> }/int, $b := <int>1</int> return deep-equal($a, $b)", "false")]
+    [TestCase("let $a := (validate { <r><int>1</int></r> })/int, $b := <int>1</int> return deep-equal($a, $b)", "false")]
     [TestCase("let $a := <int a='1'> x <k/></int>, $b := <int a='1'> x <k/></int> return deep-equal($a, $b)", "true")]
     public void AnUntypedElement_IsEqualOnlyToAnUntypedOne(string body, string expected)
     {
