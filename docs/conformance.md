@@ -1820,7 +1820,7 @@ Results: QT3 `XQ10` passes 21,908 of 21,994 (+3), with no test that passed befor
 ## Phase 7, slice 104: validate lax with xsi:type
 
 - **`xsi:type` on an element with no declaration** (XQuery 1.0 §3.13). `validate lax` returned an unvalidated copy. It now validates the element by the type `xsi:type` names, raising XQDY0027 if the name does not resolve or the content does not conform. The built-in types are in scope with no `import schema`. With several imported schemas each is tried.
-- **Deviation: `cbcl-validateexpr-9`** expects XQDY0027 for an element with no declaration and no `xsi:type` that has a child which does not conform to its declaration. Such an element is not strictly assessed, so its validity is notKnown whatever its children are (XML Schema 1.0 Part 1 §3.3.5; 1.1 Part 1 §3.3.5), and under lax validation XQuery 1.0 §3.13 returns a notKnown element. XmlZoat raises no error.
+- **Deviation: `cbcl-validateexpr-9`** expects XQDY0027 for an element with no declaration and no `xsi:type` that has a child which does not conform to its declaration. Such an element is not strictly assessed, so its validity is notKnown whatever its children are (XML Schema 1.0 Part 1 §3.3.5; 1.1 Part 1 §3.3.5.1), and under lax validation XQuery 1.0 §3.13 returns a notKnown element. XmlZoat raises no error.
 - **Not done.** XQuery 1.0 §3.13 also requires the declared children and attributes of such an element to be assessed, which would give them their types. XmlZoat still copies it unvalidated. XSLT's `validation="lax"` is unchanged.
 
 Results: QT3 `XQ10` passes 21,913 of 21,994 (+5); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.
