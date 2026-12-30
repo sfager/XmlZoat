@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21938 | 56 | 56 | 2026-12-30 |
+| QT3 | `XQ10` | 21939 | 55 | 55 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1911,3 +1911,13 @@ Two bugs behind XQuery failures that had no examined cause.
 QT3 `XQ10` goes from 21,936 to 21,938 of 21,994 (`qischema90611-err`, `cbcl-module-001`). No other result changes.
 
 **Left open.** `qischema041` and `qischema083` import a schema by location hint. XmlZoat reads no hint, while the run profile claims the `schema-location-hint` feature.
+
+## Phase 8, slice 113: `validate` uses supplied schemas without an import
+
+A schema given to a query (`XQueryOptions.Schemas`) was used by `validate` only if the query imported its namespace. `validate` now uses the imported schemas, in the order of the imports, and then the others that were supplied, for strict and lax validation and `xsi:type`. The in-scope element declarations may be augmented by the implementation (XQuery 1.0 Appendix C.1). Library modules see the supplied schemas too.
+
+**Limits.** A type name of a schema, `schema-element()` and `element(*, T)` still need an `import schema`. XSLT is unchanged.
+
+**Behaviour change.** With schemas supplied and no import, `validate` of an element they declare raised XQDY0084 and now validates; `validate lax` left such an element unassessed and now assesses it, so an invalid one raises XQDY0027.
+
+QT3 `XQ10` goes from 21,938 to 21,939 of 21,994 (`validate-as-107`). No other result changes.

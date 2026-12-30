@@ -100,6 +100,9 @@ internal interface ISchemaProvider
     /// <c>at</c> URIs as written, and <paramref name="baseUri"/> the static base URI of the importing module.
     /// </summary>
     IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri);
+
+    /// <summary>All the schemas the host supplied, which <c>validate</c> assesses against whether or not they are imported.</summary>
+    IReadOnlyList<IImportedSchema> Supplied { get; }
 }
 
 internal enum SchemaNeedKind

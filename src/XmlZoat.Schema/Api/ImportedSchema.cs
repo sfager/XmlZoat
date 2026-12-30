@@ -467,6 +467,9 @@ internal sealed class SchemaSetProvider : ISchemaProvider
     public SchemaSetProvider(IEnumerable<SchemaSet> sets) => _schemas = sets.Select(s => new ImportedSchema(s)).ToArray();
 
     /// <inheritdoc />
+    public IReadOnlyList<IImportedSchema> Supplied => _schemas;
+
+    /// <inheritdoc />
     public IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri) =>
         _schemas.Where(s => s.Serves(namespaceUri)).ToArray();
 
