@@ -23,7 +23,7 @@ internal sealed class ModuleSource
 }
 
 /// <summary>
-/// Finds the library modules for a <c>import module</c> declaration (XQuery 1.0 §4.12). The result is every module
+/// Finds the library modules for a <c>import module</c> declaration (XQuery 1.0 §4.11). The result is every module
 /// that serves the namespace, in the order of the location hints; it is empty if none can be found.
 /// </summary>
 internal interface IModuleResolver
@@ -90,6 +90,9 @@ internal sealed class ModuleGraph
     public List<int> Codes { get; } = new();
 
     public Dictionary<object, HashSet<object>> Dependencies { get; } = new();
+
+    /// <summary>The schema components each library declaration's signature names (XQST0036).</summary>
+    public Dictionary<object, List<SchemaNeed>> SchemaNeeds { get; } = new();
 
     public HashSet<GlobalVariable> PrologVariables { get; } = new();
 

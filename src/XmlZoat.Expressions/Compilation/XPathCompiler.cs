@@ -314,6 +314,7 @@ internal sealed partial class XPathCompiler
             if (_globalCodes[i] == code && IsGlobalVisible(i))
             {
                 NoteDependency(_globalDefinitions[i]);
+                CheckImportedSignature(_globalDefinitions[i], _globalDefinitions[i].Owner, "$" + v.Name, v);
                 return new GlobalVariableReference(i, _globalDefinitions[i].Type);
             }
         }
@@ -374,6 +375,7 @@ internal sealed partial class XPathCompiler
             if (created is UserFunctionCall call)
             {
                 NoteDependency(call.Function);
+                CheckImportedSignature(call.Function, call.Function.Owner, "the function " + f.Name, f);
             }
 
             return created;
@@ -621,6 +623,11 @@ internal sealed partial class XPathCompiler
                 bool element = k.Kind == KindTestKind.Element;
                 int code = k.Name is null ? -1 : element ? _context.ResolveElementName(k.Name.Value, k) : _context.ResolveUnprefixedName(k.Name.Value, k);
                 SchemaType? type = k.TypeName is null ? null : ResolveSchemaType(k.TypeName.Value, k);
+                if (k.TypeName is { } typeName)
+                {
+                    NoteSchemaNeed(SchemaNeedKind.Type, ResolveName(typeName, k, defaultElement: true), typeName.Local);
+                }
+
                 return new NodeItemType(element ? NodeKind.Element : NodeKind.Attribute, code, null, type, k.Nillable, null);
             default:
                 if (k.Name is { HasPrefix: true } declared)
@@ -637,6 +644,7 @@ internal sealed partial class XPathCompiler
                     {
                         if ((schemaElement ? schema.CreateElementTest(declaredUri, declaredName.Local) : schema.CreateAttributeTest(declaredUri, declaredName.Local)) is { } schemaTest)
                         {
+                            NoteSchemaNeed(schemaElement ? SchemaNeedKind.Element : SchemaNeedKind.Attribute, declaredUri, declaredName.Local);
                             return new NodeItemType(schemaElement ? NodeKind.Element : NodeKind.Attribute, -1, null, null, false, null, schemaTest);
                         }
                     }
@@ -676,6 +684,12 @@ internal sealed partial class XPathCompiler
         }
 
         ItemTypeNode i = t.ItemType!;
+        if (!i.IsAnyItem && i.KindTest is null && i.AtomicType is { } atomic)
+        {
+            _context.ResolveAtomicType(atomic, i);
+            NoteSchemaNeed(SchemaNeedKind.Type, ResolveName(atomic, i, defaultElement: true), atomic.Local);
+        }
+
         ItemType item = i.IsAnyItem
             ? ItemType.AnyItem
             : i.KindTest is not null
