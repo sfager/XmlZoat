@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21905 | 89 | 89 | 2026-12-30 |
+| QT3 | `XQ10` | 21908 | 86 | 86 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1809,3 +1809,10 @@ Results: QT3 `XQ10` passes 21,904 of 21,994 (+25); XSD, XSLT, QT3 `XP20` and XIn
 - A cast from `xs:boolean` to a type derived from it, or from such a type to `xs:boolean`, crashed with an `InvalidCastException`. A cast between two types of one primitive now keeps the value and only checks the facets and changes the type (F&O 1.0 §17.3, §17.4). `castable as` crashed the same way.
 
 Results: QT3 `XQ10` passes 21,905 of 21,994 (+1, `cbcl-cast-derived-001`); XSD, XSLT, QT3 `XP20` and XInclude are unchanged.
+
+## Phase 7, slice 103: static errors of a prolog about its imports
+
+- **XQST0058 and XQST0047** (XQuery 1.0 §4.10, §4.11). Two imports of one namespace are now found before any import is loaded, so a namespace that no schema or module serves no longer hides them behind XQST0059.
+- **XQST0034** (§4.15). A function of one parameter declared with the name of an imported atomic type is now an error, because a constructor function is in effect declared for the type.
+
+Results: QT3 `XQ10` passes 21,908 of 21,994 (+3), with no test that passed before failing. Only the XQuery prolog compiler changed, so the other suites were not rerun.
