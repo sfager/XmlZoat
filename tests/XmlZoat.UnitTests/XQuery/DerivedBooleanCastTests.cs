@@ -3,7 +3,7 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary>Casting between <c>xs:boolean</c> and a type derived from it (F&amp;O 1.0 §17.2 and §17.3).</summary>
+/// <summary>Casting between <c>xs:boolean</c> and a type derived from it (F&amp;O 1.0 §17.3 and §17.4).</summary>
 [TestFixture]
 public class DerivedBooleanCastTests
 {

@@ -1806,6 +1806,6 @@ Results: QT3 `XQ10` passes 21,904 of 21,994 (+25); XSD, XSLT, QT3 `XP20` and XIn
 
 ## Phase 7, slice 102: casts among boolean types
 
-- A cast from `xs:boolean` to a type derived from it, or from such a type to `xs:boolean`, crashed with an `InvalidCastException`. A cast between two types of one primitive now keeps the value and only checks the facets and changes the type (F&O 1.0 §17.3 to §17.5). `castable as` crashed the same way.
+- A cast from `xs:boolean` to a type derived from it, or from such a type to `xs:boolean`, crashed with an `InvalidCastException`. A cast between two types of one primitive now keeps the value and only checks the facets and changes the type (F&O 1.0 §17.3, §17.4). `castable as` crashed the same way.
 
-Results: QT3 `XQ10` passes 21,905 of 21,994 (+1, `cbcl-cast-derived-001`).
+Results: QT3 `XQ10` passes 21,905 of 21,994 (+1, `cbcl-cast-derived-001`); XSD, XSLT, QT3 `XP20` and XInclude are unchanged.

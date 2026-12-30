@@ -122,7 +122,7 @@ internal static class AtomicCaster
             return false;
         }
 
-        // Between two types of one primitive the value stays as it is and only the facets and the type change (F&O 1.0 §17.3 to §17.5).
+        // Between two types of one primitive the value stays as it is and only the facets and the type change (F&O 1.0 §17.3, §17.4).
         XdmQName? error = null;
         AtomicValue? converted = value;
         if (sourceCode != targetPrimitive.Code)
