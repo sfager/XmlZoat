@@ -116,7 +116,7 @@ public sealed class XQueryEvaluator
             dynamic.Variables[v.Key] = new SequenceValue(v.Value.ToItems());
         }
 
-        // A variable the prolog declares external needs a value (XQuery 1.0 §4.12); the host may leave an undeclared one out.
+        // A variable the prolog declares external needs a value (XQuery 1.0 §4.14); the host may leave an undeclared one out.
         foreach (GlobalVariable g in compiled.Globals)
         {
             if (g.Init is null && g.ExternalSlot >= 0 && !_variables.ContainsKey(g.ExternalSlot))

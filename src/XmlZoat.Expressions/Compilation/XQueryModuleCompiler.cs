@@ -123,7 +123,7 @@ internal sealed partial class XPathCompiler
     }
 
     /// <summary>
-    /// <c>import schema</c> (XQuery 1.0 §4.13): asks the host's schema provider for the schemas that serve the namespace, binds the prefix or the
+    /// <c>import schema</c> (XQuery 1.0 §4.10): asks the host's schema provider for the schemas that serve the namespace, binds the prefix or the
     /// default element namespace the import names, and makes the schemas available to <c>validate</c>.
     /// </summary>
     private void ImportSchema(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> seen, HashSet<string> importedSchemaNamespaces)
@@ -182,7 +182,7 @@ internal sealed partial class XPathCompiler
         }
     }
 
-    /// <summary><c>import module</c> (XQuery 1.0 §4.12): loads each library module that serves the namespace and makes its functions and variables visible.</summary>
+    /// <summary><c>import module</c> (XQuery 1.0 §4.11): loads each library module that serves the namespace and makes its functions and variables visible.</summary>
     private void ImportModule(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> importedNamespaces)
     {
         if (import.Uri.Length == 0)
@@ -299,7 +299,7 @@ internal sealed partial class XPathCompiler
                         throw _context.StaticError(ErrorCodes.XQST0033, "The prefix '" + ns.Prefix + "' is declared twice in the prolog.", d);
                     }
 
-                    // A zero-length URI removes the binding (XQuery 1.0 §4.11).
+                    // A zero-length URI removes the binding (XQuery 1.0 §4.12).
                     if (ns.Uri.Length == 0)
                     {
                         _context.UndeclareNamespace(ns.Prefix);
@@ -444,7 +444,10 @@ internal sealed partial class XPathCompiler
     private GlobalVariable DeclareGlobal(VarDeclNode decl)
     {
         int code = _context.ResolveUnprefixedName(decl.Name, decl);
+        var needs = new List<SchemaNeed>();
+        _schemaNeeds = needs;
         SequenceType type = decl.Type is null ? SequenceType.AnyItems : CompileSequenceType(decl.Type);
+        _schemaNeeds = null;
         string lexical = decl.Name.ToString();
 
         if (_targetNamespace is not null && NamePool.Shared.GetNamespaceUri(code) != _targetNamespace)
@@ -475,6 +478,7 @@ internal sealed partial class XPathCompiler
             Owner = this,
         };
         MarkPrologDeclared(variable);
+        _graph.SchemaNeeds[variable] = needs;
         _globalDefinitions.Add(variable);
         _globalCodes.Add(code);
         return variable;
@@ -497,7 +501,7 @@ internal sealed partial class XPathCompiler
         }
     }
 
-    /// <summary>Raises XQST0093 if a variable's initializer reaches a declaration of a module that imports the variable's own module, directly or through other imports (XQuery 1.0 §4.12).</summary>
+    /// <summary>Raises XQST0093 if a variable's initializer reaches a declaration of a module that imports the variable's own module, directly or through other imports (XQuery 1.0 §4.11).</summary>
     private void CheckModuleCycles(AstNode at)
     {
         foreach (GlobalVariable start in _globalDefinitions)
@@ -558,7 +562,7 @@ internal sealed partial class XPathCompiler
         return false;
     }
 
-    /// <summary>Raises XQST0054 if any prolog variable can reach itself through the variables and functions its initializer uses (XQuery 1.0 §4.12).</summary>
+    /// <summary>Raises XQST0054 if any prolog variable can reach itself through the variables and functions its initializer uses (XQuery 1.0 §4.14).</summary>
     private void CheckVariableCycles(AstNode at)
     {
         foreach (GlobalVariable start in _globalDefinitions)
@@ -593,6 +597,45 @@ internal sealed partial class XPathCompiler
 
     private bool IsDeclaredByProlog(GlobalVariable v) => _prologVariables.Contains(v);
 
+    // Where the schema components a declared signature names are collected while it is compiled.
+    private List<SchemaNeed>? _schemaNeeds;
+
+    private void NoteSchemaNeed(SchemaNeedKind kind, string namespaceUri, string local)
+    {
+        if (namespaceUri != NamespaceUris.Xs)
+        {
+            _schemaNeeds?.Add(new SchemaNeed(kind, namespaceUri, local));
+        }
+    }
+
+    /// <summary>
+    /// XQuery 1.0 §4.11: a module that refers to an imported variable or function must itself have, in its in-scope schema definitions, the
+    /// types its declaration names and the element and attribute declarations of its <c>schema-element</c> and <c>schema-attribute</c> tests
+    /// (XQST0036). Only what is referred to is checked, as the second edition reads.
+    /// </summary>
+    private void CheckImportedSignature(object declaration, object? owner, string what, AstNode at)
+    {
+        if (owner is null || ReferenceEquals(owner, this) || !_graph.SchemaNeeds.TryGetValue(declaration, out List<SchemaNeed>? needs))
+        {
+            return;
+        }
+
+        foreach (SchemaNeed need in needs)
+        {
+            bool known = need.Kind == SchemaNeedKind.Type && _context.FindImportedType(need.NamespaceUri, need.Local) is not null;
+            foreach (IImportedSchema schema in _context.ImportedSchemas)
+            {
+                known |= need.Kind == SchemaNeedKind.Element && schema.CreateElementTest(need.NamespaceUri, need.Local) is not null;
+                known |= need.Kind == SchemaNeedKind.Attribute && schema.CreateAttributeTest(need.NamespaceUri, need.Local) is not null;
+            }
+
+            if (!known)
+            {
+                throw _context.StaticError(ErrorCodes.XQST0036, "The declaration of " + what + " names {" + need.NamespaceUri + "}" + need.Local + ", which is not in the in-scope schema definitions of this module.", at);
+            }
+        }
+    }
+
     private void MarkPrologDeclared(GlobalVariable v) => _prologVariables.Add(v);
 
     private UserFunction DeclareFunction(FunctionDeclNode decl, HashSet<string> signatures)
@@ -620,6 +663,8 @@ internal sealed partial class XPathCompiler
 
         var parameterNames = new HashSet<int>();
         var types = new SequenceType[decl.Parameters.Count];
+        var needs = new List<SchemaNeed>();
+        _schemaNeeds = needs;
         for (int i = 0; i < types.Length; i++)
         {
             ParamNode p = decl.Parameters[i];
@@ -646,10 +691,12 @@ internal sealed partial class XPathCompiler
         }
 
         SequenceType returnType = decl.ReturnType is null ? SequenceType.AnyItems : CompileSequenceType(decl.ReturnType);
+        _schemaNeeds = null;
         var function = new UserFunction(new XdmQName(uri, decl.Name.Local), types, returnType)
         {
             Owner = this,
         };
+        _graph.SchemaNeeds[function] = needs;
         _context.Functions.Register(new FunctionDefinition(
             function.Name,
             types.Length,

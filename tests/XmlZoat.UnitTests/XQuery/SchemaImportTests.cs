@@ -4,7 +4,7 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary><c>import schema</c> and <c>validate</c> (XQuery 1.0 §3.13 and §4.13), with the schemas a host supplies.</summary>
+/// <summary><c>import schema</c> and <c>validate</c> (XQuery 1.0 §3.13 and §4.10), with the schemas a host supplies.</summary>
 [TestFixture]
 public class SchemaImportTests
 {

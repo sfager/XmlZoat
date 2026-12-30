@@ -76,7 +76,7 @@ internal sealed class FunctionLibrary
 
     private readonly List<FunctionLibrary> _imports = new();
 
-    /// <summary>Makes the functions that <paramref name="module"/> declares itself visible here, as a module import does (XQuery 1.0 §4.12). Its own imports and parent are not.</summary>
+    /// <summary>Makes the functions that <paramref name="module"/> declares itself visible here, as a module import does (XQuery 1.0 §4.11). Its own imports and parent are not.</summary>
     public void AddImport(FunctionLibrary module) => _imports.Add(module);
 
     /// <summary>The functions declared in this library only, not those of its parent or imports.</summary>
@@ -321,7 +321,7 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The namespaces in scope now, as a resolver that later changes to this context do not affect (for names computed at run time).</summary>
     public INamespaceResolver Snapshot() => new NamespaceSnapshot(_namespaces, DefaultElementNamespace);
 
-    /// <summary>Removes the binding of <paramref name="prefix"/>, as a zero-length namespace declaration does (XQuery 1.0 §4.11).</summary>
+    /// <summary>Removes the binding of <paramref name="prefix"/>, as a zero-length namespace declaration does (XQuery 1.0 §4.12).</summary>
     public void UndeclareNamespace(string prefix) => _namespaces.Remove(prefix);
 
     /// <summary>Declares an external variable and returns its frame slot.</summary>

@@ -13,7 +13,7 @@ internal interface ISchemaNodeTest
 }
 
 /// <summary>
-/// A schema a query has imported (XQuery 1.0 §4.13): the components of one compiled schema. The compiler sits below the schema processor,
+/// A schema a query has imported (XQuery 1.0 §4.10): the components of one compiled schema. The compiler sits below the schema processor,
 /// so it knows a schema only through this interface.
 /// </summary>
 internal interface IImportedSchema
@@ -92,7 +92,7 @@ internal sealed class AttributeAnnotation
     public bool InvolvesQName { get; }
 }
 
-/// <summary>Finds the schemas for an <c>import schema</c> declaration (XQuery 1.0 §4.13).</summary>
+/// <summary>Finds the schemas for an <c>import schema</c> declaration (XQuery 1.0 §4.10).</summary>
 internal interface ISchemaProvider
 {
     /// <summary>
@@ -100,4 +100,28 @@ internal interface ISchemaProvider
     /// <c>at</c> URIs as written, and <paramref name="baseUri"/> the static base URI of the importing module.
     /// </summary>
     IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri);
+}
+
+internal enum SchemaNeedKind
+{
+    Type,
+    Element,
+    Attribute,
+}
+
+/// <summary>A schema component that a declared signature names.</summary>
+internal sealed class SchemaNeed
+{
+    public SchemaNeed(SchemaNeedKind kind, string namespaceUri, string local)
+    {
+        Kind = kind;
+        NamespaceUri = namespaceUri;
+        Local = local;
+    }
+
+    public SchemaNeedKind Kind { get; }
+
+    public string NamespaceUri { get; }
+
+    public string Local { get; }
 }

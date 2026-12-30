@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Xml.Linq;
+using XmlZoat.Core.Events;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
@@ -123,6 +124,23 @@ internal static class AnnotatedTree
         return NodeItem.Root(builder.Build());
     }
 
+    /// <summary>
+    /// The is-id and is-idrefs properties a typed value gives (XDM 1.0 §6.2.4 and §6.3.4, mapping of is-id and is-idrefs): the type annotation does not say them for a
+    /// list or a union, whose values carry the types of the members that validated them.
+    /// </summary>
+    private static IdProperties IdPropertiesOf(AtomicValue[] values)
+    {
+        foreach (AtomicValue value in values)
+        {
+            if (value.Type.IsSameOrDerivedFrom(BuiltInTypes.IDREF))
+            {
+                return IdProperties.IdRef;
+            }
+        }
+
+        return values.Length == 1 && values[0].Type.IsSameOrDerivedFrom(BuiltInTypes.ID) ? IdProperties.Id : IdProperties.None;
+    }
+
     private static bool IsWhitespace(string value)
     {
         foreach (char c in value)
@@ -151,6 +169,12 @@ internal static class AnnotatedTree
         {
             if (typedValues.ForElement(element, out bool elementOnly) is { } elementValue)
             {
+                // Given before the typed value: ID properties follow StartElement directly.
+                if (IdPropertiesOf(elementValue) is not IdProperties.None and var elementIds)
+                {
+                    builder.ElementIdProperties(elementIds);
+                }
+
                 builder.TypedValue(elementValue);
             }
             else if (elementOnly)
@@ -211,6 +235,10 @@ internal static class AnnotatedTree
             if (typedValues?.ForAttribute(a) is { } attributeValue)
             {
                 builder.AttributeTypedValue(attributeValue);
+                if (IdPropertiesOf(attributeValue) is not IdProperties.None and var attributeIds)
+                {
+                    builder.AttributeIdProperties(attributeIds);
+                }
             }
         }
 

@@ -78,7 +78,7 @@ internal sealed class UserFunctionCall : Expression
     }
 }
 
-/// <summary>A variable declared in a prolog: its initializer, or the host-supplied slot of an external variable (XQuery 1.0 §4.12).</summary>
+/// <summary>A variable declared in a prolog: its initializer, or the host-supplied slot of an external variable (XQuery 1.0 §4.14).</summary>
 internal sealed class GlobalVariable
 {
     public GlobalVariable(XdmQName name, SequenceType type)
@@ -102,7 +102,7 @@ internal sealed class GlobalVariable
     /// <summary>For an external variable, the slot of the host-supplied value in the root frame, or -1 if the host supplied none.</summary>
     public int ExternalSlot { get; set; } = -1;
 
-    /// <summary>The module that declared the variable, which decides who can see it (XQuery 1.0 §4.12).</summary>
+    /// <summary>The module that declared the variable, which decides who can see it (XQuery 1.0 §4.14).</summary>
     public object? Owner { get; set; }
 }
 

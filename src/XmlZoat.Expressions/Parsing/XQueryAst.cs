@@ -37,7 +37,7 @@ internal abstract class PrologDeclNode : AstNode
 {
 }
 
-/// <summary><c>declare namespace p = "uri"</c> (XQuery 1.0 §4.11).</summary>
+/// <summary><c>declare namespace p = "uri"</c> (XQuery 1.0 §4.12).</summary>
 internal sealed class NamespaceDeclNode : PrologDeclNode
 {
     public NamespaceDeclNode(string prefix, string uri)
@@ -51,7 +51,7 @@ internal sealed class NamespaceDeclNode : PrologDeclNode
     public string Uri { get; }
 }
 
-/// <summary><c>declare default element|function namespace "uri"</c> (XQuery 1.0 §4.11).</summary>
+/// <summary><c>declare default element|function namespace "uri"</c> (XQuery 1.0 §4.13).</summary>
 internal sealed class DefaultNamespaceDeclNode : PrologDeclNode
 {
     public DefaultNamespaceDeclNode(bool isElement, string uri)
@@ -77,7 +77,7 @@ internal enum SetterKind
 }
 
 /// <summary>
-/// A setter of the prolog (XQuery 1.0 §4.2–4.9). <see cref="Value"/> is the word or URI; a
+/// A setter of the prolog (XQuery 1.0 §4.3–4.9). <see cref="Value"/> is the word or URI; a
 /// copy-namespaces declaration keeps its two words in <see cref="Value"/> and <see cref="Second"/>.
 /// </summary>
 internal sealed class SetterDeclNode : PrologDeclNode
@@ -110,7 +110,7 @@ internal sealed class OptionDeclNode : PrologDeclNode
     public string Value { get; }
 }
 
-/// <summary><c>declare variable $v as T := e</c> or <c>external</c> (XQuery 1.0 §4.12).</summary>
+/// <summary><c>declare variable $v as T := e</c> or <c>external</c> (XQuery 1.0 §4.14).</summary>
 internal sealed class VarDeclNode : PrologDeclNode
 {
     public VarDeclNode(LexicalName name, SequenceTypeNode? type, AstNode? value)
@@ -163,7 +163,7 @@ internal sealed class FunctionDeclNode : PrologDeclNode
     public AstNode? Body { get; }
 }
 
-/// <summary><c>import schema</c> or <c>import module</c> with its optional prefix and location hints (XQuery 1.0 §4.13, §4.14).</summary>
+/// <summary><c>import schema</c> or <c>import module</c> with its optional prefix and location hints (XQuery 1.0 §4.10, §4.11).</summary>
 internal sealed class ImportDeclNode : PrologDeclNode
 {
     public ImportDeclNode(bool isSchema, string? prefix, bool defaultElementNamespace, string uri, IReadOnlyList<string> locations)

@@ -144,7 +144,7 @@ internal sealed class CastableExpression : Expression
 
 /// <summary>
 /// Checks that a value matches a declared sequence type without converting it, as the type of a variable
-/// declaration or binding requires (XQuery 1.0 §4.12). A mismatch is XPTY0004.
+/// declaration or binding requires (XQuery 1.0 §4.14). A mismatch is XPTY0004.
 /// </summary>
 internal sealed class TypeMatchExpression : Expression
 {

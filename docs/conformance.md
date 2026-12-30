@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21879 | 115 | 115 | 2026-12-29 |
+| QT3 | `XQ10` | 21904 | 90 | 90 | 2026-12-29 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1793,3 +1793,13 @@ Results: XSD 1.0 passes 39,365 of 39,409 (+10, one test no longer applicable); X
 - **Looked at, unchanged.** `particlesZ001`: invalid by the text, as `particlesZ001.i` expects. `attP031.i`: a prohibited use corresponds to nothing (§3.2.2), and an undeclared attribute needs a wildcard (§3.4.4). `idB005`: the repeated `id` is in two documents and no rule was found that makes it an error.
 
 Results: XSD 1.0 passes 39,369 of 39,409 (+4); XSD 1.1 is unchanged, and no test that passed before fails.
+
+## Phase 7, slice 101: XQST0036, and fn:idref over lists and unions
+
+- **XQST0036** (XQuery 1.0, second edition, §4.11). A module that refers to an imported variable or function must have, in its in-scope schema definitions, each type its declaration names and the element and attribute declarations of its `schema-element` and `schema-attribute` tests. Only declarations that are referred to are checked, as the second edition reads.
+- **is-id and is-idrefs from the typed value** (XDM 1.0 §6.2.4, §6.3.4). A validated node whose typed value holds an `xs:IDREF` is an IDREF, whatever its type annotation, so lists of IDREF and unions with an IDREF member are now found by `fn:idref`. This applies to XSLT and XPath over validated trees too.
+- **Tokens.** Once a node is an IDREF, `fn:idref` matches any token of its string value, as F&O 1.0 §15.5.3 defines it.
+- **Not fixed.** `fn-idref-32` finds the right nodes but names one `i:Nillable-IDREF`: a validated tree takes prefixes from the source document model, which does not keep the prefix as written.
+- **The rest of the group** that shared one reason in `tests/expected-failures.txt` now has a reason each.
+
+Results: QT3 `XQ10` passes 21,904 of 21,994 (+25); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.

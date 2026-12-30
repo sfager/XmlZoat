@@ -63,11 +63,14 @@ internal static class ErrorCodes
     /// <summary>More than one base URI declaration in a prolog (XQuery 1.0 §4.5).</summary>
     public static readonly XdmQName XQST0032 = Err("XQST0032");
 
-    /// <summary>A prefix is bound twice in one prolog (XQuery 1.0 §4.11).</summary>
+    /// <summary>A prefix is bound twice in one prolog (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0033 = Err("XQST0033");
 
     /// <summary>A function name and arity is declared twice (XQuery 1.0 §4.15).</summary>
     public static readonly XdmQName XQST0034 = Err("XQST0034");
+
+    /// <summary>An imported declaration names a schema component the importing module does not have (XQuery 1.0 §4.11).</summary>
+    public static readonly XdmQName XQST0036 = Err("XQST0036");
 
     /// <summary>A default collation is declared twice, or names a collation that is not supported (XQuery 1.0 §4.4).</summary>
     public static readonly XdmQName XQST0038 = Err("XQST0038");
@@ -82,7 +85,7 @@ internal static class ErrorCodes
     /// <summary>A function is declared in a reserved namespace (XQuery 1.0 §4.15).</summary>
     public static readonly XdmQName XQST0045 = Err("XQST0045");
 
-    /// <summary>A variable is declared twice in a prolog (XQuery 1.0 §4.12).</summary>
+    /// <summary>A variable is declared twice in a prolog (XQuery 1.0 §4.14).</summary>
     public static readonly XdmQName XQST0049 = Err("XQST0049");
 
     /// <summary>More than one copy-namespaces declaration in a prolog (XQuery 1.0 §4.9).</summary>
@@ -94,7 +97,7 @@ internal static class ErrorCodes
     /// <summary>More than one ordering mode declaration in a prolog (XQuery 1.0 §4.7).</summary>
     public static readonly XdmQName XQST0065 = Err("XQST0065");
 
-    /// <summary>More than one default element or function namespace declaration in a prolog (XQuery 1.0 §4.11).</summary>
+    /// <summary>More than one default element or function namespace declaration in a prolog (XQuery 1.0 §4.13).</summary>
     public static readonly XdmQName XQST0066 = Err("XQST0066");
 
     /// <summary>More than one construction declaration in a prolog (XQuery 1.0 §4.6).</summary>
@@ -106,43 +109,43 @@ internal static class ErrorCodes
     /// <summary>More than one empty order declaration in a prolog (XQuery 1.0 §4.8).</summary>
     public static readonly XdmQName XQST0069 = Err("XQST0069");
 
-    /// <summary>The prefix xml or xmlns is redeclared, or xml is bound to another namespace (XQuery 1.0 §4.11).</summary>
+    /// <summary>The prefix xml or xmlns is redeclared, or xml is bound to another namespace (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0070 = Err("XQST0070");
 
-    /// <summary>A prefix is bound to the empty namespace (XQuery 1.0 §4.11).</summary>
+    /// <summary>A prefix is bound to the empty namespace (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0085 = Err("XQST0085");
 
     /// <summary>The encoding in the version declaration is not a valid EncName (XQuery 1.0 §4.1).</summary>
     public static readonly XdmQName XQST0087 = Err("XQST0087");
 
-    /// <summary>Schema import is not supported by this build (XQuery 1.0 §4.13).</summary>
+    /// <summary>Schema import is not supported by this build (XQuery 1.0 §4.10).</summary>
     public static readonly XdmQName XQST0009 = Err("XQST0009");
 
-    /// <summary>Module import is not supported by this build (XQuery 1.0 §4.14).</summary>
+    /// <summary>Module import is not supported by this build (XQuery 1.0 §4.11).</summary>
     public static readonly XdmQName XQST0016 = Err("XQST0016");
 
-    /// <summary>A schema import binds a prefix to the empty namespace (XQuery 1.0 §4.13).</summary>
+    /// <summary>A schema import binds a prefix to the empty namespace (XQuery 1.0 §4.10).</summary>
     public static readonly XdmQName XQST0057 = Err("XQST0057");
 
-    /// <summary>More than one schema import in a prolog names the same target namespace (XQuery 1.0 §4.13).</summary>
+    /// <summary>More than one schema import in a prolog names the same target namespace (XQuery 1.0 §4.10).</summary>
     public static readonly XdmQName XQST0058 = Err("XQST0058");
 
-    /// <summary>More than one module import in a prolog names the same target namespace (XQuery 1.0 §4.12).</summary>
+    /// <summary>More than one module import in a prolog names the same target namespace (XQuery 1.0 §4.11).</summary>
     public static readonly XdmQName XQST0047 = Err("XQST0047");
 
     /// <summary>A function or variable declared in a library module is not in the module's target namespace (XQuery 1.0 §4.2).</summary>
     public static readonly XdmQName XQST0048 = Err("XQST0048");
 
-    /// <summary>No module can be found for an import, or the module found has another target namespace (XQuery 1.0 §4.12).</summary>
+    /// <summary>No module can be found for an import, or the module found has another target namespace (XQuery 1.0 §4.11).</summary>
     public static readonly XdmQName XQST0059 = Err("XQST0059");
 
-    /// <summary>A module import or module declaration has an empty target namespace (XQuery 1.0 §4.2, §4.12).</summary>
+    /// <summary>A module import or module declaration has an empty target namespace (XQuery 1.0 §4.2, §4.11).</summary>
     public static readonly XdmQName XQST0088 = Err("XQST0088");
 
-    /// <summary>A variable declaration depends on a module that imports the module it is in (XQuery 1.0 §4.12).</summary>
+    /// <summary>A variable declaration depends on a module that imports the module it is in (XQuery 1.0 §4.11).</summary>
     public static readonly XdmQName XQST0093 = Err("XQST0093");
 
-    /// <summary>A variable depends on itself, directly or through the functions it calls (XQuery 1.0 §4.12).</summary>
+    /// <summary>A variable depends on itself, directly or through the functions it calls (XQuery 1.0 §4.14).</summary>
     public static readonly XdmQName XQST0054 = Err("XQST0054");
 
     /// <summary>Duplicate attribute name in an element constructor (XQuery 1.0 §3.7.1.1).</summary>
