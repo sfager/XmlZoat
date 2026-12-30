@@ -395,7 +395,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         if (node.IsAttribute)
         {
             // An attribute copied without its element keeps a QName or NOTATION type only with the binding of its prefix, which it does not bring
-            // (XQuery 1.0 §3.7.1.3, XQTY0086). XSLT has its own error and condition.
+            // (XQuery 1.0 §3.7.1.3 step 1e, which §3.7.3.3 applies to a document constructor too; XQTY0086). XSLT has its own error and condition.
             if (!_settings.XsltAttributes && !Strip && HasNamespaceSensitiveContent(node))
             {
                 throw NamespaceSensitive();

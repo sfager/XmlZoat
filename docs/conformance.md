@@ -1892,7 +1892,7 @@ QT3 `XQ10` goes from 21,919 to 21,930 of 21,994. No other suite changes.
 
 ## Phase 8, slice 111: copying namespace-sensitive nodes (XQTY0086)
 
-A value of type `xs:QName` or `xs:NOTATION` means nothing without the namespace bindings its prefix refers to. Under `declare construction preserve` a copy keeps that type, and XQuery 1.0 §3.7.1.3 makes it a type error to copy one without the bindings:
+A value of type `xs:QName` or `xs:NOTATION` means nothing without the namespace bindings its prefix refers to. Under `declare construction preserve` a copy keeps that type, and XQuery 1.0 §3.7.1.3 (step 1e, which §3.7.3.3 applies to computed document constructors too) makes it a type error to copy one without the bindings:
 
 - an element whose typed value, or an attribute's, holds such a value, under `copy-namespaces no-preserve`;
 - such an attribute copied without its element, whatever the copy-namespaces mode.
