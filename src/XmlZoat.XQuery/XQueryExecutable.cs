@@ -55,6 +55,7 @@ public sealed class XQueryExecutable
             context.DeclareNamespace(binding.Key, binding.Value);
         }
 
+        context.BuiltInSchema = ImportedSchema.WithBuiltInTypesOnly;
         if (options.Schemas.Count > 0)
         {
             context.SchemaProvider = new SchemaSetProvider(options.Schemas);

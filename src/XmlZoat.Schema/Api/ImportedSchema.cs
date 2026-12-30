@@ -18,7 +18,12 @@ internal sealed class ImportedSchema : IImportedSchema
 {
     private readonly SchemaSet _set;
 
+    private static readonly Lazy<ImportedSchema> BuiltInOnly = new(() => new ImportedSchema(SchemaSet.Parse("<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'/>")));
+
     public ImportedSchema(SchemaSet set) => _set = set;
+
+    /// <summary>A schema with no components of its own: the built-in types, which <c>validate</c> can use with no import (XQuery 1.0 §3.13).</summary>
+    public static ImportedSchema WithBuiltInTypesOnly => BuiltInOnly.Value;
 
     /// <summary>The set this wraps.</summary>
     public SchemaSet Set => _set;

@@ -336,16 +336,11 @@ qt3/xq10/prod-SchemaImport/qischema083 | The imported namespace is not found (XQ
 qt3/xq10/prod-SchemaImport/qischema265 | A constructed element is an instance of xs:untyped under construction preserve, where false is expected
 qt3/xq10/prod-SchemaImport/qischema90007 | Expects XPST0003 and succeeds; cause not yet examined
 qt3/xq10/prod-SchemaImport/qischema90611-err | Expects XPTY0004 for what a function returns against schema-element(z:last) and succeeds; cause not yet examined
-qt3/xq10/prod-SchemaImport/qischema90621-err | validate lax does not raise XQDY0027 for an element whose xsi:type its content does not fit
 qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
-qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-1 | validate lax does not raise XQDY0027 for an undeclared element with an xsi:type
-qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-17 | validate does not raise XQDY0027; cause not yet examined
-qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-3 | validate does not raise XQDY0027; cause not yet examined
-qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-9 | validate does not raise XQDY0027; cause not yet examined
+qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-9 | Deviation: an element with no declaration and no xsi:type is not strictly assessed, so it is not invalid under validate lax though a child is (docs/conformance.md, slice 104)
 qt3/xq10/prod-ValidateExpr/validate-as-107 | validate of an undeclared element raises XQDY0084; cause not yet examined
-qt3/xq10/prod-ValidateExpr/validateexpr-34 | Expects XQDY0027 for validate lax of an element with xsi:type="xs:integer" and succeeds; cause not yet examined
 qt3/xq10/prod-VarDecl.external/extvardeclwithouttype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-19 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md

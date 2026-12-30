@@ -206,6 +206,9 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>Finds the schemas for <c>import schema</c>; if null, a schema import is not supported (XQST0009).</summary>
     public ISchemaProvider? SchemaProvider { get; set; }
 
+    /// <summary>A schema with no components of its own, which <c>validate</c> uses for the built-in types when no schema is imported (XQuery 1.0 §3.13).</summary>
+    public IImportedSchema? BuiltInSchema { get; set; }
+
     /// <summary>The schemas the module has imported so far, in the order of the imports; <c>validate</c> assesses a node against them.</summary>
     public List<IImportedSchema> ImportedSchemas { get; private set; } = new();
 

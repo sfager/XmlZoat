@@ -224,7 +224,7 @@ internal sealed partial class XPathCompiler
             case ExtensionNode ex:
                 return CompileExtension(ex);
             case ValidateNode va:
-                return new ValidateExpression(Compile(va.Operand), va.Strict, _context.ImportedSchemas);
+                return new ValidateExpression(Compile(va.Operand), va.Strict, _context.ImportedSchemas, _context.BuiltInSchema);
             case FlworNode fw:
                 return CompileFlwor(fw);
             case ForNode fo:

@@ -457,6 +457,7 @@ public sealed class Qt3XPathEngine : ITestEngine
 
             // The processor is schema-aware: with no schema in the environment an import fails with XQST0059, not XQST0009.
             context.SchemaProvider = new SchemaSetProvider(_schemas);
+            context.BuiltInSchema = ImportedSchema.WithBuiltInTypesOnly;
 
             var resolver = new CatalogResolver(_documents, _collections);
             context.ResourceResolver = resolver;
