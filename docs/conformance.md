@@ -1798,7 +1798,8 @@ Results: XSD 1.0 passes 39,369 of 39,409 (+4); XSD 1.1 is unchanged, and no test
 
 - **XQST0036** (XQuery 1.0, second edition, §4.11). A module that refers to an imported variable or function must have, in its in-scope schema definitions, each type its declaration names and the element and attribute declarations of its `schema-element` and `schema-attribute` tests. Only declarations that are referred to are checked, as the second edition reads.
 - **is-id and is-idrefs from the typed value** (XDM 1.0 §6.2.4, §6.3.4). A validated node whose typed value holds an `xs:IDREF` is an IDREF, whatever its type annotation, so lists of IDREF and unions with an IDREF member are now found by `fn:idref`. This applies to XSLT and XPath over validated trees too.
-- **Not fixed.** In a list or union value, `fn:idref` still indexes every token of the string value, including one that another member validated. `fn-idref-32` finds the right nodes but names one `i:Nillable-IDREF`: a validated tree takes prefixes from the source document model, which does not keep the prefix as written.
+- **Tokens.** Once a node is an IDREF, `fn:idref` matches any token of its string value, as F&O 1.0 §15.5.3 defines it.
+- **Not fixed.** `fn-idref-32` finds the right nodes but names one `i:Nillable-IDREF`: a validated tree takes prefixes from the source document model, which does not keep the prefix as written.
 - **The rest of the group** that shared one reason in `tests/expected-failures.txt` now has a reason each.
 
 Results: QT3 `XQ10` passes 21,904 of 21,994 (+25); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.

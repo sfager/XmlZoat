@@ -22,7 +22,7 @@ public sealed class XQueryModuleSource
     public string? BaseUri { get; }
 }
 
-/// <summary>Finds the library modules for an <c>import module</c> declaration (XQuery 1.0 §4.12).</summary>
+/// <summary>Finds the library modules for an <c>import module</c> declaration (XQuery 1.0 §4.11).</summary>
 public interface IXQueryModuleResolver
 {
     /// <summary>Returns the modules that serve <paramref name="namespaceUri"/>, in the order of the location hints; an empty list if there are none.</summary>
@@ -60,7 +60,7 @@ public sealed class XQueryOptions
     public XIncludeOptions? XInclude { get; set; }
 
     /// <summary>
-    /// The schemas an <c>import schema</c> declaration can import (XQuery 1.0 §4.13): one that names a namespace the set has components in takes it,
+    /// The schemas an <c>import schema</c> declaration can import (XQuery 1.0 §4.10): one that names a namespace the set has components in takes it,
     /// and a location hint is not read. With none, a schema import is a static error (XQST0009), and one that names a namespace no set serves is XQST0059.
     /// <c>validate</c> assesses a node against the imported sets.
     /// </summary>

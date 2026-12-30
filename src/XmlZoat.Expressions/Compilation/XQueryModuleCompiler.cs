@@ -299,7 +299,7 @@ internal sealed partial class XPathCompiler
                         throw _context.StaticError(ErrorCodes.XQST0033, "The prefix '" + ns.Prefix + "' is declared twice in the prolog.", d);
                     }
 
-                    // A zero-length URI removes the binding (XQuery 1.0 §4.11).
+                    // A zero-length URI removes the binding (XQuery 1.0 §4.12).
                     if (ns.Uri.Length == 0)
                     {
                         _context.UndeclareNamespace(ns.Prefix);

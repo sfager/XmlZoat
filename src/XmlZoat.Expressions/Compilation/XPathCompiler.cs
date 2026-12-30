@@ -28,7 +28,7 @@ internal sealed class CompiledExpression
         Context = context;
     }
 
-    /// <summary>The <c>declare option</c> declarations of the module, such as the serialization parameters (XQuery 1.0 §4.15).</summary>
+    /// <summary>The <c>declare option</c> declarations of the module, such as the serialization parameters (XQuery 1.0 §4.16).</summary>
     public KeyValuePair<XdmQName, string>[] Options { get; }
 
     /// <summary>The variables declared in the prolog of an XQuery module, in declaration order.</summary>
@@ -95,7 +95,7 @@ internal sealed partial class XPathCompiler
     private int _maxSlot;
     private int _depth;
 
-    // Prolog variables (XQuery 1.0 §4.12): visible to every function, and to initializers declared after them.
+    // Prolog variables (XQuery 1.0 §4.14): visible to every function, and to initializers declared after them.
     private readonly ModuleGraph _graph;
     private readonly List<GlobalVariable> _globalDefinitions;
     private readonly List<int> _globalCodes;

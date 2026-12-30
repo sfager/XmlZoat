@@ -22,6 +22,7 @@ public class IdrefListAndUnionTests
     [TestCase("x1", "v")]
     [TestCase("x2", "union")]
     [TestCase("x3", "nillable")]
+    [TestCase("7", "v")]
     [TestCase("9", "")]
     public void FnIdref_FindsWhatHoldsAnIdrefValue(string token, string expected)
     {

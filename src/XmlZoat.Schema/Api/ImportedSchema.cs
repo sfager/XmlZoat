@@ -13,7 +13,7 @@ using XmlZoat.Schema.Validation;
 
 namespace XmlZoat;
 
-/// <summary>A <see cref="SchemaSet"/> as a query sees an imported schema (XQuery 1.0 §4.13): it serves its namespaces and validates nodes for <c>validate</c>.</summary>
+/// <summary>A <see cref="SchemaSet"/> as a query sees an imported schema (XQuery 1.0 §4.10): it serves its namespaces and validates nodes for <c>validate</c>.</summary>
 internal sealed class ImportedSchema : IImportedSchema
 {
     private readonly SchemaSet _set;

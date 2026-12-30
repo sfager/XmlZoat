@@ -177,7 +177,7 @@ internal sealed class DynamicContext
         return new DepthScope(this);
     }
 
-    // ---- Frames and prolog variables (XQuery 1.0 §4.12, §4.15) ----
+    // ---- Frames and prolog variables (XQuery 1.0 §4.14, §4.15) ----
 
     private DynamicContext? _root;
     private GlobalVariable[]? _globalDefinitions;

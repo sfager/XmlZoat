@@ -63,7 +63,7 @@ internal static class ErrorCodes
     /// <summary>More than one base URI declaration in a prolog (XQuery 1.0 §4.5).</summary>
     public static readonly XdmQName XQST0032 = Err("XQST0032");
 
-    /// <summary>A prefix is bound twice in one prolog (XQuery 1.0 §4.11).</summary>
+    /// <summary>A prefix is bound twice in one prolog (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0033 = Err("XQST0033");
 
     /// <summary>A function name and arity is declared twice (XQuery 1.0 §4.15).</summary>
@@ -97,7 +97,7 @@ internal static class ErrorCodes
     /// <summary>More than one ordering mode declaration in a prolog (XQuery 1.0 §4.7).</summary>
     public static readonly XdmQName XQST0065 = Err("XQST0065");
 
-    /// <summary>More than one default element or function namespace declaration in a prolog (XQuery 1.0 §4.11).</summary>
+    /// <summary>More than one default element or function namespace declaration in a prolog (XQuery 1.0 §4.13).</summary>
     public static readonly XdmQName XQST0066 = Err("XQST0066");
 
     /// <summary>More than one construction declaration in a prolog (XQuery 1.0 §4.6).</summary>
@@ -109,10 +109,10 @@ internal static class ErrorCodes
     /// <summary>More than one empty order declaration in a prolog (XQuery 1.0 §4.8).</summary>
     public static readonly XdmQName XQST0069 = Err("XQST0069");
 
-    /// <summary>The prefix xml or xmlns is redeclared, or xml is bound to another namespace (XQuery 1.0 §4.11).</summary>
+    /// <summary>The prefix xml or xmlns is redeclared, or xml is bound to another namespace (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0070 = Err("XQST0070");
 
-    /// <summary>A prefix is bound to the empty namespace (XQuery 1.0 §4.11).</summary>
+    /// <summary>A prefix is bound to the empty namespace (XQuery 1.0 §4.12).</summary>
     public static readonly XdmQName XQST0085 = Err("XQST0085");
 
     /// <summary>The encoding in the version declaration is not a valid EncName (XQuery 1.0 §4.1).</summary>
@@ -121,7 +121,7 @@ internal static class ErrorCodes
     /// <summary>Schema import is not supported by this build (XQuery 1.0 §4.10).</summary>
     public static readonly XdmQName XQST0009 = Err("XQST0009");
 
-    /// <summary>Module import is not supported by this build (XQuery 1.0 §4.14).</summary>
+    /// <summary>Module import is not supported by this build (XQuery 1.0 §4.11).</summary>
     public static readonly XdmQName XQST0016 = Err("XQST0016");
 
     /// <summary>A schema import binds a prefix to the empty namespace (XQuery 1.0 §4.10).</summary>
