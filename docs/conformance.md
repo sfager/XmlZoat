@@ -1850,6 +1850,6 @@ Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test 
 
 ## Phase 7, slice 108: constructed elements under construction preserve
 
-- **Type annotation** (XQuery 1.0 §3.7.1.3, §3.7.3.1). An element that a query constructs is now `xs:anyType` under `declare construction preserve`, and `xs:untyped` under `strip`, the default. It was `xs:untyped` in both. XSLT already did this and is unchanged.
+- **Type annotation** (XQuery 1.0 §4.6, §3.7.1.3, §3.7.3.1). An element that a query constructs is now `xs:anyType` under `declare construction preserve`, and `xs:untyped` under `strip`, the default. It was `xs:untyped` in both. XSLT already did this and is unchanged.
 
-Results: QT3 `XQ10` passes 21,919 of 21,994 (+1, `qischema265`), with no test that passed before failing. Only what a query constructs changed, so the other suites were not rerun.
+Results: QT3 `XQ10` passes 21,919 of 21,994 (+1, `qischema265`), with no test that passed before failing. Every place XSLT builds these settings either marks them as XSLT's or strips types, so XSLT behaves as before and the other suites were not rerun.

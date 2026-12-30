@@ -871,7 +871,7 @@ internal sealed class ElementConstructorExpression : ConstructorExpression
             throw ErrorCodes.CreateException(ErrorCodes.XQDY0096, "The element name " + (prefix.Length == 0 ? string.Empty : prefix + ":") + NamePool.Shared.GetLocalName(nameCode) + " uses a reserved prefix or namespace.");
         }
 
-        // A newly built element is xs:untyped when construction mode is strip and xs:anyType when it is preserve (XQuery 1.0 §3.7.1.3, §3.7.3.1). In XSLT
+        // A newly built element is xs:untyped when construction mode is strip and xs:anyType when it is preserve (XQuery 1.0 §4.6, §3.7.1.3, §3.7.3.1). In XSLT
         // the same holds for validation, and the sink, which knows the mode the instruction set, writes xs:untyped under strip (XSLT 2.0 §19.2.1.1).
         sink.StartElement(nameCode, prefix, Settings.XsltAttributes || !Settings.Strip ? TypeCodes.AnyType : TypeCodes.Untyped);
         foreach (KeyValuePair<string, string> ns in _namespaces)

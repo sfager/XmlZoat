@@ -24,4 +24,14 @@ public class ConstructedTypeAnnotationTests
         // Assert
         Assert.That(result, Is.EqualTo(untyped + " true"));
     }
+
+    [Test]
+    public void AConstructedElementUnderPreserve_StillAtomizesToAnUntypedAtomicValue()
+    {
+        // Act
+        string result = Run("declare construction preserve; data(<e>5</e>) instance of xs:untypedAtomic");
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
 }
