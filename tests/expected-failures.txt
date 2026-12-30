@@ -307,7 +307,6 @@ qt3/xq10/misc-XMLEdition/line-ending-Q003 | Known gap, see the Phase 4 close-out
 qt3/xq10/misc-XMLEdition/line-ending-Q007 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-AxisStep.ancestor-or-self/K2-ancestor-or-selfAxis-6 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-BaseURIDecl/K2-BaseURIProlog-5 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-CastExpr.derived/cbcl-cast-derived-001 | Crashes with an InvalidCastException: a boolean is read as a number in a cast to a derived type
 qt3/xq10/prod-CastExpr.derived/cbcl-cast-gYearMonth-002 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-CastExpr.schema/user-defined-11 | A declared function with the name of an imported type's constructor function does not raise XQST0034
 qt3/xq10/prod-CompAttrConstructor/K2-ComputeConAttr-54 | Known gap, see the Phase 4 close-out in docs/conformance.md

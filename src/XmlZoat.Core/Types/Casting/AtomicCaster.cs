@@ -122,7 +122,14 @@ internal static class AtomicCaster
             return false;
         }
 
-        XdmQName? error = ConvertPrimitive(value, targetPrimitive, out AtomicValue? converted);
+        // Between two types of one primitive the value stays as it is and only the facets and the type change (F&O 1.0 §17.3, §17.4).
+        XdmQName? error = null;
+        AtomicValue? converted = value;
+        if (sourceCode != targetPrimitive.Code)
+        {
+            error = ConvertPrimitive(value, targetPrimitive, out converted);
+        }
+
         if (error is not null)
         {
             failure = new CastFailure(error, "Cannot cast " + source.DisplayName + " value '" + value.GetStringValue() + "' to " + target.DisplayName + ".");
