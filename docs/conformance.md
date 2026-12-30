@@ -1873,7 +1873,7 @@ Tests that are not applicable are excluded by a version or status token in the s
 - **Deviation: `particlesK006`.** The suite expects the schema to be invalid. A sequence of an optional `a1` restricts an optional `all` of `a0?`, `a1`, `a2?` in XSD 1.1, where a restriction is judged by the sequences it accepts (XSD 1.1 Part 1 §3.4.6.4). XSD 1.0 rejects it by its particle rules, and XmlZoat does so in 1.0.
 - **Deviation: `particlesZ033_g`.** The suite expects the schema to be invalid. XSD 1.0 rejects it because an element particle and a wildcard compete for `m1`, and XSD 1.1 allows that, the element being chosen (§3.8.6.4). This replaces the earlier description of both as wrong verdicts.
 
-**Scope of the phase that is not built.** None of this is tested by the exit criterion:
+**Phase 7 is closed (decided 2026-12-30), with this scope of the phase deferred.** It is not scheduled into a later phase yet, and the exit criterion does not test any of it:
 
 - The validator is not streaming: it works on a whole document in memory, while design.md Section 7 describes a streaming `IXdmEventSink`.
 - The public API validates a string or an `XDocument`, not an `XdmNode` or an `XmlReader`, and has no `ValidationMode`.
