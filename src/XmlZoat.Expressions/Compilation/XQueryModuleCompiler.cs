@@ -634,9 +634,12 @@ internal sealed partial class XPathCompiler
 
         foreach (SchemaNeed need in needs)
         {
-            bool known = need.Kind == SchemaNeedKind.Type && _context.FindImportedType(need.NamespaceUri, need.Local) is not null;
+            // Only imports count here, not the other schemas the host supplied, which are otherwise in scope: the rule asks what the importing module
+            // imports (XQuery 1.0 §4.11; QT3 XQST0036_1 to _7 and errata6 expect the error with the schema supplied).
+            bool known = false;
             foreach (IImportedSchema schema in _context.ImportedSchemas)
             {
+                known |= need.Kind == SchemaNeedKind.Type && schema.FindType(need.NamespaceUri, need.Local) is not null;
                 known |= need.Kind == SchemaNeedKind.Element && schema.CreateElementTest(need.NamespaceUri, need.Local) is not null;
                 known |= need.Kind == SchemaNeedKind.Attribute && schema.CreateAttributeTest(need.NamespaceUri, need.Local) is not null;
             }

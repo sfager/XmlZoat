@@ -1933,3 +1933,13 @@ QT3 `XQ10` goes from 21,938 to 21,939 of 21,994 (`validate-as-107`). No other re
 - **Not included.** `xsi:schemaLocation` in a document being validated is not affected, and XSLT already read `schema-location`.
 
 QT3 `XQ10` goes from 21,939 to 21,940 of 21,994 (`qischema041`). `qischema083` now imports and validates, and fails on which prefixes a nested constructed element has in scope, which it does without `validate` too.
+
+## Phase 8, slice 115: supplied schemas are in scope for type names
+
+Slice 113 let `validate` use a supplied schema without an import, while `schema-element()` on the same declaration raised XPST0008. XQuery has one set of in-scope schema definitions, so the schemas in `XQueryOptions.Schemas` are now in scope as a whole: type names, `element(*, T)`, `schema-element()`, `schema-attribute()`, casts, constructor functions and `validate`. Imported schemas are searched first. The implementation may augment the in-scope schema definitions (XQuery 1.0 Appendix C.1). A namespace prefix still has to be declared, and `import schema` still selects and reads schemas as before.
+
+**One exception.** XQST0036, on a module whose signatures name a schema type that the importing module does not import, counts imports only (XQuery 1.0 §4.11). Counting supplied schemas too would lose 22 tests (`XQST0036_1` to `_7`, `errata6`, `modules-19` to `-27`, `qischema90401-err`, `qischema90431-err`), which expect the error with the schema supplied.
+
+**Behaviour change.** With schemas supplied and no import, a query that named their types or declarations raised XPST0008 and now runs. A query that declares a function with the name of a supplied atomic type's constructor now raises XQST0034.
+
+No conformance result changes.

@@ -3,7 +3,7 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary><c>validate</c> uses the schemas the host supplies whether or not the query imports them (XQuery 1.0 Appendix C.1).</summary>
+/// <summary>The schemas the host supplies are in scope whether or not the query imports them (XQuery 1.0 Appendix C.1).</summary>
 [TestFixture]
 public class SuppliedSchemaTests
 {
@@ -46,7 +46,8 @@ public class SuppliedSchemaTests
 
     [TestCase("validate lax { <r xmlns:a='urn:a' xsi:type='a:box'><a:n>x</a:n></r> }", "XQDY0027")]
     [TestCase("validate { <a:n>x</a:n> }", "XQDY0027")]
-    [TestCase("<a:n>7</a:n> instance of schema-element(a:n)", "XPST0008")]
+    [TestCase("<a:n>7</a:n> instance of schema-element(a:other)", "XPST0008")]
+    [TestCase("<a:n>7</a:n> instance of element(*, a:other)", "XPST0008")]
     public void AnInvalidNodeOrATypeName_IsAnError(string query, string code)
     {
         // Act
@@ -54,6 +55,18 @@ public class SuppliedSchemaTests
 
         // Assert
         Assert.That(error.ErrorCode.LocalName, Is.EqualTo(code));
+    }
+
+    [TestCase("validate { <a:n>7</a:n> } instance of schema-element(a:n)")]
+    [TestCase("validate { <a:n>7</a:n> } instance of element(a:n, xs:integer)")]
+    [TestCase("validate lax { <r xmlns:a='urn:a' xsi:type='a:box'><a:n>7</a:n></r> } instance of element(*, a:box)")]
+    public void WithoutAnImport_TheTypesAndDeclarationsAreInScope(string query)
+    {
+        // Act
+        string result = Run(query);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
     }
 
     [Test]
