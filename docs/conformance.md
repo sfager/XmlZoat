@@ -10,7 +10,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21879 | 115 | 115 | 2026-12-29 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
-| W3C XML Schema | 1.0 | 39365 | 44 | 44 | 2026-12-29 |
+| W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
 | W3C XML Schema | 1.1 | 41579 | 35 | 35 | 2026-12-29 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
@@ -722,7 +722,7 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 - **Content.** The content type empty, mixed or element-only must fit the base's (a mixed restriction needs a mixed base). The particles are compared by **language inclusion**: `ContentModel.CheckRestriction` explores the derived and base models together, name by name, and fails if the derived model accepts a sequence the base does not (a wildcard stands for the names the base mentions in its namespaces and one name nothing declares). For each element name both models accept, the derived element's type must derive from the base's (simple types by `IsValidlyDerivedFrom`, which follows unions), `fixed` must be kept, it may not be nillable unless the base's is, and its `block` set must contain the base's. A model whose comparison needs more than 400 states or 200,000 characters of state is "not implemented".
 - **Zero-occurrence particles.** A particle with `maxOccurs="0"` in a choice is dropped, not an empty alternative.
 
-**Differences from XSD 1.0.** XSD 1.0 defines "Particle Valid (Restriction)" structurally (recursion over groups with cardinality rules), which rejects some restrictions whose language is contained in the base's, for example `particlesHb008` and `particlesZ023`. The check here is the language test that XSD 1.1 states. XSD 1.0 tests that expect such schemas to be invalid are wrong verdicts, listed by id in `tests/expected-failures.txt`.
+**Differences from XSD 1.0.** XSD 1.0 defines "Particle Valid (Restriction)" structurally (recursion over groups with cardinality rules), which rejects some restrictions whose language is contained in the base's, for example `particlesHb008` and `particlesZ023`. The check here is the language test that XSD 1.1 states. XSD 1.0 tests that expect such schemas to be invalid are wrong verdicts, listed by id in `tests/expected-failures.txt`. (Since slice 100 XSD 1.0 also applies the structural rules.)
 
 **Substitution groups.** A restriction that fails the check in a schema with any `substitutionGroup` is "not implemented", because a base element may be restricted by a member of its group.
 
@@ -1405,7 +1405,7 @@ This slice changes no code. It sorts the 39 (XSD 1.0) and 44 (XSD 1.1) tests tha
 | Identity constraints: a schema whose `unique` precedes `complexType` in an element (`idZ003`); a `unique` over nilled elements (`idF018.i`); a `redefine` case to inspect (`idB005`); `attP031.i` (a prohibited attribute with a fixed value, valid in XSD 1.0) | `idZ003`, `idF018.i`, `idB005`, `attP031.i` | 4 | 2 (`idZ003`, `idF018.i`) |
 | Element restriction checks in both versions: the restricting element's type derived by extension (`particlesIj008`), an `all` restricted to a `sequence` with a changed minimum (`particlesK006`), `block` on a restricted element (`particlesIg003.v`; cause not yet confirmed) | `particlesIj008`, `particlesK006`, `particlesIg003.v` | 3 | 3 |
 | Large `maxOccurs` and the unique-particle rule (`particlesZ033_c`; also `particlesZ033_g` in XSD 1.1) | `particlesZ033_c`, `particlesZ033_g` | 1 | 2 |
-| XSD 1.0 structural restriction rules: the suite calls these "invalid restriction which becomes valid in XSD 1.1", and we accept them under XSD 1.0 | `addB118`, `groupH021v`, `particlesHa161`, `particlesHb008`, `particlesZ001.i`, `particlesZ023`, `particlesZ024`, `particlesZ028` | 8 | 0 |
+| XSD 1.0 structural restriction rules: the suite calls these "invalid restriction which becomes valid in XSD 1.1", and we accept them under XSD 1.0 | `addB118`, `groupH021v`, `particlesHa161`, `particlesHb008`, `particlesZ001.i`, `particlesZ023`, `particlesZ024`, `particlesZ028` | 8 | 0 See slice 100. |
 
 The counts check: XSD 1.0 is 5 + 4 + 3 + 1 + 8 = 21 fixable plus 18 not fixable (8 + 5 + 4 + 1) = 39; XSD 1.1 is 5 + 2 + 3 + 2 = 12 fixable plus 32 not fixable (30 + 2) = 44.
 
@@ -1493,7 +1493,7 @@ The restriction check explores the two content models together, one element name
 Two XSD 1.0 rules, each written from one suite case; the specification was not read for either.
 
 - **An attribute wildcard union XSD 1.0 cannot state** (`wildZ013`; code `cos-aw-union`). An extension unions its attribute wildcard with its base type's. In XSD 1.0, `##other` leaves out the target namespace and the absent namespace. When one wildcard is `##other` and the other is a set that holds the absent namespace but not the target namespace (for example `##local b c`), the union leaves out only the target namespace, and the extension is an error. XSD 1.1 states that union, so the same schema is valid there, as the suite expects. The error is raised for XSD 1.0 only, in `ExtendWildcard`, using `Wildcard.UnionNotExpressibleIn10`. A set with the target namespace and no absent namespace, or with both, is still valid.
-- **A restriction of an `xs:all` group, element by element** (`particlesK006`). In the second pass of slice 76 (XSD 1.0 only), a sequence restricting an `xs:all` group, and a single element restricting one, map each element onto the group's element of the same name, in any order, and the element's occurrence range must lie within that element's. `particlesK006` restricts an optional group holding a required `a1` by a sequence with an optional `a1`; the language comparison accepts it (and XSD 1.1 is right to), but XSD 1.0 does not. Anything the rule does not model is left to the language comparison.
+- **A restriction of an `xs:all` group, element by element** (`particlesK006`). In the second pass of slice 76 (XSD 1.0 only), a sequence restricting an `xs:all` group, and a single element restricting one, map each element onto the group's element of the same name, in any order, and the element's occurrence range must lie within that element's. `particlesK006` restricts an optional group holding a required `a1` by a sequence with an optional `a1`; the language comparison accepts it (and XSD 1.1 is right to), but XSD 1.0 does not. Anything the rule does not model is left to the language comparison. (Since slice 100 the XSD 1.0 rules of §3.9.6 do this, and the earlier mapping is gone.)
 
 **Left as they are.**
 - `particlesK006` in XSD 1.1: the suite expects "invalid" with no version, and the restriction is valid by the language comparison XSD 1.1 uses, so this is a suite quirk of the same kind as the XSD 1.1 length tests.
@@ -1514,10 +1514,10 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 | Regular expressions that depend on the Unicode version or the engine (8) | `reS17.v`, `reS38.v`, `reS51.i`, `reT17.i`, `reT38.i`, `reT51.v`, `reU6.i`, `reZ004v.v` | The suite marks the expectation by Unicode version (`reS17` expects `\d` to match U+1369, an Ethiopic digit, with a `Unicode_4.0.0` variant); the character data of the platform's `Regex` is not the version the expectation names. Corrected in slice 99: the run claimed the wrong Unicode version, and these pass or no longer apply. |
 | XSD 1.1 wildcard keywords run without a version (5) | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` | `notQName` and `notNamespace` are XSD 1.1; the suite gives no version, so the XSD 1.0 run correctly rejects them. |
 | An `anyURI` that XSD 1.0 reads as invalid (4) | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` | XSD 1.0 rejects, for example, an `anyURI` that starts or ends with a colon. The Core caster accepts every string, as XSD 1.1 does (F&O 1.0 §17.1.1 leaves the check implementation-defined), and the Core caster is shared with XPath. |
-| XSD 1.0 structural restriction rules left unfixed (4) | `groupH021v`, `particlesZ023`, `particlesZ024`, `particlesZ028` | Slice 76 compares occurrence ranges of a restriction in XSD 1.0. A stricter version rejected these four, but it also rejected five valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), and no rule that separates them was found. |
-| A pair that cannot both pass (1) | `particlesZ001` (schema test) | The suite expects the schema valid and `particlesZ001.i` invalid for one restriction, the same shape as `particlesHa161` (expected an error). Slice 76 keeps `.i` and `Ha161` correct and lets the schema test fail. |
-| A repeated `id` across a redefine (1) | `idB005` | The schema also holds a missing type (`keyinfo` for `keyInfo`), which the checker tolerates in XSD 1.0; the two causes cannot be told apart. See slice 79. |
-| A prohibited attribute in an instance (1) | `attP031.i` | The suite expects valid for an attribute with `use="prohibited"` and a fixed value; no rule was found. |
+| XSD 1.0 structural restriction rules left unfixed (4) | `groupH021v`, `particlesZ023`, `particlesZ024`, `particlesZ028` | Slice 76 compares occurrence ranges of a restriction in XSD 1.0. A stricter version rejected these four, but it also rejected five valid restrictions (`particlesHa165`, `particlesV003`, `particlesV009`, `mgH014`, `elemZ027_a`), and no rule that separates them was found. See slice 100. |
+| A pair that cannot both pass (1) | `particlesZ001` (schema test) | The suite expects the schema valid and `particlesZ001.i` invalid for one restriction, the same shape as `particlesHa161` (expected an error). Slice 76 keeps `.i` and `Ha161` correct and lets the schema test fail. See slice 100. |
+| A repeated `id` across a redefine (1) | `idB005` | The schema also holds a missing type (`keyinfo` for `keyInfo`), which the checker tolerates in XSD 1.0; the two causes cannot be told apart. See slice 79. See slice 100. |
+| A prohibited attribute in an instance (1) | `attP031.i` | The suite expects valid for an attribute with `use="prohibited"` and a fixed value; no rule was found. See slice 100. |
 | XML 1.1 documents (31) | 9 schema documents that are XML 1.1, and 22 instance tests whose schema is one of them | Phase 10 reads XML 1.1. |
 
 **XSD 1.1: 67 of 41,614 are not passes (34 wrong verdicts, 31 "not implemented" and 2 without an expectation).**
@@ -1531,7 +1531,7 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 | XML 1.1 documents (31) | as above | Phase 10. |
 | No expectation for XSD 1.1 (2) | `attP029.v`, `attP031.i` | The test gives no expected outcome for XSD 1.1. |
 
-**What is left of Phase 7.** The two wrong-verdict groups that could still be fixed are the four structural restriction tests and `idB005`; each needs the text of the XSD 1.0 rules, or an expectation from the suite that tells the cases apart. The XML 1.1 results wait for Phase 10. Nothing else in the XSD suites is "not implemented".
+**What is left of Phase 7.** The two wrong-verdict groups that could still be fixed are the four structural restriction tests and `idB005`; each needs the text of the XSD 1.0 rules, or an expectation from the suite that tells the cases apart. The XML 1.1 results wait for Phase 10. Nothing else in the XSD suites is "not implemented". (Corrected in slice 100: the structural restriction tests pass, and `idB005` has no rule to implement.)
 
 **Result.** No change to the pass counts: XSD 1.0 is 39,355 of 39,410 and XSD 1.1 is 41,547 of 41,614. The floors are unchanged.
 
@@ -1782,3 +1782,14 @@ Results: XSD 1.1 passes 41,579 of 41,614 (+32); XSD 1.0, QT3, XSLT and XInclude 
 - **Unicode version.** The XSD 1.0 run claimed `Unicode_4.0.0`, but both runs use the runtime's tables. It now claims `Unicode_6.0.0`, so the suite's expectations for that version apply (`reS38`, `reS51`, `reT17`, `reT38`, `reT51`, `reU6`, `reZ004v`, and `reS17`, whose `Unicode_4.0.0` instance test no longer applies). No expectation is edited. It is a deviation from XSD 1.0, which cites Unicode 3.1.
 
 Results: XSD 1.0 passes 39,365 of 39,409 (+10, one test no longer applicable); XSD 1.1 is unchanged, and no test that passed before fails.
+
+## Phase 7, slice 100: the XSD 1.0 particle restriction rules
+
+- **Particle Valid (Restriction)** (Structures 1.0 §3.9.6) is now implemented from the text for XSD 1.0: pointless groups, substitution group heads as choices, and NameAndTypeOK, NSCompat, NSSubset, NSRecurseCheckCardinality, RecurseAsIfGroup, Recurse, RecurseLax, RecurseUnordered and MapAndSum. It runs as well as the language comparison, and replaces the two checks inferred from tests (order and occurrence ranges). It fixes `groupH021v` and `particlesZ023`, `Z024` and `Z028`. XSD 1.1 is not affected.
+- **Readings chosen.** An `all` with one member is removed only when the `all` occurs exactly once. Pointless groups are removed from the inside out. A choice restricting a head's choice need not keep an order, since the specification gives a substitution group none; where that choice has been merged into a surrounding one, the order of declaration is used.
+- **One departure.** In NSRecurseCheckCardinality each member is checked for its names only, and the counts come from the group's total range. Holding each member to the wildcard's occurrence range, as clause 1 reads, rejects `particlesHa070`, `Ha080`, `Ha084`, `Q013` and `R013`, which the suite calls valid.
+- **A consequence of the text to know about.** Each declaration in a head's choice occurs exactly once, so in XSD 1.0 an optional member (`minOccurs="0"`) no longer restricts its optional head. No suite test covers it.
+- **Left to the language comparison.** An element the checker does not support, or content too large to compare.
+- **Looked at, unchanged.** `particlesZ001`: invalid by the text, as `particlesZ001.i` expects. `attP031.i`: a prohibited use corresponds to nothing (§3.2.2), and an undeclared attribute needs a wildcard (§3.4.4). `idB005`: the repeated `id` is in two documents and no rule was found that makes it an error.
+
+Results: XSD 1.0 passes 39,369 of 39,409 (+4); XSD 1.1 is unchanged, and no test that passed before fails.
