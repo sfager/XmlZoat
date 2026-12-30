@@ -23,6 +23,8 @@ XmlZoat.XQuery.XQueryOptions.ExternalVariables.get -> System.Collections.Generic
 XmlZoat.XQuery.XQueryOptions.ModuleResolver.get -> XmlZoat.XQuery.IXQueryModuleResolver?
 XmlZoat.XQuery.XQueryOptions.ModuleResolver.set -> void
 XmlZoat.XQuery.XQueryOptions.Namespaces.get -> System.Collections.Generic.IDictionary<string!, string!>!
+XmlZoat.XQuery.XQueryOptions.ReadSchemaLocationHints.get -> bool
+XmlZoat.XQuery.XQueryOptions.ReadSchemaLocationHints.set -> void
 XmlZoat.XQuery.XQueryOptions.Resolver.get -> XmlZoat.IResourceResolver?
 XmlZoat.XQuery.XQueryOptions.Resolver.set -> void
 XmlZoat.XQuery.XQueryOptions.XQueryOptions() -> void

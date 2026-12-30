@@ -464,14 +464,82 @@ internal sealed class SchemaSetProvider : ISchemaProvider
 {
     private readonly IReadOnlyList<ImportedSchema> _schemas;
 
-    public SchemaSetProvider(IEnumerable<SchemaSet> sets) => _schemas = sets.Select(s => new ImportedSchema(s)).ToArray();
+    private readonly IResourceResolver? _hintResolver;
+    private readonly Dictionary<string, ImportedSchema> _hinted = new(StringComparer.Ordinal);
+
+    /// <param name="sets">The schemas the host supplies.</param>
+    /// <param name="hintResolver">Reads the documents a location hint names, or null for hints not to be read.</param>
+    public SchemaSetProvider(IEnumerable<SchemaSet> sets, IResourceResolver? hintResolver = null)
+    {
+        _schemas = sets.Select(s => new ImportedSchema(s)).ToArray();
+        _hintResolver = hintResolver;
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<IImportedSchema> Supplied => _schemas;
 
     /// <inheritdoc />
-    public IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri) =>
-        _schemas.Where(s => s.Serves(namespaceUri)).ToArray();
+    public IReadOnlyList<IImportedSchema> Import(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri)
+    {
+        ImportedSchema[] supplied = _schemas.Where(s => s.Serves(namespaceUri)).ToArray();
+        if (supplied.Length > 0 || _hintResolver is null || locationHints.Count == 0)
+        {
+            return supplied;
+        }
+
+        ImportedSchema hinted = FromHints(locationHints, baseUri, _hintResolver);
+        return hinted.Serves(namespaceUri) ? new[] { hinted } : Array.Empty<IImportedSchema>();
+    }
+
+    /// <summary>
+    /// The documents the hints of one import name, compiled together (XQuery 1.0 §4.10: several hints may name the physical resources that form a
+    /// schema). A relative hint is resolved against the static base URI. A document is compiled once however often it is imported.
+    /// </summary>
+    private ImportedSchema FromHints(IReadOnlyList<string> locationHints, string? baseUri, IResourceResolver resolver)
+    {
+        var uris = new List<string>(locationHints.Count);
+        foreach (string hint in locationHints)
+        {
+            string location = hint.Trim();
+            if (!UriResolver.IsAbsolute(location))
+            {
+                if (baseUri is null || !UriResolver.IsAbsolute(baseUri))
+                {
+                    throw Unprocessable("The schema location '" + hint + "' is relative and there is no absolute base URI to resolve it against.");
+                }
+
+                location = UriResolver.Resolve(location, baseUri);
+            }
+
+            if (!uris.Contains(location))
+            {
+                uris.Add(location);
+            }
+        }
+
+        string key = string.Join("\n", uris);
+        if (_hinted.TryGetValue(key, out ImportedSchema? known))
+        {
+            return known;
+        }
+
+        SchemaSet? set;
+        try
+        {
+            set = SchemaSet.CompileFromUris(uris, resolver);
+        }
+        catch (Exception e) when (e is XmlZoatException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            throw Unprocessable("The schema at '" + string.Join("', '", uris) + "' cannot be used: " + e.Message);
+        }
+
+        var loaded = new ImportedSchema(set ?? throw Unprocessable("The schema at '" + string.Join("', '", uris) + "' cannot be read."));
+        _hinted[key] = loaded;
+        return loaded;
+    }
+
+    private static XmlZoatException Unprocessable(string message) =>
+        XmlZoat.Core.Errors.ErrorCodes.CreateException(XmlZoat.Core.Errors.ErrorCodes.XQST0059, message);
 
     /// <summary>The sets that were compiled from the schema document at <paramref name="fullPath"/>.</summary>
     public IReadOnlyList<IImportedSchema> ImportFromLocation(string fullPath)

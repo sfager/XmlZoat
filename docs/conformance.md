@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21939 | 55 | 55 | 2026-12-30 |
+| QT3 | `XQ10` | 21940 | 54 | 54 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1921,3 +1921,15 @@ A schema given to a query (`XQueryOptions.Schemas`) was used by `validate` only 
 **Behaviour change.** With schemas supplied and no import, `validate` of an element they declare raised XQDY0084 and now validates; `validate lax` left such an element unassessed and now assesses it, so an invalid one raises XQDY0027.
 
 QT3 `XQ10` goes from 21,938 to 21,939 of 21,994 (`validate-as-107`). No other result changes.
+
+## Phase 8, slice 114: schema location hints in XQuery
+
+`import schema ... at` named documents that were never read, although the XQuery 1.0 run claims the `schema-location-hint` feature.
+
+- **Off by default.** With `XQueryOptions.ReadSchemaLocationHints` set, a namespace that no supplied set serves is compiled from the documents the hints name, with what they include and import. A supplied set is preferred, and then nothing is read.
+- **Only through the resolver.** Every document is read through `XQueryOptions.Resolver`, so nothing is fetched without one. A query then chooses what the resolver is asked for, which is why the host has to ask.
+- **Several hints** of one import are compiled together as one schema (XQuery 1.0 §4.10). The specification leaves the use of hints to the implementation; a relative one is resolved here against the static base URI, as a module hint is.
+- **Errors.** A hint that cannot be read, is not a valid schema or has another target namespace is XQST0059.
+- **Not included.** `xsi:schemaLocation` in a document being validated is not affected, and XSLT already read `schema-location`.
+
+QT3 `XQ10` goes from 21,939 to 21,940 of 21,994 (`qischema041`). `qischema083` now imports and validates, and fails on which prefixes a nested constructed element has in scope, which it does without `validate` too.

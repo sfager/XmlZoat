@@ -144,6 +144,37 @@ public sealed class SchemaSet
         return Validate(document);
     }
 
+    /// <summary>
+    /// Compiles the documents at <paramref name="absoluteUris"/> together as one schema, each read through <paramref name="resolver"/>, which need not
+    /// serve files. Null when a document cannot be read.
+    /// </summary>
+    internal static SchemaSet? CompileFromUris(IReadOnlyList<string> absoluteUris, IResourceResolver resolver, SchemaVersion version = SchemaVersion.Xsd11)
+    {
+        XsdVersion xsd = Map(version);
+        var roots = new List<SchemaSource>(absoluteUris.Count);
+        foreach (string uri in absoluteUris)
+        {
+            using Stream? stream = resolver.Open(new ResourceRequest(uri));
+            if (stream is null)
+            {
+                return null;
+            }
+
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1000000 };
+            try
+            {
+                using var reader = XmlReader.Create(stream, settings, uri);
+                roots.Add(new SchemaSource(XDocument.Load(reader, LoadOptions.SetLineInfo), uri));
+            }
+            catch (XmlException e)
+            {
+                throw Error("src-not-well-formed", e.Message);
+            }
+        }
+
+        return From(new SchemaDocumentChecker(xsd, resolver).Check(roots.ToArray()), xsd);
+    }
+
     private static XDocument ReadDocument(string xml, LoadOptions options)
     {
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1000000 };

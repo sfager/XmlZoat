@@ -56,9 +56,9 @@ public sealed class XQueryExecutable
         }
 
         context.BuiltInSchema = ImportedSchema.WithBuiltInTypesOnly;
-        if (options.Schemas.Count > 0)
+        if (options.Schemas.Count > 0 || options.ReadSchemaLocationHints)
         {
-            context.SchemaProvider = new SchemaSetProvider(options.Schemas);
+            context.SchemaProvider = new SchemaSetProvider(options.Schemas, options.ReadSchemaLocationHints ? options.Resolver : null);
         }
 
         if (options.ModuleResolver is { } modules)

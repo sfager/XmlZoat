@@ -61,10 +61,19 @@ public sealed class XQueryOptions
 
     /// <summary>
     /// The schemas an <c>import schema</c> declaration can import (XQuery 1.0 §4.10): one that names a namespace the set has components in takes it,
-    /// and a location hint is not read. With none, a schema import is a static error (XQST0009), and one that names a namespace no set serves is XQST0059.
+    /// and its location hints are not read. A namespace no set serves is read from the hints if <see cref="ReadSchemaLocationHints"/> is set, and is
+    /// XQST0059 otherwise. With no sets and hints not read, a schema import is a static error (XQST0009).
     /// <c>validate</c> assesses a node against the imported sets and then the others, so it needs no import; a type name of a schema does.
     /// </summary>
     public IList<SchemaSet> Schemas { get; } = new List<SchemaSet>();
+
+    /// <summary>
+    /// Whether an <c>import schema</c> of a namespace that no set in <see cref="Schemas"/> serves compiles the documents its location hints name
+    /// (XQuery 1.0 §4.10), along with what they include and import. Off by default. The documents are read only through <see cref="Resolver"/>: with
+    /// none, nothing is read. A relative hint is resolved against the static base URI, and a hint that cannot be read or compiled is XQST0059.
+    /// Turning this on lets a query choose what the resolver is asked for.
+    /// </summary>
+    public bool ReadSchemaLocationHints { get; set; }
 
     /// <summary>Supplies the documents of <c>fn:collection</c>. If null, there are no collections.</summary>
     public ICollectionResolver? CollectionResolver { get; set; }

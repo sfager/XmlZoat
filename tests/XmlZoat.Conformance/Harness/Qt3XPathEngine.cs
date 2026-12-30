@@ -456,10 +456,11 @@ public sealed class Qt3XPathEngine : ITestEngine
             }
 
             // The processor is schema-aware: with no schema in the environment an import fails with XQST0059, not XQST0009.
-            context.SchemaProvider = new SchemaSetProvider(_schemas);
             context.BuiltInSchema = ImportedSchema.WithBuiltInTypesOnly;
 
             var resolver = new CatalogResolver(_documents, _collections, ConformanceRun.SuiteDirectory("qt3"));
+            // The run claims schema-location-hint, so hints are read, through the same resolver as documents.
+            context.SchemaProvider = new SchemaSetProvider(_schemas, resolver);
             context.ResourceResolver = resolver;
             context.CollectionResolver = resolver;
             return context;

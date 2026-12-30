@@ -309,8 +309,7 @@ qt3/xq10/prod-NameTest/K2-NameTest-21 | Constructed elements get the in-scope na
 qt3/xq10/prod-NameTest/K2-NameTest-23 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-SchemaImport/qischema041 | The import names a schema by location hint, which XmlZoat does not read (XQueryOptions.Schemas), though the run profile claims schema-location-hint; reading hints or dropping the claim is not decided
-qt3/xq10/prod-SchemaImport/qischema083 | The import names a schema by location hint, which XmlZoat does not read (XQueryOptions.Schemas), though the run profile claims schema-location-hint; reading hints or dropping the claim is not decided
+qt3/xq10/prod-SchemaImport/qischema083 | The schemas import and validate; a nested constructed element then has its parent's prefix in scope (not(in-scope-prefixes($result/*) = "one")), as it does without validate; the rule has not been checked against the specification
 qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
