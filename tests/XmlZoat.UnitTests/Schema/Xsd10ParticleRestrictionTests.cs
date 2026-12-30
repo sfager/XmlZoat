@@ -29,9 +29,10 @@ public class Xsd10ParticleRestrictionTests
     [TestCase("<xs:sequence><xs:choice minOccurs='0' maxOccurs='unbounded'><xs:element name='a'/><xs:element name='b'/></xs:choice><xs:element name='c' minOccurs='0'/></xs:sequence>", "<xs:sequence><xs:sequence><xs:element name='a'/><xs:element name='b'/></xs:sequence></xs:sequence>", "Xsd10", "Invalid")]
     [TestCase("<xs:sequence><xs:choice minOccurs='0' maxOccurs='unbounded'><xs:element name='a'/><xs:element name='b'/></xs:choice><xs:element name='c' minOccurs='0'/></xs:sequence>", "<xs:sequence><xs:sequence><xs:element name='a'/><xs:element name='b'/></xs:sequence></xs:sequence>", "Xsd11", "Valid")]
 
-    // A substitution group head stands for a choice of its group, in any order.
+    // A substitution group head stands for a choice of its group, in any order. Each declaration of that choice occurs exactly once,
+    // so an optional member does not restrict an optional head.
     [TestCase("<xs:sequence><xs:element ref='head'/></xs:sequence>", "<xs:sequence><xs:choice><xs:element ref='m2'/><xs:element ref='m1'/></xs:choice></xs:sequence>", "Xsd10", "Valid")]
-    [TestCase("<xs:sequence><xs:element ref='head' minOccurs='0'/></xs:sequence>", "<xs:sequence><xs:element ref='m1' minOccurs='0'/></xs:sequence>", "Xsd10", "Valid")]
+    [TestCase("<xs:sequence><xs:element ref='head' minOccurs='0'/></xs:sequence>", "<xs:sequence><xs:element ref='m1' minOccurs='0'/></xs:sequence>", "Xsd10", "Invalid")]
     public void ARestriction_FollowsTheRulesOfItsVersion(string baseContent, string restriction, string version, string expected)
     {
         // Act

@@ -113,18 +113,6 @@ internal sealed partial class SchemaDocumentChecker
                         case Wildcard wildcard:
                             // NSCompat
                             return wildcard.Allows(element.TargetNamespace, element.Name) && RangeWithin(r, b);
-                        case ModelGroup baseGroup when _substitutions.Contains(baseGroup):
-                            // Read literally, RecurseAsIfGroup rejects an optional member restricting an optional head, because each
-                            // declaration of the choice occurs exactly once. The member is compared with the head's occurrences instead.
-                            foreach (Particle candidate in baseGroup.Particles)
-                            {
-                                if (Valid(r, new Particle(b.Min, b.Max, candidate.Term)))
-                                {
-                                    return true;
-                                }
-                            }
-
-                            return false;
                         case ModelGroup baseGroup:
                             // RecurseAsIfGroup
                             var wrapper = new ModelGroup(baseGroup.Compositor);
@@ -161,7 +149,7 @@ internal sealed partial class SchemaDocumentChecker
         /// <summary>The table of clause 2 for two groups.</summary>
         private bool Groups(Particle r, ModelGroup group, Particle b, ModelGroup other)
         {
-            // A substitution group has no order, so what restricts it need not keep one.
+            // The specification gives the declarations of a substitution group no order, so a mapping onto them need not keep one.
             if (group.Compositor == Compositor.Choice && _substitutions.Contains(other))
             {
                 return RangeWithin(r, b) && group.Particles.TrueForAll(child => other.Particles.Exists(candidate => Valid(child, candidate)));
@@ -188,8 +176,9 @@ internal sealed partial class SchemaDocumentChecker
         }
 
         /// <summary>
-        /// A complete order-preserving mapping (Recurse, RecurseLax). Taking the first base particle that fits is enough: a later one could only
-        /// be reached by passing over this one, which leaves the same particles free.
+        /// A complete order-preserving mapping (Recurse, RecurseLax), taking the first base particle that fits. A later fit would leave fewer
+        /// particles free. For Recurse, passing over the earlier one to use a later fit would also need it to be emptiable, and two particles
+        /// that one particle fits are then ambiguous, which the base type's content model may not be (Unique Particle Attribution).
         /// </summary>
         private bool InOrder(List<Particle> derived, List<Particle> baseParticles, bool lax)
         {
@@ -284,7 +273,11 @@ internal sealed partial class SchemaDocumentChecker
             return min >= b.Min && (b.Max == Particle.Unbounded || max <= b.Max);
         }
 
-        /// <summary>A group restricting a wildcard (NSRecurseCheckCardinality). Each member is checked for its names; the counts are the group's total.</summary>
+        /// <summary>
+        /// A group restricting a wildcard (NSRecurseCheckCardinality). Each member is checked for its names only, and the counts are the group's
+        /// total. Clause 1 read literally also holds each member to the wildcard's own occurrence range, which rejects schemas the suite calls
+        /// valid (particlesHa070, Ha080, Ha084, Q013 and R013).
+        /// </summary>
         private bool NamespacesAndCardinality(Particle r, ModelGroup group, Particle b, Wildcard wildcard)
         {
             var anyCount = new Particle(0, Particle.Unbounded, wildcard);
