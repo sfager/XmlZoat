@@ -5,6 +5,7 @@ using XmlZoat.Core.Names;
 using XmlZoat.Core.Trees;
 using XmlZoat.Core.Types;
 using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Functions;
 
 namespace XmlZoat.Expressions.Runtime.Nodes;
 
@@ -34,7 +35,8 @@ internal sealed class LaxAssessment
         TinyTree tree = node.Tree;
         int start = node.Index;
         int end = tree.SubtreeEnd(start);
-        _builder = new TreeBuilder(fragment: node.NodeKind != NodeKind.Document, baseUri: null);
+        string? baseUri = node.Parent is { } parent ? StandardFunctions.NodeBaseUri(parent) : tree.DocumentUri;
+        _builder = new TreeBuilder(fragment: node.NodeKind != NodeKind.Document, baseUri) { HasNoDocumentUri = true };
 
         // Open elements, innermost last; iterative, so the depth of the data does not reach the stack.
         var depths = new Stack<int>();

@@ -17,7 +17,7 @@ namespace XmlZoat.Schema.Validation;
 /// <remarks>
 /// This is not a streaming validator in the sense of holding bounded memory: the validator works on a whole tree, so the stage buffers the
 /// document. What it provides is the event interface, so a validation can sit anywhere a tree builder or serializer can, for example behind
-/// the result of a transformation. The base URI sent to <see cref="StartDocument"/> is not kept: the buffered document has none.
+/// the result of a transformation. The base URI sent to <see cref="StartDocument"/> is passed on to the next stage.
 /// </remarks>
 internal sealed class ValidatingSink : IXdmEventSink
 {
@@ -25,6 +25,7 @@ internal sealed class ValidatingSink : IXdmEventSink
     private readonly XsdVersion _version;
     private readonly IXdmEventSink _next;
     private XDocument? _document;
+    private string? _baseUri;
     private XContainer? _current;
     private XElement? _open;
     private bool _contentStarted;
@@ -60,6 +61,7 @@ internal sealed class ValidatingSink : IXdmEventSink
         }
 
         _document = new XDocument();
+        _baseUri = baseUri;
         _current = _document;
     }
 
@@ -72,7 +74,7 @@ internal sealed class ValidatingSink : IXdmEventSink
             throw new InvalidOperationException("EndDocument with an element still open.");
         }
 
-        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity, CheckEntities, ByTypeOnly);
+        AnnotatedValidation outcome = InstanceValidator.ValidateAnnotated(_schema, document, _version, CheckIdentity, CheckEntities, ByTypeOnly, _baseUri);
         Result = outcome.Result;
         if (outcome.Document is not null)
         {

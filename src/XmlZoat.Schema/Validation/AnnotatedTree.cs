@@ -70,11 +70,13 @@ internal static class AnnotatedTree
         IReadOnlyDictionary<XElement, int> elementCodes,
         IReadOnlyDictionary<XAttribute, int> attributeCodes,
         ISet<XElement> nilled,
-        ITypedValues? typedValues = null)
+        ITypedValues? typedValues = null,
+        string? baseUri = null)
     {
-        var builder = new TreeBuilder(fragment: false, baseUri: string.IsNullOrEmpty(document.BaseUri) ? null : document.BaseUri);
+        baseUri ??= string.IsNullOrEmpty(document.BaseUri) ? null : document.BaseUri;
+        var builder = new TreeBuilder(fragment: false, baseUri);
         builder.UseTypes(types);
-        builder.StartDocument(string.IsNullOrEmpty(document.BaseUri) ? null : document.BaseUri);
+        builder.StartDocument(baseUri);
         XNode? next = document.FirstNode;
         XContainer current = document;
         var elementOnlyElements = new HashSet<XElement>();

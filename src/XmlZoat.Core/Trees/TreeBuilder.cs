@@ -89,6 +89,11 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
         _documentUri = baseUri;
     }
 
+    /// <summary>
+    /// Whether the document has a base URI but no document URI, as a node that was not retrieved by its URI has (fragments always are so).
+    /// </summary>
+    public bool HasNoDocumentUri { get; set; }
+
     /// <inheritdoc />
     public void UnparsedEntity(UnparsedEntityInfo entity)
     {
@@ -380,7 +385,7 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
             Trim(_alpha, _count), Trim(_beta, _count), Trim(_type, _count), Trim(_whitespace, _count), Trim(_chars, _charCount),
             _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
-            _prefixes.ToArray(), _documentUri, _fragment,
+            _prefixes.ToArray(), _documentUri, _fragment || HasNoDocumentUri,
             _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()),
             _types is null && _nilled is null && _elementValues is null && _attributeValues is null && _elementOnly is null && _attributeIds is null && _elementIds is null
                 ? null

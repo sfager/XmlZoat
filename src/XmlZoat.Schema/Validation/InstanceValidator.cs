@@ -107,11 +107,11 @@ internal static class InstanceValidator
     /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
     /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). An absent attribute that has a default or fixed value is added.
     /// </summary>
-    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true, bool byTypeOnly = false)
+    public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true, bool byTypeOnly = false, string? baseUri = null)
     {
         var run = new Run(schema, version, annotate: true, checkIdentity, checkEntities) { ByTypeOnly = byTypeOnly };
         ValidationResult result = run.Validate(document);
-        return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document) : null);
+        return new AnnotatedValidation(result, result.Outcome == ValidationOutcome.Valid ? run.BuildAnnotatedTree(document, baseUri) : null);
     }
 
     /// <summary>
@@ -953,8 +953,8 @@ internal static class InstanceValidator
         public AtomicValue[]? TypedValueFor(SimpleTypeDefinition type, string text, INamespaceResolver namespaces) => TypedValueOf(type, text, namespaces);
 
         /// <summary>The tree of the validated document with its type annotations; call it after <see cref="Validate"/> returned valid.</summary>
-        public NodeItem BuildAnnotatedTree(XDocument document) =>
-            AnnotatedTree.Build(document, _schema.TypeCodes.Registry, _annotatedElements, _annotatedAttributes, _annotatedNilled, this);
+        public NodeItem BuildAnnotatedTree(XDocument document, string? baseUri) =>
+            AnnotatedTree.Build(document, _schema.TypeCodes.Registry, _annotatedElements, _annotatedAttributes, _annotatedNilled, this, baseUri);
 
         /// <inheritdoc />
         public AtomicValue[]? ForElement(XElement element, out bool elementOnly)
