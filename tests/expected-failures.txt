@@ -330,7 +330,7 @@ qt3/xq10/prod-NameTest/K2-NameTest-21 | Constructed elements get the in-scope na
 qt3/xq10/prod-NameTest/K2-NameTest-23 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-3 | schema-element() over a constructed, validated tree finds nothing under construction strip; cause not yet examined
+qt3/xq10/prod-SchemaImport/cbcl-validated-schema-element-3 | validate lax does not assess the declared descendants of an element with no declaration and no xsi:type, so they have no types (docs/conformance.md, slice 104)
 qt3/xq10/prod-SchemaImport/qischema041 | The imported namespace is not found (XQST0059)
 qt3/xq10/prod-SchemaImport/qischema083 | The imported namespace is not found (XQST0059)
 qt3/xq10/prod-SchemaImport/qischema265 | A constructed element is an instance of xs:untyped under construction preserve, where false is expected
