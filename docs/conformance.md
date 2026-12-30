@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21879 | 115 | 115 | 2026-12-29 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
-| W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
-| W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
+| W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-29 |
+| W3C XML Schema | 1.1 | 41579 | 35 | 35 | 2026-12-29 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -669,9 +669,9 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 | --- | --- |
 | UPA compares particles, not iterations | `(e+){2,}` is accepted, as the suite's `ctZ006` expects. |
 | A complex content extension with no content of its own takes the base type's content type, including simple content | Matches `complex023`, `particlesZ031` and §3.4.2. |
-| `length` with `minLength` or `maxLength` in one XSD 1.0 derivation step is an error, unless the facet repeats the base type's own value | `IDREFS_length006` and `NMTOKENS_length006` expect it valid (slice 36 makes them pass; see that section). |
+| `length` with `minLength` or `maxLength` in one derivation step is an error in XSD 1.0 and 1.1 (slice 98), unless the facet repeats the base type's own value | `IDREFS_length006` and `NMTOKENS_length006` expect it valid (slice 36 makes them pass; see that section). |
 
-**Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered by the wildcard lines. The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
+**Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered at the time by wildcard lines (listed by id since slice 98). The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
 
 **Result.** XSD 1.0: 33,735 of 39,410 applicable tests pass, XSD 1.1: 34,323 of 41,614. The `SuiteTests` floors are 33,700 and 34,300.
 
@@ -722,7 +722,7 @@ A schema is now assembled from several documents (XSD 1.1 Part 1 §4.2). `Schema
 - **Content.** The content type empty, mixed or element-only must fit the base's (a mixed restriction needs a mixed base). The particles are compared by **language inclusion**: `ContentModel.CheckRestriction` explores the derived and base models together, name by name, and fails if the derived model accepts a sequence the base does not (a wildcard stands for the names the base mentions in its namespaces and one name nothing declares). For each element name both models accept, the derived element's type must derive from the base's (simple types by `IsValidlyDerivedFrom`, which follows unions), `fixed` must be kept, it may not be nillable unless the base's is, and its `block` set must contain the base's. A model whose comparison needs more than 400 states or 200,000 characters of state is "not implemented".
 - **Zero-occurrence particles.** A particle with `maxOccurs="0"` in a choice is dropped, not an empty alternative.
 
-**Differences from XSD 1.0.** XSD 1.0 defines "Particle Valid (Restriction)" structurally (recursion over groups with cardinality rules), which rejects some restrictions whose language is contained in the base's, for example `particlesHb008` and `particlesZ023`. The check here is the language test that XSD 1.1 states. XSD 1.0 tests that expect such schemas to be invalid are wrong verdicts, listed by the wildcard lines in `tests/expected-failures.txt`.
+**Differences from XSD 1.0.** XSD 1.0 defines "Particle Valid (Restriction)" structurally (recursion over groups with cardinality rules), which rejects some restrictions whose language is contained in the base's, for example `particlesHb008` and `particlesZ023`. The check here is the language test that XSD 1.1 states. XSD 1.0 tests that expect such schemas to be invalid are wrong verdicts, listed by id in `tests/expected-failures.txt`.
 
 **Substitution groups.** A restriction that fails the check in a schema with any `substitutionGroup` is "not implemented", because a base element may be restricted by a member of its group.
 
@@ -894,7 +894,7 @@ A redefined `xs:group` or `xs:attributeGroup` that does not refer to itself used
 - **Attribute groups.** `CheckAttributeRestriction` now takes the base uses and wildcard directly, so complex types and attribute groups share it. A restricted complex type inherits the base attributes it does not mention; an attribute group does not, so a required attribute the original has must be repeated as required in the redefinition.
 - **One redefinition per name.** Redefining the same name twice in one `xs:redefine` is an error (`sch-props-correct.2`). Before, the second silently replaced the first.
 
-**Known wrong verdict.** `MS-Schema2006-07-15/schL5` in XSD 1.0 now reports "valid" where the suite expects "invalid". It redefines an `xs:all` group with the same elements in a different order. XSD 1.0 compares `xs:all` particles by an order-preserving mapping, while the comparison here is by accepted sequences, which is the XSD 1.1 rule (the suite marks the test valid in 1.1). I have not checked how many of the existing XSD 1.0 wrong verdicts share this cause. It is covered by the `xsd/xsd10/*` wildcard in `tests/expected-failures.txt`.
+**Known wrong verdict.** `MS-Schema2006-07-15/schL5` in XSD 1.0 now reports "valid" where the suite expects "invalid". It redefines an `xs:all` group with the same elements in a different order. XSD 1.0 compares `xs:all` particles by an order-preserving mapping, while the comparison here is by accepted sequences, which is the XSD 1.1 rule (the suite marks the test valid in 1.1). I have not checked how many of the existing XSD 1.0 wrong verdicts share this cause. It is listed by id in `tests/expected-failures.txt`.
 
 **Not covered.** `schU3.i`, `schU4.i` and `schU5.i` are instance tests whose schema is now correctly found invalid, and they still report "not implemented" because the instance harness does not decide an invalid schema. The 10 or so tests of `xs:redefine` whose document cannot be read stay undecided (slice 6).
 
@@ -1003,7 +1003,7 @@ An `xs:include` or `xs:redefine` whose document could not be read made the whole
 - **Missing redefine.** The redefine's children are checked on their own: an element that is not allowed in `xs:redefine` (a notation, an element), and a group or attribute group that is wrong in itself (`xs:all` with `maxOccurs` above 1), are errors (`mgO020`, `mgP041`, `mgP050`, `notatF055`). A redefine with only an annotation is valid. One with a well-formed redefinition stays "not implemented", because it needs the original.
 - **Not known to be missing** (blocked, no resolver, a resolver without the interface): still "not implemented", as before.
 - **Harness.** The XSD runner's `MappedResourceResolver` implements the interface and treats any unmapped `http` or `https` address as missing, because the harness has no network. That is how `schB8` and `schD8` (an include of `http://foo/foo`) become valid. It is the harness's statement, not the library's.
-- **Known wrong verdict.** `anyURI_a001_1336` (XSD 1.0) is now reported valid where the suite expects invalid (bugzilla 15865; the same schema is valid in 1.1). The schema has an unreadable `xs:include`, `xs:import` and `xs:redefine` side by side; I do not know which of them XSD 1.0 rejects. It is covered by the `xsd/xsd10/*` wildcard in `tests/expected-failures.txt`.
+- **Known wrong verdict.** `anyURI_a001_1336` (XSD 1.0) is now reported valid where the suite expects invalid (bugzilla 15865; the same schema is valid in 1.1). The schema has an unreadable `xs:include`, `xs:import` and `xs:redefine` side by side; I do not know which of them XSD 1.0 rejects. It is listed by id in `tests/expected-failures.txt`.
 - **Not covered.** Instance validation against a schema with a missing include: only `schD7.v` exercises it. I have not tested an instance whose elements only the missing file could declare.
 
 **Result.** XSD 1.0: 39,211 of 39,410 pass (was 39,195). XSD 1.1: 41,212 of 41,614 (was 41,194). No test that passed before fails now. Wrong verdicts: 128 in XSD 1.0 (was 127, `anyURI_a001_1336`) and 272 in XSD 1.1. No test reports an `xs:include` or `xs:redefine` that could not be read. The floors in `SuiteTests` are now 39,205 and 41,205. Measured on net8.0 only.
@@ -1025,7 +1025,7 @@ An element declaration whose `type` names a type that no schema document declare
 - **Missing type (XSD 1.0).** The schema is valid. The element declaration is marked `ElementDeclaration.IsUnresolved`, and an instance element that uses it is invalid ("refers to a type or substitution group head that is not declared"). This applies to global and local element declarations alike, because they share one code path.
 - **Missing substitution group head (XSD 1.0).** The declaration stands on its own, with its own type, or `xs:anyType` if it has none (`missing002.n1` expects `<bad>3</bad>` to be valid). In XSD 1.1 it is still left undecided.
 - **A namespace that is not imported** is an error in both versions, as before (`elemZ006`, `schZ004`, `schG9`, `schG10`, `addB009`). The resolver used to hide that error for list item types in XSD 1.0 as well, and no longer does.
-- **Known wrong verdict.** `idB005` (XSD 1.0) is now reported valid where the suite expects invalid. It passed before by accident: its `keyElement` has `type="keyinfo"` (the declared type is `keyInfo`), and the missing type was the only error the checker found. The test intends the repeated `id="foo123"` across the redefining and redefined documents, which the checker does not reject. It is covered by the `xsd/xsd10/*` wildcard in `tests/expected-failures.txt`.
+- **Known wrong verdict.** `idB005` (XSD 1.0) is now reported valid where the suite expects invalid. It passed before by accident: its `keyElement` has `type="keyinfo"` (the declared type is `keyInfo`), and the missing type was the only error the checker found. The test intends the repeated `id="foo123"` across the redefining and redefined documents, which the checker does not reject. It is listed by id in `tests/expected-failures.txt`.
 - **`notQName` and `notNamespace` on `xs:any` and `xs:anyAttribute` in XSD 1.0** (`s3_10_6ii01`, `s3_10_6ii02`, `s3_10_6ii04`, `s3_10_1ii08`, `s3_10_1ii09`) are not fixable here. The suite lists those XSD 1.1 schemas in test groups with no version, so the XSD 1.0 run expects them valid, but they use XSD 1.1 attributes that XSD 1.0 does not allow. I have not touched the expectations.
 
 **Result.** XSD 1.0: 39,224 of 39,410 pass (was 39,217): eight tests that failed now pass and `idB005` fails. Wrong verdicts: 127 (was 128; `missing001.xsd` and `missing003.xsd` are gone, `idB005` is new). XSD 1.1 is unchanged (41,218; 272). The XSD 1.0 floor in `SuiteTests` is now 39,220. Measured on net8.0 only.
@@ -1114,7 +1114,7 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 
 **Result.** XSD 1.0: 39,300 of 39,410 pass (was 39,289). XSD 1.1: 41,349 of 41,614 (was 41,345). Wrong verdicts: 51 in XSD 1.0 (was 62) and 147 in XSD 1.1 (was 151). No test that passed before fails now. The floors in `SuiteTests` are now 39,298 and 41,347. Measured on net8.0 only.
 
-**Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
+**(Corrected in slice 98: XSD 1.1 has the same constraint as 1.0, and these tests now pass.)** **Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
 
 ## Phase 7, slice 41: the content of an attribute group reference, and one ID attribute per element in XSD 1.0
 
@@ -1391,7 +1391,7 @@ This slice changes no code. It sorts the 39 (XSD 1.0) and 44 (XSD 1.1) tests tha
 
 | Cause | XSD 1.0 | XSD 1.1 | Tests |
 | --- | --- | --- | --- |
-| `length` beside `minLength` or `maxLength` in one step; the suite has no version and expects the XSD 1.0 error | 0 | 30 | `*_length006_*` and `*_length007_*` (see slice 40) |
+| `length` beside `minLength` or `maxLength` in one step; the suite has no version and expects the XSD 1.0 error | 0 | 30 | `*_length006_*` and `*_length007_*` (see slice 40). Corrected in slice 98: XSD 1.1 does not allow it, and these pass now |
 | Regular-expression results that depend on the Unicode version or on the engine | 8 | 2 | `reS17`, `reS38`, `reS51`, `reT17`, `reT38`, `reT51`, `reU6`, `reZ004v`; XSD 1.1 `reK88`, `reK88.v` |
 | XSD 1.1 `notQName` / `notNamespace` run without a version, so XSD 1.0 rejects them | 5 | 0 | `s3_10_6v01s`, `s3_10_6v02s`, `s3_10_6v04s`, `s3_10_1ii08s`, `s3_10_1ii09s` |
 | XSD 1.0 reading that a schema holds an invalid `anyURI` (the XSD 1.0 run only) | 4 | 0 | `anyURI_a001`, `anyURI_a003`, `anyURI_b004`, `anyURI_b006` |
@@ -1524,7 +1524,7 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 
 | Cause | Tests | Why it stays |
 | --- | --- | --- |
-| `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | XSD 1.1 allows it. The suite has no version on these and expects the XSD 1.0 error (slice 40). |
+| `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | (Corrected in slice 98: XSD 1.1 does not allow it; these pass now.) |
 | An `xs:all` restricted to a `sequence` (1) | `particlesK006` | The suite has no version and expects the XSD 1.0 error. XSD 1.1 compares what the two types accept, and they accept it; XSD 1.0 gives the expected error since slice 79. |
 | Large occurrence bounds and a wildcard overlap (1) | `particlesZ033_g` | Probably a suite quirk: the schema has an element and a wildcard that overlap, which XSD 1.1 allows, and the suite has no version. Not confirmed. |
 | Regular expressions (2) | `reK88`, `reK88.v` | The suite expects XSD 1.0 to reject `\p{IsaA0-a9}` and XSD 1.1 to accept it (an unknown Unicode block name); the regex translation rejects it in both, and the suite has no version here. |
@@ -1764,3 +1764,13 @@ Results: XSLT 2.0 passes 6,046 of 6,298 (+14), XSLT 1.0 1,900 (+1); QT3, XSD and
 - **Not done.** import-schema-177 (two schemas of one namespace with different import precedence). The typed value of a defaulted QName or NOTATION attribute is read in the namespaces of the element, not of the schema, so it can be missing or wrong.
 
 Results: XSLT 2.0 passes 6,055 of 6,298 (+9) and QT3 XQ10 21,879 (+2, cbcl-default-attribute-1 and cbcl-fixed-attribute-1); XSLT 1.0, QT3 XP20, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 11 entries.
+
+## Phase 7, slice 98: length facets and unknown block names in XSD 1.1, and exact XSD expectations
+
+- **`length` with `minLength` or `maxLength`.** The constraint (Datatypes §4.3.1.4) was checked only under XSD 1.0, because slices 36 and 40 took XSD 1.1 to allow the combination. The XSD 1.1 text is the same as the 1.0 text, so it now applies to both, which fixes the 30 `*_length006` and `*_length007` tests. A schema that compiled before can now be refused, also by `xsl:import-schema` and `import schema`.
+- **Unknown block names.** XSD 1.1 accepts `\p{IsSomething}` for a block it does not know, and `\p` and `\P` of it both match any character (Datatypes 1.1 §G.4.2.4; reK88). `\p{Is}` stays an error. XPath regular expressions are unchanged.
+- **The pattern cache is keyed by version.** A pattern compiled under one version was reused under the other, although the two translate hyphens differently.
+- **Exact expected failures.** The two `xsd/*` wildcards are gone. Every XSD failure is listed by id with its reason (`particlesK006` and `Z033_g` are the particle restrictions recorded as wrong verdicts by earlier slices), and the pass floors are 39,355 and 41,579. Run on net8.0 and net48 with the same entries.
+- **Still failing.** XSD 1.0: XML 1.1 documents (Phase 10), eight regular-expression tests with non-Latin digits, the five `notQName`/`notNamespace` schemas whose test groups carry no version, four `anyURI` tests, the structural restriction tests (`groupH021v`, `particlesZ001`, `Z023`, `Z024`, `Z028`), `idB005` and `attP031`. XSD 1.1: XML 1.1 documents, `particlesK006`, `particlesZ033_g` and two tests with no expected outcome.
+
+Results: XSD 1.1 passes 41,579 of 41,614 (+32); XSD 1.0, QT3, XSLT and XInclude are unchanged, and no test that passed before fails.

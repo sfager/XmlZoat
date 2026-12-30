@@ -186,4 +186,57 @@ public class SchemaSetTests
         // Assert
         Assert.That(wrong, Is.Empty);
     }
+
+    private static string StringRestriction(string facets) =>
+        "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='e'><xs:simpleType><xs:restriction base='xs:string'>" + facets + "</xs:restriction></xs:simpleType></xs:element></xs:schema>";
+
+    [TestCase(SchemaVersion.Xsd10, "<xs:length value='5'/><xs:minLength value='1'/>")]
+    [TestCase(SchemaVersion.Xsd11, "<xs:length value='5'/><xs:minLength value='1'/>")]
+    [TestCase(SchemaVersion.Xsd11, "<xs:length value='5'/><xs:maxLength value='10'/>")]
+    public void LengthBesideMinLengthOrMaxLength_IsASchemaError(SchemaVersion version, string facets)
+    {
+        // Act
+        TestDelegate act = () => SchemaSet.Parse(StringRestriction(facets), version);
+
+        // Assert
+        Assert.That(act, Throws.InstanceOf<XmlZoatException>());
+    }
+
+    [TestCase("\\p{IsNoSuchBlock}", SchemaVersion.Xsd11, true)]
+    [TestCase("\\p{IsNoSuchBlock}", SchemaVersion.Xsd10, false)]
+    [TestCase("\\p{Is}", SchemaVersion.Xsd11, false)]
+    public void UnknownBlockName_IsAcceptedOnlyByXsd11(string pattern, SchemaVersion version, bool accepted)
+    {
+        // Arrange
+        string schema = StringRestriction("<xs:pattern value='" + pattern + "'/>");
+
+        // Act
+        bool compiled;
+        try
+        {
+            SchemaSet.Parse(schema, version);
+            compiled = true;
+        }
+        catch (XmlZoatException)
+        {
+            compiled = false;
+        }
+
+        // Assert
+        Assert.That(compiled, Is.EqualTo(accepted));
+    }
+
+    [TestCase("\\p{IsNoSuchBlock}")]
+    [TestCase("\\P{IsNoSuchBlock}")]
+    public void UnknownBlockEscapeInXsd11_MatchesEveryCharacter(string pattern)
+    {
+        // Arrange
+        SchemaSet set = SchemaSet.Parse(StringRestriction("<xs:pattern value='" + pattern + "'/>"), SchemaVersion.Xsd11);
+
+        // Act
+        SchemaValidationResult result = set.Validate("<e>a</e>");
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
 }

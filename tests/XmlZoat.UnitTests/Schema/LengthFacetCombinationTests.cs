@@ -5,7 +5,7 @@ using XmlZoat.Schema.Compilation;
 
 namespace XmlZoat.UnitTests.Schema;
 
-/// <summary><c>length</c> beside <c>minLength</c> or <c>maxLength</c> in one derivation step (XSD 1.0 Part 2 §4.3.1.4).</summary>
+/// <summary><c>length</c> beside <c>minLength</c> or <c>maxLength</c> in one derivation step (XSD 1.0 and 1.1 Part 2 §4.3.1.4).</summary>
 [TestFixture]
 public class LengthFacetCombinationTests
 {
@@ -20,8 +20,9 @@ public class LengthFacetCombinationTests
     [TestCase("xs:IDREFS", "<xs:length value='5'/><xs:minLength value='2'/>", "Xsd10", "Invalid")]
     [TestCase("xs:IDREFS", "<xs:length value='5'/><xs:maxLength value='10'/>", "Xsd10", "Invalid")]
     [TestCase("xs:string", "<xs:length value='5'/><xs:minLength value='1'/>", "Xsd10", "Invalid")]
-    [TestCase("xs:string", "<xs:length value='5'/><xs:minLength value='1'/>", "Xsd11", "Valid")]
-    public void LengthWithMinOrMaxLength_IsAllowedInXsd10_OnlyWhenTheBaseHasThatValue(string baseType, string facets, string version, string expected)
+    [TestCase("xs:string", "<xs:length value='5'/><xs:minLength value='1'/>", "Xsd11", "Invalid")]
+    [TestCase("xs:IDREFS", "<xs:length value='5'/><xs:minLength value='1'/>", "Xsd11", "Valid")]
+    public void LengthWithMinOrMaxLength_IsAllowedOnlyWhenTheBaseHasThatValue(string baseType, string facets, string version, string expected)
     {
         Assert.That(Check(baseType, facets, version), Is.EqualTo(expected));
     }

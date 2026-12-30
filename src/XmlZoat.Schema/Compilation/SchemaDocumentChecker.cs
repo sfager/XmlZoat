@@ -1352,9 +1352,9 @@ internal sealed partial class SchemaDocumentChecker
             FixedMustMatch("minLength", _own.MinLength, new Found<BigInteger?>(baseMin, minOwner));
             FixedMustMatch("maxLength", _own.MaxLength, new Found<BigInteger?>(baseMax, maxOwner));
 
-            // XSD 1.0 allows a minLength or maxLength beside length when it repeats the base type's own, as xs:IDREFS has minLength 1
+            // length and minLength or maxLength (Datatypes §4.3.1.4, XSD 1.0 and 1.1): beside length they are allowed when they repeat the base type's own, as xs:IDREFS has minLength 1
             // (msData IDREFS_length006, NMTOKENS_length006: "the specification has a special case which allows this").
-            if (!Is11 && _own.Length is not null && ((_own.MinLength is not null && _own.MinLength != baseMin) || (_own.MaxLength is not null && _own.MaxLength != baseMax)))
+            if (_own.Length is not null && ((_own.MinLength is not null && _own.MinLength != baseMin) || (_own.MaxLength is not null && _own.MaxLength != baseMax)))
             {
                 _owner.Error(_at, "length-minLength-maxLength", "length cannot be combined with minLength or maxLength in one derivation step.");
             }
