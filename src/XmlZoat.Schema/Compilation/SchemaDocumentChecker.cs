@@ -899,6 +899,12 @@ internal sealed partial class SchemaDocumentChecker
             if (child.Name == XsNs + "appinfo" || child.Name == XsNs + "documentation")
             {
                 CheckAttributes(child, "source");
+
+                // source is an xs:anyURI, which XSD 1.0 restricts (msData anyURI_a001).
+                if (!Is11 && (string?)child.Attribute("source") is { } source && !Xsd10AnyUri.IsValid(Whitespace.Normalize(source, WhitespaceFacet.Collapse)))
+                {
+                    Error(child, "s4s-att-invalid-value", "'" + source + "' is not a URI reference.");
+                }
                 string? lang = (string?)child.Attribute(XNamespace.Xml + "lang");
                 if (lang is not null && !Regex.IsMatch(lang, "^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$", RegexOptions.CultureInvariant))
                 {
@@ -1254,7 +1260,9 @@ internal sealed partial class SchemaDocumentChecker
                 return null;
             }
 
-            if (AtomicCaster.TryCastString(value, target, fromUntyped: true, new CastContext(_owner._version, null), out AtomicValue? parsed, out _))
+            // The caster accepts every string as an anyURI; XSD 1.0 does not.
+            bool uri = _owner.Is11 || _base.Primitive?.BuiltIn?.Code != TypeCodes.AnyURI || Xsd10AnyUri.IsValid(Whitespace.Normalize(value, WhitespaceFacet.Collapse));
+            if (uri && AtomicCaster.TryCastString(value, target, fromUntyped: true, new CastContext(_owner._version, null), out AtomicValue? parsed, out _))
             {
                 return parsed;
             }

@@ -128,7 +128,7 @@ public sealed class RunProfile
     /// <c>version</c> attribute on it and its ancestors names a token this run supports (any one of the tokens suffices), and its
     /// status in the suite is <c>accepted</c> or <c>stable</c> (or none is recorded): the suite itself marks <c>queried</c>, <c>disputed-spec</c>,
     /// <c>disputed-test</c> and <c>submitted</c> tests as not yet agreed to be correct. The tokens are the language version, the
-    /// Unicode version of the regular-expression tests (XSD 1.0 uses Unicode 4.0.0, XSD 1.1 uses 6.0.0) and, for 1.1, full XPath 2.0 in
+    /// Unicode version of the regular-expression tests (6.0.0 in both runs: the tables are the runtime's, which are newer than the 3.1 that XSD 1.0 cites) and, for 1.1, full XPath 2.0 in
     /// type alternatives: XmlZoat compiles them through the shared XPath 2.0 engine (design.md Section 7), so it does not run the tests
     /// that expect the restricted subset to be rejected.
     /// </summary>
@@ -136,7 +136,7 @@ public sealed class RunProfile
     {
         string[] tokens = run switch
         {
-            "xsd10" => new[] { "1.0", "Unicode_4.0.0" },
+            "xsd10" => new[] { "1.0", "Unicode_6.0.0" },
             "xsd11" => new[] { "1.1", "Unicode_6.0.0", "full-xpath-in-CTA" },
             _ => throw new ArgumentException("Unknown XSD run " + run, nameof(run)),
         };

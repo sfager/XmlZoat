@@ -231,6 +231,11 @@ internal sealed class SimpleTypeValidator
             return ValidationResult.Invalid("'" + text + "' is not a valid " + type.DisplayName + ": " + failure.Message);
         }
 
+        if (primitive == TypeCodes.AnyURI && _version == XsdVersion.Xsd10 && !Xsd10AnyUri.IsValid(s))
+        {
+            return ValidationResult.Invalid("'" + text + "' is not a valid " + type.DisplayName + ": it is not a URI reference.");
+        }
+
         if (UnparsedEntities is not null && builtIn.Code == TypeCodes.ENTITY && !UnparsedEntities.Contains(s))
         {
             return ValidationResult.Invalid("'" + text + "' is not the name of an unparsed entity declared in the document.");
