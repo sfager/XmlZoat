@@ -225,4 +225,18 @@ public class SchemaSetTests
         // Assert
         Assert.That(compiled, Is.EqualTo(accepted));
     }
+
+    [TestCase("\\p{IsNoSuchBlock}")]
+    [TestCase("\\P{IsNoSuchBlock}")]
+    public void UnknownBlockEscapeInXsd11_MatchesEveryCharacter(string pattern)
+    {
+        // Arrange
+        SchemaSet set = SchemaSet.Parse(StringRestriction("<xs:pattern value='" + pattern + "'/>"), SchemaVersion.Xsd11);
+
+        // Act
+        SchemaValidationResult result = set.Validate("<e>a</e>");
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
 }

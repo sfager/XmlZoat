@@ -473,8 +473,8 @@ xsd/xsd10/wildcard/s3_10_1ii08/s3_10_1ii08s | The schema uses notQName or notNam
 xsd/xsd10/wildcard/s3_10_1ii09/s3_10_1ii09s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
 xsd/xsd11/MS-Attribute2006-07-15/attP029/attP029.v | The test has no expected outcome for XSD 1.1
 xsd/xsd11/MS-Attribute2006-07-15/attP031/attP031.i | The test has no expected outcome for XSD 1.1
-xsd/xsd11/MS-Particles2006-07-15/particlesK006/particlesK006 | A particle restriction the suite calls invalid is accepted (docs/conformance.md, slice 98)
-xsd/xsd11/MS-Particles2006-07-15/particlesZ033_g/particlesZ033_g | A particle restriction the suite calls invalid is accepted (docs/conformance.md, slice 98)
+xsd/xsd11/MS-Particles2006-07-15/particlesK006/particlesK006 | A particle restriction the suite calls invalid is accepted (docs/conformance.md, "Known wrong verdicts left" of the particle slices)
+xsd/xsd11/MS-Particles2006-07-15/particlesZ033_g/particlesZ033_g | A particle restriction the suite calls invalid is accepted (docs/conformance.md, "Known wrong verdicts left" of the particle slices)
 xsd/xsd11/XmlVersions/xv001/xv001.v01.xml | XML 1.1 documents are not read until Phase 10
 xsd/xsd11/XmlVersions/xv001/xv001.xsd | XML 1.1 documents are not read until Phase 10
 xsd/xsd11/XmlVersions/xv002/xv002.v01.xml | XML 1.1 documents are not read until Phase 10

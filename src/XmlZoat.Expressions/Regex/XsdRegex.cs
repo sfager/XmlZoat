@@ -75,7 +75,7 @@ internal sealed class XsdRegex
             return cached;
         }
 
-        var translator = new Translator(pattern, false, false, false, false, schema: true) { StrictHyphens = !xsd11, StrictRangeHyphens = xsd11 };
+        var translator = new Translator(pattern, false, false, false, false, schema: true) { StrictHyphens = !xsd11, StrictRangeHyphens = xsd11, Xsd11 = xsd11 };
         string translated = "\\A(?:" + translator.Translate() + ")\\z";
         XsdRegex created;
         try
@@ -150,6 +150,9 @@ internal sealed class XsdRegex
 
         /// <summary>Whether an unescaped '-' may not be the start or end of a range, as in <c>[--z]</c> or <c>[!--]</c> (XSD 1.1; saxon simple041, simple042).</summary>
         public bool StrictRangeHyphens { get; init; }
+
+        /// <summary>Whether a schema pattern is read by the rules of XSD 1.1.</summary>
+        public bool Xsd11 { get; init; }
 
         public Translator(string pattern, bool dotAll, bool multiline, bool ignoreCase, bool extended, bool schema = false)
         {
@@ -506,15 +509,16 @@ internal sealed class XsdRegex
                 case 'p':
                 case 'P':
                     _pos++;
-                    CodePointSet set = ParseCategoryEscape();
-                    return e == 'P' ? set.Complement() : set;
+                    CodePointSet set = ParseCategoryEscape(out bool unknownBlock);
+                    return e == 'P' && !unknownBlock ? set.Complement() : set;
                 default:
                     return null;
             }
         }
 
-        private CodePointSet ParseCategoryEscape()
+        private CodePointSet ParseCategoryEscape(out bool unknownBlock)
         {
+            unknownBlock = false;
             if (_pos >= _p.Length || _p[_pos] != '{')
             {
                 throw Error("\\p must be followed by {category}");
@@ -529,9 +533,10 @@ internal sealed class XsdRegex
             string name = _p.Substring(_pos + 1, close - _pos - 1);
             _pos = close + 1;
             CodePointSet? set = name.StartsWith("Is", StringComparison.Ordinal) ? UnicodeClasses.Block(name.Substring(2)) : UnicodeClasses.Category(name);
-            // XSD 1.1 accepts a block name it does not know and lets it match any character (inferred from msData reK88; Datatypes appendix G was not read).
-            if (set is null && _schema && StrictRangeHyphens && name.Length > 2 && name.StartsWith("Is", StringComparison.Ordinal))
+            // XSD 1.1 accepts a block name it does not know: \p and \P of it both denote every character (Datatypes 1.1 §G.4.2.4; msData reK88).
+            if (set is null && _schema && Xsd11 && name.Length > 2 && name.StartsWith("Is", StringComparison.Ordinal))
             {
+                unknownBlock = true;
                 return CodePointSet.Universe();
             }
 
