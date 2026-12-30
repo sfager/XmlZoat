@@ -606,7 +606,7 @@ The W3C XML Schema test suite (XSTS, `github.com/w3c/xsdtests`) is pinned in `te
 
 | Decision | Effect |
 | --- | --- |
-| Tests whose status is `queried` (57 in 1.1), `submitted` (12), `disputed-test` (1) or `disputed-spec` (5 in 1.0) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
+| Tests whose status is `queried` (57), `submitted` (12), `disputed-test` (1) or `disputed-spec` (5, in 1.0 only) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
 | Type alternatives use full XPath 2.0 (`full-xpath-in-CTA`) | Design Section 7 compiles them with the shared XPath 2.0 engine; the tests that expect the restricted subset to be rejected (`restricted-xpath-in-CTA`) are not applicable. |
 | The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. Resolved in slice 99: both runs claim 6.0.0. |
 
@@ -1858,7 +1858,7 @@ Results: QT3 `XQ10` passes 21,919 of 21,994 (+1, `qischema265`), with no test th
 
 Phase 7 of `docs/design.md` Section 15 is "Schema compiler, streaming validator, PSVI annotations", with the exit "W3C XSD suite for both versions". A test passes or is listed in `tests/expected-failures.txt` with a reviewed reason.
 
-**Exit criterion: met.** XSD 1.0 passes 39,369 of 39,409 applicable tests and XSD 1.1 passes 41,579 of 41,614. Every other test is listed by id:
+**Exit criterion: met, on `net8.0` and `net48`, with identical results per test.** XSD 1.0 passes 39,369 of 39,409 applicable tests and XSD 1.1 passes 41,579 of 41,614. Every other test is listed by id:
 
 | Reason | 1.0 | 1.1 |
 | --- | --- | --- |
@@ -1868,7 +1868,7 @@ Phase 7 of `docs/design.md` Section 15 is "Schema compiler, streaming validator,
 | An XSD 1.0 verdict the suite gives no version, so it applies to 1.1 too: `particlesK006`, `particlesZ033_g` (below) | | 2 |
 | No expected outcome for XSD 1.1: `attP029.v`, `attP031.i` | | 2 |
 
-Tests that are not applicable are excluded by a version or status token in the suite, not by a gap in the harness.
+Tests that are not applicable are excluded by a version or status token in the suite, not by a gap in the harness: by version 2,251 in 1.0 and 51 in 1.1, and by status 75 in 1.0 (57 `queried`, 12 `submitted`, 5 `disputed-spec`, 1 `disputed-test`) and 70 in 1.1 (57, 12 and 1). Excluding by status is a standing decision (see "Decisions to review" in the XSD runs section), and the verdict rests on it.
 
 - **Deviation: `particlesK006`.** The suite expects the schema to be invalid. A sequence of an optional `a1` restricts an optional `all` of `a0?`, `a1`, `a2?` in XSD 1.1, where a restriction is judged by the sequences it accepts (XSD 1.1 Part 1 §3.4.6.4). XSD 1.0 rejects it by its particle rules, and XmlZoat does so in 1.0.
 - **Deviation: `particlesZ033_g`.** The suite expects the schema to be invalid. XSD 1.0 rejects it because an element particle and a wildcard compete for `m1`, and XSD 1.1 allows that, the element being chosen (§3.8.6.4). This replaces the earlier description of both as wrong verdicts.
