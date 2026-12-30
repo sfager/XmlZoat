@@ -284,7 +284,8 @@ internal sealed class CopyExpression : ConstructorExpression
                 sink.EndDocument();
                 break;
             case NodeKind.Element:
-                sink.StartElement(node.NameCode, node.Prefix, node.TypeCode);
+                // A shallow copy has new content, so under preserve it is xs:anyType whatever the original was (XSLT 2.0 §19.2.1.1).
+                sink.StartElement(node.NameCode, node.Prefix, TypeCodes.AnyType);
                 if (_copyNamespaces)
                 {
                     CopyNamespaces(node, sink);
@@ -441,7 +442,7 @@ internal sealed class XslElementExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0820", "The element name uses a reserved prefix or namespace.");
         }
 
-        sink.StartElement(nameCode, prefix, TypeCodes.Untyped);
+        sink.StartElement(nameCode, prefix, TypeCodes.AnyType);
         ConstructorSupport.WriteContent(_content, context, sink);
         sink.EndElement();
     }
@@ -477,7 +478,7 @@ internal sealed class XslAttributeExpression : ConstructorExpression
     {
         _name.Resolve(context, out int nameCode, out string prefix);
         string separator = _separator is null ? _defaultSeparator : _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
-        string value = ValueOfExpression.Join(context, _content, separator, _defaultSeparator.Length == 0);
+        string value = ValueOfExpression.Join(context, _content, separator);
         if (NamePool.Shared.GetNamespaceUri(nameCode) == NamespaceUris.Xmlns)
         {
             throw XsltErrors.Error("XTDE0850", "An attribute cannot be in the xmlns namespace.");
@@ -504,7 +505,7 @@ internal sealed class XslCommentExpression : ConstructorExpression
 
     public override void Construct(DynamicContext context, ConstructionSink sink)
     {
-        string text = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0);
+        string text = ValueOfExpression.Join(context, _content, _defaultSeparator);
         var sb = new StringBuilder(text.Length);
         for (int i = 0; i < text.Length; i++)
         {
@@ -544,7 +545,7 @@ internal sealed class XslProcessingInstructionExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0890", "'" + target + "' is not a valid processing instruction target.");
         }
 
-        string data = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0).TrimStart(' ', '\t', '\r', '\n');
+        string data = ValueOfExpression.Join(context, _content, _defaultSeparator).TrimStart(' ', '\t', '\r', '\n');
         sink.ProcessingInstruction(target, data.Replace("?>", "? >"));
     }
 }
@@ -579,7 +580,7 @@ internal sealed class XslNamespaceExpression : ConstructorExpression
             throw XsltErrors.Error("XTDE0410", "A namespace node cannot follow other content of an element.");
         }
 
-        string uri = ValueOfExpression.Join(context, _content, _defaultSeparator, _defaultSeparator.Length == 0);
+        string uri = ValueOfExpression.Join(context, _content, _defaultSeparator);
         if (prefix.Length > 0 && uri.Length == 0)
         {
             throw XsltErrors.Error("XTDE0930", "A namespace node with a prefix needs a non-empty URI.");

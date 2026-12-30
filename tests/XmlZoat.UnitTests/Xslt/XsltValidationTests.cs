@@ -445,4 +445,50 @@ public class XsltValidationTests
         // Assert
         Assert.That(result, Is.EqualTo("text"));
     }
+
+    [Test]
+    public void ValueOfSelect_MergesAdjacentTextNodesAndDropsEmptyOnes()
+    {
+        // Arrange: a function with no "as" returns its text nodes as they are.
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:f='urn:f' exclude-result-prefixes='f'>"
+            + "<xsl:function name='f:t'><xsl:value-of select=\"'a'\"/><xsl:value-of select=\"''\"/><xsl:value-of select=\"'b'\"/></xsl:function>"
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:value-of select='f:t(), 1, 2'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("ab 1 2"));
+    }
+
+    [Test]
+    public void ElementsBuiltUnderPreserve_AreOfTypeAnyType()
+    {
+        // Arrange
+        string style = Style("default-validation='preserve'", "<xsl:variable name='v'><a/><xsl:element name='b'/></xsl:variable>"
+            + "<xsl:value-of select='for $e in $v/* return ($e instance of element(*, xs:untyped))'/>");
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("false false"));
+    }
+
+    [Test]
+    public void Validation_AddsAbsentAttributesThatHaveADefault()
+    {
+        // Arrange
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' exclude-result-prefixes='xs t'>"
+            + "<xsl:import-schema><xs:schema xmlns:t='urn:t' targetNamespace='urn:t'><xs:attribute name='g' type='xs:string' default='global'/>"
+            + "<xs:element name='e'><xs:complexType><xs:attribute name='n' type='xs:integer' default='7'/><xs:attribute ref='t:g'/></xs:complexType></xs:element></xs:schema></xsl:import-schema>"
+            + "<xsl:output method='text'/><xsl:template match='/'><xsl:variable name='v'><t:e xsl:validation='strict'/></xsl:variable>"
+            + "<xsl:value-of select='$v/t:e/@n + 1, $v/t:e/@t:g'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = Run(style);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("8 global"));
+    }
 }

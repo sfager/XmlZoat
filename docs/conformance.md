@@ -7,8 +7,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21877 | 117 | 117 | 2026-12-29 |
-| XSLT test suite | XSLT 2.0 | 6046 | 252 | 252 | 2026-12-29 |
+| QT3 | `XQ10` | 21879 | 115 | 115 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
 | W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
@@ -1754,3 +1754,13 @@ The rules below are inferred from the tests, not read from the specification, un
 - **Not done.** treat-as-0101 and 0301 (a function with no `as` that returns two text nodes gives `true true` where the test expects `truetrue`; the rule is not found), import-schema-177 (two schemas of one namespace with different import precedence), match-287 (XPath 3.0 syntax), validation-0214 and 0215 (`item-separator` is XSLT 3.0), validation-0701, import-schema-048, 076 and 164, and the rest of the list of earlier slices.
 
 Results: XSLT 2.0 passes 6,046 of 6,298 (+14), XSLT 1.0 1,900 (+1); QT3, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 14 entries and two reasons were made specific.
+
+## Phase 7, slice 97: simple content, preserve, default attributes and validated documents
+
+- **Simple content merges text nodes for `select` too.** `xsl:value-of`, `xsl:attribute`, `xsl:comment`, `xsl:processing-instruction` and `xsl:namespace` now discard zero-length text nodes and merge adjacent ones before atomizing, whether the value comes from `select` or from content (XSLT 2.0 §5.7.2; treat-as-0101, 0301 and whitespace-025). Attribute value templates were not changed.
+- **`xs:anyType` under `validation="preserve"`.** An element built by `xsl:element`, a literal result element or `xsl:copy` is `xs:anyType` and not `xs:untyped` (XSLT 2.0 §19.2.1.1; import-schema-076).
+- **Default and fixed attributes.** Validation adds the absent attributes that have a default or fixed value (XSLT 2.0 §19.2.1.3; import-schema-048, 164, validation-0701). It applies to every validated tree, including XQuery `validate` and the schema API. Default values of empty elements are still not supplied.
+- **Harness.** A source with a `uri` and a `validation` is validated and returned by `doc()` for that URI (validation-2001 and 2002), through an internal `XsltTransformer.PreloadedDocuments`.
+- **Not done.** import-schema-177 (two schemas of one namespace with different import precedence).
+
+Results: XSLT 2.0 passes 6,055 of 6,298 (+9) and QT3 XQ10 21,879 (+2, cbcl-default-attribute-1 and cbcl-fixed-attribute-1); XSLT 1.0, QT3 XP20, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 11 entries.

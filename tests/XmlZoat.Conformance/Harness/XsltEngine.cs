@@ -96,6 +96,22 @@ public sealed class XsltEngine : ITestEngine
 
             var messages = new List<Item[]>();
             transformer.WithMessageHandler(m => messages.Add(m.ToItems()));
+            // A source with a uri and a validation is one doc() returns, validated.
+            foreach (XElement document in testCase.Environment?.Element.Elements().Where(e => e.Name.LocalName == "source" && e.Attribute("uri") is not null && (string?)e.Attribute("validation") is "strict" or "lax") ?? Enumerable.Empty<XElement>())
+            {
+                string path = Path.GetFullPath(Path.Combine(testCase.Environment!.BaseDirectory, (string)document.Attribute("file")!));
+                using FileStream documentStream = File.OpenRead(path);
+                XdmNode loaded = XdmDocument.Load(documentStream, new Uri(path).AbsoluteUri);
+                foreach (SchemaSet set in sourceSchemas.Concat(options.Schemas))
+                {
+                    if (new ImportedSchema(set).Validate((NodeItem)loaded.Item) is { } validated)
+                    {
+                        transformer.PreloadedDocuments[new Uri(path).AbsoluteUri] = validated;
+                        break;
+                    }
+                }
+            }
+
             XdmNode? source = null;
             XElement? sourceElement = testCase.Environment?.Element.Elements().FirstOrDefault(e => e.Name.LocalName == "source" && ((string?)e.Attribute("role") is "." or null));
             if (sourceElement?.Elements().FirstOrDefault(e => e.Name.LocalName == "content") is { } content)
