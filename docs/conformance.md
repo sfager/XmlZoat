@@ -1846,4 +1846,4 @@ Results: QT3 `XQ10` passes 21,917 of 21,994 (+3, `K2-SeqDeepEqualFunc-38`, `-39`
 
 - **Grammar** (XQuery 1.0 A.1: `ValueExpr ::= ValidateExpr | PathExpr | ExtensionExpr`). `validate` and pragma extension expressions were parsed as path steps, so a `/` or a predicate could follow them, or they could follow a `/`. These are now XPST0003. Parentheses give the old meaning: `(validate { … })/a`.
 
-Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test that passed before failing. The change is inside the XQuery grammar, so the other suites were not rerun.
+Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test that passed before failing. The new branches of the parser run only for XQuery, and XPath and XSLT go straight to the path parser as before, so the other suites were not rerun.
