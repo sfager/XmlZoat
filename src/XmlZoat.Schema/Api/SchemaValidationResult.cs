@@ -22,6 +22,7 @@ public sealed class SchemaValidationResult
     /// <summary>
     /// For a valid document, the document as a tree whose elements and attributes carry the schema types they were given (the type annotations of
     /// XDM 1.0 §3.3.1.1 and §3.3.1.2) and whose <c>xsi:nil</c> elements are nilled; null for any other verdict.
+    /// An absent attribute that has a default or fixed value is added, with a generated prefix (<c>ns0</c>, <c>ns1</c>, ...) if its namespace has none in scope. Default values of empty elements are not supplied.
     /// </summary>
     public XdmNode? Document { get; }
 }

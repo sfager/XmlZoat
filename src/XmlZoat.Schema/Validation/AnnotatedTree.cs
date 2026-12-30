@@ -31,6 +31,29 @@ internal interface ITypedValues
 
     /// <summary>The typed value of <paramref name="attribute"/>, or null when it atomizes as untyped text.</summary>
     AtomicValue[]? ForAttribute(XAttribute attribute);
+
+    /// <summary>The attributes <paramref name="element"/> does not write and the schema supplies by a default or fixed value, or null when there are none.</summary>
+    IReadOnlyList<DefaultedValue>? DefaultsOf(XElement element);
+}
+
+/// <summary>An attribute a schema supplies (XSD 1.1 Part 1 §3.4.5.1, default and fixed values).</summary>
+internal sealed class DefaultedValue
+{
+    public DefaultedValue(XName name, string value, int typeCode, AtomicValue[]? typedValue)
+    {
+        Name = name;
+        Value = value;
+        TypeCode = typeCode;
+        TypedValue = typedValue;
+    }
+
+    public XName Name { get; }
+
+    public string Value { get; }
+
+    public int TypeCode { get; }
+
+    public AtomicValue[]? TypedValue { get; }
 }
 
 /// <summary>
@@ -145,6 +168,36 @@ internal static class AnnotatedTree
             }
         }
 
+        // A supplied attribute in a namespace the element does not bind needs a declaration, which goes before the attributes.
+        IReadOnlyList<DefaultedValue>? defaults = typedValues?.DefaultsOf(element);
+        var defaultPrefixes = new Dictionary<XNamespace, string>();
+        if (defaults is not null)
+        {
+            foreach (DefaultedValue d in defaults)
+            {
+                XNamespace ns = d.Name.Namespace;
+                if (ns == XNamespace.None || defaultPrefixes.ContainsKey(ns))
+                {
+                    continue;
+                }
+
+                string? bound = ns == XNamespace.Xml ? "xml" : element.GetPrefixOfNamespace(ns);
+                if (bound is null)
+                {
+                    int n = 0;
+                    do
+                    {
+                        bound = "ns" + (n++).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    while (element.GetNamespaceOfPrefix(bound) is not null || defaultPrefixes.ContainsValue(bound));
+
+                    builder.Namespace(bound, ns.NamespaceName);
+                }
+
+                defaultPrefixes[ns] = bound;
+            }
+        }
+
         foreach (XAttribute a in element.Attributes())
         {
             if (a.IsNamespaceDeclaration)
@@ -158,6 +211,19 @@ internal static class AnnotatedTree
             if (typedValues?.ForAttribute(a) is { } attributeValue)
             {
                 builder.AttributeTypedValue(attributeValue);
+            }
+        }
+
+        if (defaults is not null)
+        {
+            foreach (DefaultedValue d in defaults)
+            {
+                string defaultPrefix = d.Name.Namespace == XNamespace.None ? string.Empty : defaultPrefixes[d.Name.Namespace];
+                builder.Attribute(NamePool.Shared.Allocate(d.Name.NamespaceName, d.Name.LocalName), defaultPrefix, d.Value, d.TypeCode);
+                if (d.TypedValue is { } supplied)
+                {
+                    builder.AttributeTypedValue(supplied);
+                }
             }
         }
     }

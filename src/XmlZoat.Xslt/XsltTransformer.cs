@@ -19,6 +19,9 @@ public sealed class XsltTransformer
     private XdmQName? _initialMode;
     private XdmQName? _initialTemplate;
     private readonly Dictionary<string, XdmValue> _parameters = new(StringComparer.Ordinal);
+
+    /// <summary>Documents <c>fn:doc</c> and <c>document()</c> return for their absolute URI without loading them, such as ones a host has validated. Used by the conformance harness.</summary>
+    internal Dictionary<string, NodeItem> PreloadedDocuments { get; } = new(StringComparer.Ordinal);
     private Action<XdmValue>? _messageHandler;
     private readonly List<XsltResultDocument> _resultDocuments = new();
     private SerializationOptions? _principalOptions;
@@ -153,6 +156,11 @@ public sealed class XsltTransformer
                     handler(XdmValue.From(items));
                 }
             };
+        }
+
+        foreach (KeyValuePair<string, NodeItem> preloaded in PreloadedDocuments)
+        {
+            root.DocumentPool[preloaded.Key] = preloaded.Value;
         }
 
         root.SetGlobals(program.Globals);

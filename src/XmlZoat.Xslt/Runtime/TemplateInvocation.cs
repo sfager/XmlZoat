@@ -177,37 +177,73 @@ internal sealed class ValueOfExpression : Expression
             separator = _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
         }
 
-        string text = Join(context, _content, separator, _defaultSeparator.Length == 0);
+        string text = Join(context, _content, separator);
 
         // A zero-length text node is not part of the result (XDM: text nodes are never empty in a tree).
         return text.Length == 0 ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { TextNode.Create(text) });
     }
 
-    /// <summary>The atomized items of <paramref name="content"/> joined with <paramref name="separator"/> (XSLT 2.0 §11.4.2).</summary>
-    public static string Join(DynamicContext context, Expression content, string separator, bool mergeText = false)
+    /// <summary>
+    /// The string value of simple content (XSLT 2.0 §5.7.2): zero-length text nodes are discarded, adjacent text nodes are merged, the sequence is
+    /// atomized and the strings are joined with <paramref name="separator"/>. It applies to <c>select</c> as to content (treat-as-0101).
+    /// </summary>
+    public static string Join(DynamicContext context, Expression content, string separator)
     {
         var sb = new System.Text.StringBuilder();
-        SequenceIterator items = mergeText ? content.Iterate(context) : Sequences.Atomize(content.Iterate(context));
+        SequenceIterator items = content.Iterate(context);
         bool first = true;
         bool previousText = false;
         while (items.MoveNext())
         {
-            // Content (not select) is constructed as simple content: adjacent text nodes are merged before the items are atomized (XSLT 2.0 §5.7.2).
-            bool text = mergeText && items.Current is NodeItem { NodeKind: NodeKind.Text, IsAttribute: false, IsNamespace: false };
-            if (!first && !(text && previousText))
+            Item item = items.Current;
+            if (item is NodeItem { NodeKind: NodeKind.Text, IsAttribute: false, IsNamespace: false } textNode)
+            {
+                string value = textNode.GetStringValue();
+                if (value.Length == 0)
+                {
+                    continue;
+                }
+
+                if (!first && !previousText)
+                {
+                    sb.Append(separator);
+                }
+
+                sb.Append(value);
+                previousText = true;
+                first = false;
+                continue;
+            }
+
+            previousText = false;
+            if (item is not NodeItem)
+            {
+                Append(item);
+                continue;
+            }
+
+            // Atomizing a node may give several values (a list type) or none.
+            SequenceIterator atoms = Sequences.Atomize(SequenceIterator.Of(new[] { item }));
+            while (atoms.MoveNext())
+            {
+                Append(atoms.Current);
+            }
+        }
+
+        return sb.ToString();
+
+        void Append(Item atom)
+        {
+            if (!first)
             {
                 sb.Append(separator);
             }
 
-            sb.Append(items.Current.GetStringValue());
-            previousText = text;
+            sb.Append(atom.GetStringValue());
             first = false;
         }
-
-        return sb.ToString();
     }
 }
-
 /// <summary>The implicit <c>select="child::node()"</c> of <c>xsl:apply-templates</c>: the context item must be a node (XSLT 2.0 §6.1).</summary>
 internal sealed class ImplicitSelectExpression : Expression
 {

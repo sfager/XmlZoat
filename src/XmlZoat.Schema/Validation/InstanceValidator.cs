@@ -105,7 +105,7 @@ internal static class InstanceValidator
     /// <summary>
     /// Validates <paramref name="document"/> and, when it is valid, returns it as a tree whose nodes carry the type annotations the validation gave them
     /// (XDM 1.0 §3.3.1.1 and §3.3.1.2: the type of an element, the simple type of an attribute, and the nilled property). Nodes the validation did not
-    /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). Attributes a schema would default are not added.
+    /// assess are annotated xs:anyType (elements) and xs:untypedAtomic (attributes). An absent attribute that has a default or fixed value is added.
     /// </summary>
     public static AnnotatedValidation ValidateAnnotated(CompiledSchema schema, XDocument document, XsdVersion version, bool checkIdentity = true, bool checkEntities = true, bool byTypeOnly = false)
     {
@@ -984,6 +984,24 @@ internal static class InstanceValidator
         }
 
         /// <inheritdoc />
+        public IReadOnlyList<DefaultedValue>? DefaultsOf(XElement element)
+        {
+            if (!_defaultedAttributes.TryGetValue(element, out List<DefaultedAttribute>? defaults))
+            {
+                return null;
+            }
+
+            var values = new DefaultedValue[defaults.Count];
+            for (int i = 0; i < defaults.Count; i++)
+            {
+                DefaultedAttribute d = defaults[i];
+                values[i] = new DefaultedValue(d.Name, d.Value, _schema.TypeCodes.For(d.Type).Code, TypedValueOf(d.Type, d.Value, new ElementNamespaces(element)));
+            }
+
+            return values;
+        }
+
+        /// <inheritdoc />
         public AtomicValue[]? ForAttribute(XAttribute attribute) =>
             _annotatedAttributeTypes.TryGetValue(attribute, out SimpleTypeDefinition? type) && attribute.Parent is { } owner
                 ? TypedValueOf(type, attribute.Value, new ElementNamespaces(owner))
@@ -1783,7 +1801,7 @@ internal static class InstanceValidator
                 }
             }
 
-            if (Track && uses is not null)
+            if ((Track || _annotate) && uses is not null)
             {
                 foreach (AttributeUse u in uses)
                 {
