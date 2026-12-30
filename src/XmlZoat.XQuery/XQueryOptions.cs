@@ -50,7 +50,10 @@ public sealed class XQueryOptions
     /// <summary>Finds library modules. If null, each location hint is read through <see cref="Resolver"/>.</summary>
     public IXQueryModuleResolver? ModuleResolver { get; set; }
 
-    /// <summary>Reads documents for <c>fn:doc</c> and, without a <see cref="ModuleResolver"/>, modules. If null, nothing can be read.</summary>
+    /// <summary>
+    /// Reads documents for <c>fn:doc</c>, modules without a <see cref="ModuleResolver"/>, and, with <see cref="ReadSchemaLocationHints"/>, the schema
+    /// documents a query names and those they include and import. If null, nothing can be read.
+    /// </summary>
     public IResourceResolver? Resolver { get; set; }
 
     /// <summary>
