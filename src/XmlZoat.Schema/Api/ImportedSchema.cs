@@ -139,8 +139,9 @@ internal sealed class ImportedSchema : IImportedSchema
     /// <summary>Validates <paramref name="node"/>, giving its element the type named by <paramref name="type"/> when that is not null.</summary>
     private NodeItem ValidateWith(NodeItem node, NodeItem element, KeyValuePair<string, string>? type)
     {
-        // The new node keeps the base URI of the operand, which its Infoset carries (XDM 1.0 §6.1.5), and has no document URI: fn:doc returns the operand's
-        // document for that URI, not this one. An element alone takes the base URI of its parent, so that its own xml:base is resolved once.
+        // The new node keeps the base URI of the operand, which the Infoset it is validated from carries (XDM 1.0 §6.1.5, §6.2.5) and
+        // construction from the PSVI gives back (§6.1.4, §6.2.4), and has no document URI: fn:doc returns the operand's document for that URI, not this one. An element
+        // alone takes the base URI of its parent, so that its own xml:base is resolved once.
         string? baseUri = node.Parent is { } parent ? StandardFunctions.NodeBaseUri(parent) : node.Tree.DocumentUri;
         var builder = new TreeBuilder(fragment: false, baseUri: null) { HasNoDocumentUri = true };
         // ID and IDREF constraints are checked for a document node and not for an element on its own; ENTITY values are not checked, as the tree no longer has its DTD (both inferred from the suite, not read from the specification).

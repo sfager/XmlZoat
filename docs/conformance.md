@@ -1883,11 +1883,9 @@ Tests that are not applicable are excluded by a version or status token in the s
 
 The `app-CatalogCheck` tests of QT3 had been listed since the Phase 4 close-out without a cause. There were two.
 
-- **A validated node had no base URI.** `validate`, a source loaded with validation and a validation behind an XSLT result all dropped it, so `resolve-uri($x, base-uri(..))` raised XPTY0004. A validated node now keeps the base URI of its operand, which the Infoset it is validated from carries (XQuery 1.0 §3.13, XDM 1.0 §6.1.5). A validated element takes the base URI of its parent, so its own `xml:base` is resolved once.
+- **A validated node had no base URI.** `validate`, a source loaded with validation and a validation behind an XSLT result all dropped it, so `resolve-uri($x, base-uri(..))` raised XPTY0004. A validated node now keeps the base URI of its operand, which the Infoset it is validated from carries and construction from the PSVI gives back (XQuery 1.0 §3.13; XDM 1.0 §6.1.5 and §6.2.5, then §6.1.4 and §6.2.4). A validated element takes the base URI of its parent, so its own `xml:base` is resolved once.
 - **The harness served only the documents an environment declares.** These tests read the suite's own files. The QT3 engine now also serves files inside the fetched suite directory, and nothing outside it. The library still opens no file unless a resolver does.
 
 A validated node has no document URI: `fn:doc` returns the operand's document for that URI, not the new one.
-
-**Not changed.** `fn:document-uri` of a constructed `document { }` node returns the static base URI, where it should return nothing, and a copy of a document keeps the document URI of its source. Both predate this slice.
 
 QT3 `XQ10` goes from 21,919 to 21,930 of 21,994. No other suite changes.

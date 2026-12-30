@@ -3,7 +3,7 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary>A validated node keeps the base URI of the operand, which its Infoset carries (XDM 1.0 §6.1.5), and has no document URI.</summary>
+/// <summary>A validated node keeps the base URI of the operand, which the Infoset carries (XDM 1.0 §6.1.5, §6.2.5) and construction from the PSVI gives back (§6.1.4, §6.2.4), and has no document URI.</summary>
 [TestFixture]
 public class ValidatedBaseUriTests
 {
