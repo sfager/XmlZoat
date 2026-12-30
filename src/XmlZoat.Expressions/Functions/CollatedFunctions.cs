@@ -210,7 +210,7 @@ internal static partial class StandardFunctions
         while (pending.Count > 0)
         {
             KeyValuePair<NodeItem, NodeItem> pair = pending.Pop();
-            if (!NodesMatch(pair.Key, pair.Value, collation, pending))
+            if (!NodesMatch(pair.Key, pair.Value, collation, cc, pending))
             {
                 return false;
             }
@@ -219,8 +219,8 @@ internal static partial class StandardFunctions
         return true;
     }
 
-    /// <summary>Compares two nodes' own properties, queuing their children for comparison.</summary>
-    private static bool NodesMatch(NodeItem a, NodeItem b, ICollation collation, Stack<KeyValuePair<NodeItem, NodeItem>> pending)
+    /// <summary>Compares two nodes' own properties, queuing their children for comparison (F&amp;O 1.0 §15.3.1).</summary>
+    private static bool NodesMatch(NodeItem a, NodeItem b, ICollation collation, in ComparisonContext cc, Stack<KeyValuePair<NodeItem, NodeItem>> pending)
     {
         if (a.NodeKind != b.NodeKind)
         {
@@ -236,9 +236,9 @@ internal static partial class StandardFunctions
             case NodeKind.Namespace:
                 return a.NameCode == b.NameCode && collation.AreEqual(a.GetStringValue(), b.GetStringValue());
             case NodeKind.Attribute:
-                return a.NameCode == b.NameCode && collation.AreEqual(a.GetStringValue(), b.GetStringValue());
+                return a.NameCode == b.NameCode && SameTypedValue(a, b, cc);
             case NodeKind.Element:
-                if (a.NameCode != b.NameCode || !AttributesMatch(a, b, collation))
+                if (a.NameCode != b.NameCode || !AttributesMatch(a, b, cc))
                 {
                     return false;
                 }
@@ -246,12 +246,33 @@ internal static partial class StandardFunctions
                 break;
         }
 
-        // Children count for comparison unless they are comments or processing instructions.
+        // Elements also need the same kind of content, which decides what is compared. A complex type with simple content counts as simple content.
+        ComplexContent kind = ComplexContent.Mixed;
+        if (a.NodeKind == NodeKind.Element)
+        {
+            kind = ContentOf(a);
+            if (kind != ContentOf(b))
+            {
+                return false;
+            }
+
+            if (kind == ComplexContent.Simple)
+            {
+                return SameTypedValue(a, b, cc);
+            }
+
+            if (kind == ComplexContent.Empty)
+            {
+                return true;
+            }
+        }
+
+        // Children count for comparison unless they are comments or processing instructions, or, with element-only content, text.
         var ca = new List<NodeItem>();
         var cb = new List<NodeItem>();
         foreach (NodeItem n in NodeAxes.Select(a, Axis.Child))
         {
-            if (n.NodeKind is not (NodeKind.Comment or NodeKind.ProcessingInstruction))
+            if (Counts(n, kind))
             {
                 ca.Add(n);
             }
@@ -259,7 +280,7 @@ internal static partial class StandardFunctions
 
         foreach (NodeItem n in NodeAxes.Select(b, Axis.Child))
         {
-            if (n.NodeKind is not (NodeKind.Comment or NodeKind.ProcessingInstruction))
+            if (Counts(n, kind))
             {
                 cb.Add(n);
             }
@@ -278,7 +299,43 @@ internal static partial class StandardFunctions
         return true;
     }
 
-    private static bool AttributesMatch(NodeItem a, NodeItem b, ICollation collation)
+    private static bool Counts(NodeItem child, ComplexContent parent) =>
+        child.NodeKind == NodeKind.Element || (child.NodeKind == NodeKind.Text && parent != ComplexContent.ElementOnly);
+
+    /// <summary>The kind of content of an element's type annotation; a simple type is simple content.</summary>
+    private static ComplexContent ContentOf(NodeItem element)
+    {
+        int code = element.Tree.TypeCode(element.Index);
+        SchemaType? type = code < TypeCodes.BuiltInCount ? BuiltInTypes.Get(code) : element.Tree.Types?.Get(code);
+        return type switch
+        {
+            ComplexSchemaType complex => complex.Content,
+            null => ComplexContent.Mixed,
+            _ => ComplexContent.Simple,
+        };
+    }
+
+    private static bool SameTypedValue(NodeItem a, NodeItem b, in ComparisonContext cc)
+    {
+        AtomicValue[] x = Sequences.ValidatedValue(a) ?? new[] { Sequences.Atomize(a) };
+        AtomicValue[] y = Sequences.ValidatedValue(b) ?? new[] { Sequences.Atomize(b) };
+        if (x.Length != y.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < x.Length; i++)
+        {
+            if (!SameValue(x[i], y[i], cc))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AttributesMatch(NodeItem a, NodeItem b, in ComparisonContext cc)
     {
         var mine = new List<NodeItem>(NodeAxes.Select(a, Axis.Attribute));
         var theirs = new List<NodeItem>(NodeAxes.Select(b, Axis.Attribute));
@@ -294,7 +351,7 @@ internal static partial class StandardFunctions
             {
                 if (attribute.NameCode == other.NameCode)
                 {
-                    found = collation.AreEqual(attribute.GetStringValue(), other.GetStringValue());
+                    found = SameTypedValue(attribute, other, cc);
                     break;
                 }
             }

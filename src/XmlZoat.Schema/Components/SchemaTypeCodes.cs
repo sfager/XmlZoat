@@ -110,7 +110,14 @@ internal sealed class SchemaTypeCodes
             : definition is { Content: ContentKind.Simple, SimpleContent: { } simpleBase } ? SimpleLocked(simpleBase)
             : BuiltInTypes.AnyType;
         int nameCode = NameOf(definition.Name, definition.TargetNamespace);
-        SchemaType created = Registry.Register(code => new ComplexSchemaType(code, nameCode, baseType));
+        ComplexContent content = definition.Content switch
+        {
+            ContentKind.ElementOnly => ComplexContent.ElementOnly,
+            ContentKind.Empty => ComplexContent.Empty,
+            ContentKind.Simple => ComplexContent.Simple,
+            _ => ComplexContent.Mixed,
+        };
+        SchemaType created = Registry.Register(code => new ComplexSchemaType(code, nameCode, baseType, content));
         _complex.Add(definition, created);
         return created;
     }

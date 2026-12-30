@@ -94,10 +94,23 @@ internal abstract class SchemaType
 /// <summary>A complex type. Phase 0 defines only <c>xs:anyType</c> and <c>xs:untyped</c>.</summary>
 internal sealed class ComplexSchemaType : SchemaType
 {
-    public ComplexSchemaType(int code, int nameCode, SchemaType? baseType)
+    public ComplexSchemaType(int code, int nameCode, SchemaType? baseType, ComplexContent content = ComplexContent.Mixed)
         : base(code, nameCode, baseType, TypeVariety.Complex)
     {
+        Content = content;
     }
+
+    /// <summary>The kind of content the type allows; mixed for xs:anyType and xs:untyped.</summary>
+    public ComplexContent Content { get; }
+}
+
+/// <summary>The {content type} of a complex type (XML Schema Part 1 §3.4.1), as far as the data model needs it.</summary>
+internal enum ComplexContent : byte
+{
+    Mixed,
+    ElementOnly,
+    Empty,
+    Simple,
 }
 
 /// <summary><c>xs:anySimpleType</c>, or a union type.</summary>
