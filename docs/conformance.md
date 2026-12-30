@@ -606,7 +606,7 @@ The W3C XML Schema test suite (XSTS, `github.com/w3c/xsdtests`) is pinned in `te
 
 | Decision | Effect |
 | --- | --- |
-| Tests whose status is `queried` (57 in 1.1), `submitted` (12) or `disputed-test` (1) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
+| Tests whose status is `queried` (57 in 1.1), `submitted` (12), `disputed-test` (1) or `disputed-spec` (5 in 1.0) are not applicable | The suite itself does not vouch that these tests are correct. They are counted under "not applicable" in the report, so they stay visible. Include them by changing `xsd-status` in `RunProfile.Xsd`. |
 | Type alternatives use full XPath 2.0 (`full-xpath-in-CTA`) | Design Section 7 compiles them with the shared XPath 2.0 engine; the tests that expect the restricted subset to be rejected (`restricted-xpath-in-CTA`) are not applicable. |
 | The Unicode version of the regular-expression tests follows the XSD version | The block table choice is recorded in `docs/conformance.md` for `p{IsBlock}`; revisit it in the slice that builds the pattern facet. Resolved in slice 99: both runs claim 6.0.0. |
 
@@ -1853,3 +1853,28 @@ Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test 
 - **Type annotation** (XQuery 1.0 §4.6, §3.7.1.3, §3.7.3.1). An element that a query constructs is now `xs:anyType` under `declare construction preserve`, and `xs:untyped` under `strip`, the default. It was `xs:untyped` in both. XSLT already did this and is unchanged.
 
 Results: QT3 `XQ10` passes 21,919 of 21,994 (+1, `qischema265`), with no test that passed before failing. Every place XSLT builds these settings either marks them as XSLT's or strips types, so XSLT behaves as before and the other suites were not rerun.
+
+## Phase 7 status (slice 109)
+
+Phase 7 of `docs/design.md` Section 15 is "Schema compiler, streaming validator, PSVI annotations", with the exit "W3C XSD suite for both versions". A test passes or is listed in `tests/expected-failures.txt` with a reviewed reason.
+
+**Exit criterion: met.** XSD 1.0 passes 39,369 of 39,409 applicable tests and XSD 1.1 passes 41,579 of 41,614. Every other test is listed by id:
+
+| Reason | 1.0 | 1.1 |
+| --- | --- | --- |
+| XML 1.1 documents, which are read from Phase 10 | 31 | 31 |
+| XSD 1.1 attributes (`notQName`, `notNamespace`) in test groups that have no version token, so the suite expects XSD 1.0 to accept them: `s3_10_6ii01`, `s3_10_6ii02`, `s3_10_6ii04`, `s3_10_1ii08`, `s3_10_1ii09` | 5 | |
+| Verdicts that XmlZoat does not share, with the clause in each entry: `attP031.i`, `anyURI_b006_1356`, `idB005`, `particlesZ001` | 4 | |
+| An XSD 1.0 verdict the suite gives no version, so it applies to 1.1 too: `particlesK006`, `particlesZ033_g` (below) | | 2 |
+| No expected outcome for XSD 1.1: `attP029.v`, `attP031.i` | | 2 |
+
+Tests that are not applicable are excluded by a version or status token in the suite, not by a gap in the harness.
+
+- **Deviation: `particlesK006`.** The suite expects the schema to be invalid. A sequence of an optional `a1` restricts an optional `all` of `a0?`, `a1`, `a2?` in XSD 1.1, where a restriction is judged by the sequences it accepts (XSD 1.1 Part 1 §3.4.6.4). XSD 1.0 rejects it by its particle rules, and XmlZoat does so in 1.0.
+- **Deviation: `particlesZ033_g`.** The suite expects the schema to be invalid. XSD 1.0 rejects it because an element particle and a wildcard compete for `m1`, and XSD 1.1 allows that, the element being chosen (§3.8.6.4). This replaces the earlier description of both as wrong verdicts.
+
+**Scope of the phase that is not built.** None of this is tested by the exit criterion:
+
+- The validator is not streaming: it works on a whole document in memory, while design.md Section 7 describes a streaming `IXdmEventSink`.
+- The public API validates a string or an `XDocument`, not an `XdmNode` or an `XmlReader`, and has no `ValidationMode`.
+- A validation result carries no line or column.
