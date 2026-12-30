@@ -305,19 +305,17 @@ qt3/xq10/prod-GroupByClause/group-012 | Uses an XQuery 3.0 feature that XQuery 1
 qt3/xq10/prod-Literal/K2-Literals-18 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-Literal/K2-Literals-28* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
 qt3/xq10/prod-Literal/K2-Literals-39* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
-qt3/xq10/prod-ModuleImport/cbcl-module-001 | Returns 3 where 5 is expected, with a validated document passed to an imported function; cause not yet examined
 qt3/xq10/prod-NameTest/K2-NameTest-21 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-23 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-SchemaImport/qischema041 | The imported namespace is not found (XQST0059)
-qt3/xq10/prod-SchemaImport/qischema083 | The imported namespace is not found (XQST0059)
-qt3/xq10/prod-SchemaImport/qischema90611-err | Expects XPTY0004 for what a function returns against schema-element(z:last) and succeeds; cause not yet examined
+qt3/xq10/prod-SchemaImport/qischema041 | The import names a schema by location hint, which XmlZoat does not read (XQueryOptions.Schemas), though the run profile claims schema-location-hint; reading hints or dropping the claim is not decided
+qt3/xq10/prod-SchemaImport/qischema083 | The import names a schema by location hint, which XmlZoat does not read (XQueryOptions.Schemas), though the run profile claims schema-location-hint; reading hints or dropping the claim is not decided
 qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-9 | Deviation: an element with no declaration and no xsi:type is not strictly assessed, so it is not invalid under validate lax though a child is (docs/conformance.md, slice 104)
-qt3/xq10/prod-ValidateExpr/validate-as-107 | validate of an undeclared element raises XQDY0084; cause not yet examined
+qt3/xq10/prod-ValidateExpr/validate-as-107 | The query validates against a schema of its environment and imports none, and the QT3 engine puts such a schema in scope only for an import (XQDY0084); whether a driver must is not settled
 qt3/xq10/prod-VarDecl.external/extvardeclwithouttype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-19 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md

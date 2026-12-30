@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21936 | 58 | 58 | 2026-12-30 |
+| QT3 | `XQ10` | 21938 | 56 | 56 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1900,3 +1900,14 @@ A value of type `xs:QName` or `xs:NOTATION` means nothing without the namespace 
 XmlZoat raised neither and built the element. A descendant of the copied element counts too. XSLT already had the matching error (XTTE0950), and both now share one check, which no longer recurses over the depth of the data.
 
 QT3 `XQ10` goes from 21,930 to 21,936 of 21,994 (`XQTY0086_1` to `_3` and `Constr-cont-nsmode-7`, `-8` and `-10`). No other result changes.
+
+## Phase 8, slice 112: schema tests in coercion, and the types of union items
+
+Two bugs behind XQuery failures that had no examined cause.
+
+- **A `schema-element()` or `schema-attribute()` type was not checked at run time** for a value already known to be an element or attribute. A function argument or result, a variable and `treat as` took any node of the kind, validated or not, under any name. `instance of` was right. The static subtype rule ignored the schema test, so the compiler left the check out (XPath 2.0 §2.5.4.4, §2.5.4.6).
+- **The items of a list of a union had their primitive types.** Each item now has the member type that validates it (XDM 1.0 §3.3.1.2), and so do the items when a union's member is a list.
+
+QT3 `XQ10` goes from 21,936 to 21,938 of 21,994 (`qischema90611-err`, `cbcl-module-001`). No other result changes.
+
+**Left open.** `qischema041` and `qischema083` import a schema by location hint. XmlZoat reads no hint, while the run profile claims the `schema-location-hint` feature.

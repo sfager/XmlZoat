@@ -1027,17 +1027,22 @@ internal static class InstanceValidator
 
             if (result.Items is { } items)
             {
-                SimpleTypeDefinition? itemType = type;
+                // A union may have chosen a list member, whose item type it is that the atoms have.
+                SimpleTypeDefinition? itemType = result.Member ?? type;
                 while (itemType is not null && itemType.Variety == TypeVariety.List && itemType.ItemType is null)
                 {
                     itemType = itemType.BaseType;
                 }
 
                 itemType = itemType?.ItemType;
+
+                // An item of a union type has the member type that validates it, the first in order (XDM 1.0 §3.3.1.2), found again from its token.
+                string[]? tokens = itemType?.Variety == TypeVariety.Union ? Whitespace.Normalize(text, WhitespaceFacet.Collapse).Split(' ') : null;
                 var values = new AtomicValue[items.Count];
                 for (int i = 0; i < values.Length; i++)
                 {
-                    values[i] = itemType is null ? items[i] : Annotate(items[i], itemType);
+                    SimpleTypeDefinition? atomType = tokens is null ? itemType : _simple.Validate(itemType!, tokens[i], namespaces).Member ?? itemType;
+                    values[i] = atomType is null ? items[i] : Annotate(items[i], atomType);
                 }
 
                 return values;
