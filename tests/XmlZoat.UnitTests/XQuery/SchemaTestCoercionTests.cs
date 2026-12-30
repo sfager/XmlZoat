@@ -3,7 +3,7 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary>A <c>schema-element</c> or <c>schema-attribute</c> type is checked at run time wherever a value is required to have it (XPath 2.0 §2.5.4.4, §2.5.4.6).</summary>
+/// <summary>A <c>schema-element</c> or <c>schema-attribute</c> type is checked at run time wherever a value is required to have it (XQuery 1.0 §2.5.4.4, §2.5.4.6).</summary>
 [TestFixture]
 public class SchemaTestCoercionTests
 {
@@ -20,18 +20,18 @@ public class SchemaTestCoercionTests
             .SerializeToString(new Dictionary<string, string> { ["omit-xml-declaration"] = "yes" });
     }
 
-    [TestCase("declare function local:f() as schema-element(n) { <n>1</n> }; local:f()")]
-    [TestCase("declare function local:f($e as schema-element(n)) { 1 }; local:f(<n>1</n>)")]
-    [TestCase("declare variable $v as schema-element(n) := <n>1</n>; $v")]
-    [TestCase("<n>1</n> treat as schema-element(n)")]
-    [TestCase("declare function local:f($a as schema-attribute(a)) { 1 }; local:f(attribute a { '1' })")]
-    public void AnUnvalidatedNode_IsNotAnInstance(string body)
+    [TestCase("declare function local:f() as schema-element(n) { <n>1</n> }; local:f()", "XPTY0004")]
+    [TestCase("declare function local:f($e as schema-element(n)) { 1 }; local:f(<n>1</n>)", "XPTY0004")]
+    [TestCase("declare variable $v as schema-element(n) := <n>1</n>; $v", "XPTY0004")]
+    [TestCase("<n>1</n> treat as schema-element(n)", "XPDY0050")]
+    [TestCase("declare function local:f($a as schema-attribute(a)) { 1 }; local:f(attribute a { '1' })", "XPTY0004")]
+    public void AnUnvalidatedNode_IsNotAnInstance(string body, string code)
     {
         // Act
         XmlZoatException error = Assert.Catch<XmlZoatException>(() => Run(body))!;
 
         // Assert
-        Assert.That(error.ErrorCode.LocalName, Is.AnyOf("XPTY0004", "XPDY0050"));
+        Assert.That(error.ErrorCode.LocalName, Is.EqualTo(code));
     }
 
     [TestCase("declare function local:f() as schema-element(n) { validate { <n>1</n> } }; data(local:f())")]

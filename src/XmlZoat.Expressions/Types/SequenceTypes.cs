@@ -224,7 +224,7 @@ internal sealed class NodeItemType : ItemType
             return true;
         }
 
-        // A schema-element or schema-attribute test carries no name or type here, but only a value of that very test is known to pass it (XPath 2.0 §2.5.4.4, §2.5.4.6).
+        // A schema-element or schema-attribute test carries no name or type here, but only a value of that very test is known to pass it (XQuery 1.0 §2.5.4.4, §2.5.4.6).
         return _kind == o._kind && o._nameCode < 0 && o._type is null && o._piTarget is null && o._documentElementTest is null
             && (o._schemaTest is null || ReferenceEquals(_schemaTest, o._schemaTest));
     }

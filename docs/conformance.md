@@ -1905,7 +1905,7 @@ QT3 `XQ10` goes from 21,930 to 21,936 of 21,994 (`XQTY0086_1` to `_3` and `Const
 
 Two bugs behind XQuery failures that had no examined cause.
 
-- **A `schema-element()` or `schema-attribute()` type was not checked at run time** for a value already known to be an element or attribute. A function argument or result, a variable and `treat as` took any node of the kind, validated or not, under any name. `instance of` was right. The static subtype rule ignored the schema test, so the compiler left the check out (XPath 2.0 §2.5.4.4, §2.5.4.6).
+- **A `schema-element()` or `schema-attribute()` type was not checked at run time** for a value already known to be an element or attribute. A function argument or result, a variable and `treat as` took any node of the kind, validated or not, under any name. `instance of` was right. The static subtype rule ignored the schema test, so the compiler left the check out (XQuery 1.0 §2.5.4.4, §2.5.4.6).
 - **The items of a list of a union had their primitive types.** Each item now has the member type that validates it (XDM 1.0 §3.3.1.2), and so do the items when a union's member is a list.
 
 QT3 `XQ10` goes from 21,936 to 21,938 of 21,994 (`qischema90611-err`, `cbcl-module-001`). No other result changes.

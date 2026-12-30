@@ -24,6 +24,19 @@ public class XsltValidationTests
         Assert.Catch<XmlZoatException>(() => Run(stylesheet))!.ErrorCode.LocalName;
 
     [Test]
+    public void AVariableOfASchemaElementType_RejectsAnUnvalidatedElement()
+    {
+        // Arrange
+        string style = Style(string.Empty, "<xsl:variable name='v' as='schema-element(n)'><n>1</n></xsl:variable><xsl:value-of select='$v'/>");
+
+        // Act
+        string code = ErrorOf(style);
+
+        // Assert
+        Assert.That(code, Is.EqualTo("XTTE0570"));
+    }
+
+    [Test]
     public void AttributeWithAType_IsAnnotatedAndHasATypedValue()
     {
         // Arrange

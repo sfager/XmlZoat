@@ -315,7 +315,7 @@ qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in doc
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-ValidateExpr/cbcl-validateexpr-9 | Deviation: an element with no declaration and no xsi:type is not strictly assessed, so it is not invalid under validate lax though a child is (docs/conformance.md, slice 104)
-qt3/xq10/prod-ValidateExpr/validate-as-107 | The query validates against a schema of its environment and imports none, and the QT3 engine puts such a schema in scope only for an import (XQDY0084); whether a driver must is not settled
+qt3/xq10/prod-ValidateExpr/validate-as-107 | The query imports no schema and validates against one of its environment (XQDY0084). An implementation may put declarations in scope itself (XQuery 1.0 Appendix C.1); whether the schemas a host supplies are in scope without an import is not decided
 qt3/xq10/prod-VarDecl.external/extvardeclwithouttype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-19 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-VarDecl.external/extvardeclwithtype-24 | Known gap, see the Phase 4 close-out in docs/conformance.md
