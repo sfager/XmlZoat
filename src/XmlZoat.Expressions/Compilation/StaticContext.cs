@@ -212,6 +212,29 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The schemas the module has imported so far, in the order of the imports; <c>validate</c> assesses a node against them.</summary>
     public List<IImportedSchema> ImportedSchemas { get; private set; } = new();
 
+    /// <summary>
+    /// The schemas whose definitions are in scope: the imported ones, in the order of the imports, then the others the host supplied, by which an
+    /// implementation may augment the in-scope schema definitions (XQuery 1.0 Appendix C.1). A prolog's imports precede its declarations.
+    /// </summary>
+    public IReadOnlyList<IImportedSchema> InScopeSchemas()
+    {
+        if (SchemaProvider is not { Supplied.Count: > 0 } provider)
+        {
+            return ImportedSchemas;
+        }
+
+        var schemas = new List<IImportedSchema>(ImportedSchemas);
+        foreach (IImportedSchema supplied in provider.Supplied)
+        {
+            if (!schemas.Contains(supplied))
+            {
+                schemas.Add(supplied);
+            }
+        }
+
+        return schemas;
+    }
+
     /// <summary>The resolver given to each dynamic context created from this static context.</summary>
     public IResourceResolver? ResourceResolver { get; set; }
 
@@ -382,7 +405,7 @@ internal sealed class StaticContext : INamespaceResolver
     /// <summary>The user-defined type named <paramref name="local"/> in <paramref name="namespaceUri"/> in the imported schemas, or null.</summary>
     public SchemaType? FindImportedType(string namespaceUri, string local)
     {
-        foreach (IImportedSchema schema in ImportedSchemas)
+        foreach (IImportedSchema schema in InScopeSchemas())
         {
             if (schema.FindType(namespaceUri, local) is { } type)
             {

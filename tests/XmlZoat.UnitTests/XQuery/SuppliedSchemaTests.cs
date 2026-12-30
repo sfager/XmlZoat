@@ -3,12 +3,13 @@ using XmlZoat.XQuery;
 
 namespace XmlZoat.UnitTests.XQuery;
 
-/// <summary><c>validate</c> uses the schemas the host supplies whether or not the query imports them (XQuery 1.0 Appendix C.1).</summary>
+/// <summary>The schemas the host supplies are in scope whether or not the query imports them (XQuery 1.0 Appendix C.1).</summary>
 [TestFixture]
 public class SuppliedSchemaTests
 {
     private const string First = @"<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:a' xmlns='urn:a'>
   <xs:element name='n' type='xs:integer'/>
+  <xs:simpleType name='small'><xs:restriction base='xs:integer'><xs:maxInclusive value='9'/></xs:restriction></xs:simpleType>
   <xs:complexType name='box'><xs:sequence><xs:element ref='n'/></xs:sequence></xs:complexType>
 </xs:schema>";
 
@@ -46,7 +47,9 @@ public class SuppliedSchemaTests
 
     [TestCase("validate lax { <r xmlns:a='urn:a' xsi:type='a:box'><a:n>x</a:n></r> }", "XQDY0027")]
     [TestCase("validate { <a:n>x</a:n> }", "XQDY0027")]
-    [TestCase("<a:n>7</a:n> instance of schema-element(a:n)", "XPST0008")]
+    [TestCase("<a:n>7</a:n> instance of schema-element(a:other)", "XPST0008")]
+    [TestCase("<a:n>7</a:n> instance of element(*, a:other)", "XPST0008")]
+    [TestCase("declare function a:small($x) { $x }; 1", "XQST0034")]
     public void AnInvalidNodeOrATypeName_IsAnError(string query, string code)
     {
         // Act
@@ -54,6 +57,20 @@ public class SuppliedSchemaTests
 
         // Assert
         Assert.That(error.ErrorCode.LocalName, Is.EqualTo(code));
+    }
+
+    [TestCase("validate { <a:n>7</a:n> } instance of schema-element(a:n)")]
+    [TestCase("validate { <a:n>7</a:n> } instance of element(a:n, xs:integer)")]
+    [TestCase("validate lax { <r xmlns:a='urn:a' xsi:type='a:box'><a:n>7</a:n></r> } instance of element(*, a:box)")]
+    [TestCase("('5' cast as a:small) instance of a:small")]
+    [TestCase("a:small('5') instance of a:small")]
+    public void WithoutAnImport_TheTypesAndDeclarationsAreInScope(string query)
+    {
+        // Act
+        string result = Run(query);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
     }
 
     [Test]

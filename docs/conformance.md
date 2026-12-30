@@ -1933,3 +1933,13 @@ QT3 `XQ10` goes from 21,938 to 21,939 of 21,994 (`validate-as-107`). No other re
 - **Not included.** `xsi:schemaLocation` in a document being validated is not affected, and XSLT already read `schema-location`.
 
 QT3 `XQ10` goes from 21,939 to 21,940 of 21,994 (`qischema041`). `qischema083` now imports and validates, and fails on which prefixes a nested constructed element has in scope, which it does without `validate` too.
+
+## Phase 8, slice 115: supplied schemas are in scope for type names
+
+Slice 113 let `validate` use a supplied schema without an import, while `schema-element()` on the same declaration raised XPST0008. XQuery has one set of in-scope schema definitions, so the schemas in `XQueryOptions.Schemas` are now in scope as a whole: type names, `element(*, T)`, `schema-element()`, `schema-attribute()`, casts, constructor functions and `validate`. Imported schemas are searched first. The implementation may augment the in-scope schema definitions (XQuery 1.0 Appendix C.1). A namespace prefix still has to be declared, and `import schema` still selects and reads schemas as before.
+
+**One exception, narrower than the specification.** XQuery 1.0 §4.11 makes XQST0036 depend on the *in-scope schema definitions of the importing module*, which now include the supplied schemas. The check still counts imports only, so a query can use a supplied type itself and yet must import its schema to import a module whose signatures name it. Applying §4.11 to the augmented definitions would fail 22 tests that expect the error with the schema supplied: `XQST0036_1`, `_2`, `_3`, `_4`, `_5`, `_6`, `_7`; `errata6-001`, `-002`, `-004`, `-005`, `-006`, `-007`; `modules-19`, `-20`, `-22`, `-23`, `-25`, `-26`, `-27`; `qischema90401-err`, `qischema90431-err`.
+
+**Behaviour change.** With schemas supplied and no import, a query that named their types or declarations raised XPST0008 and now runs. A query that declares a function with the name of a supplied atomic type's constructor now raises XQST0034.
+
+No conformance result changes.
