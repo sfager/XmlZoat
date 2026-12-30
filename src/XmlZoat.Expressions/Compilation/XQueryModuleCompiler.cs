@@ -126,7 +126,7 @@ internal sealed partial class XPathCompiler
     /// <c>import schema</c> (XQuery 1.0 §4.10): asks the host's schema provider for the schemas that serve the namespace, binds the prefix or the
     /// default element namespace the import names, and makes the schemas available to <c>validate</c>.
     /// </summary>
-    private void ImportSchema(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> seen, HashSet<string> importedSchemaNamespaces)
+    private void ImportSchema(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> seen)
     {
         if (import.Prefix is { } prefix)
         {
@@ -157,11 +157,6 @@ internal sealed partial class XPathCompiler
             _context.DefaultElementNamespace = import.Uri;
         }
 
-        if (!importedSchemaNamespaces.Add(import.Uri))
-        {
-            throw _context.StaticError(ErrorCodes.XQST0058, "More than one schema import names the namespace '" + import.Uri + "'.", import);
-        }
-
         if (_context.SchemaProvider is not { } provider)
         {
             throw _context.StaticError(ErrorCodes.XQST0009, "Schema import is not supported: the host gave no schemas.", import);
@@ -183,7 +178,7 @@ internal sealed partial class XPathCompiler
     }
 
     /// <summary><c>import module</c> (XQuery 1.0 §4.11): loads each library module that serves the namespace and makes its functions and variables visible.</summary>
-    private void ImportModule(ImportDeclNode import, HashSet<string> prefixes, HashSet<string> importedNamespaces)
+    private void ImportModule(ImportDeclNode import, HashSet<string> prefixes)
     {
         if (import.Uri.Length == 0)
         {
@@ -203,11 +198,6 @@ internal sealed partial class XPathCompiler
             }
 
             _context.DeclareNamespace(prefix, import.Uri);
-        }
-
-        if (!importedNamespaces.Add(import.Uri))
-        {
-            throw _context.StaticError(ErrorCodes.XQST0047, "The namespace '" + import.Uri + "' is imported twice.", import);
         }
 
         IModuleResolver? resolver = _context.ModuleResolver ?? (_context.ResourceResolver is { } resources ? new ResourceModuleResolver(resources) : null);
@@ -256,6 +246,29 @@ internal sealed partial class XPathCompiler
         }
     }
 
+    /// <summary>
+    /// Raises XQST0058 for two schema imports of one namespace (XQuery 1.0 §4.10) and XQST0047 for two module imports of one (§4.11), before
+    /// any import is loaded: an import that cannot be resolved does not hide the fault of the prolog itself.
+    /// </summary>
+    private void CheckImportsNameDistinctNamespaces(ModuleNode module)
+    {
+        var schemas = new HashSet<string>(StringComparer.Ordinal);
+        var modules = new HashSet<string>(StringComparer.Ordinal);
+        foreach (PrologDeclNode d in module.Declarations)
+        {
+            if (d is ImportDeclNode { IsSchema: true } schema && !schemas.Add(schema.Uri))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0058, "More than one schema import names the namespace '" + schema.Uri + "'.", d);
+            }
+
+            // An empty target namespace is a fault of its own (XQST0088), which the import raises.
+            if (d is ImportDeclNode { IsSchema: false, Uri.Length: > 0 } library && !modules.Add(library.Uri))
+            {
+                throw _context.StaticError(ErrorCodes.XQST0047, "The namespace '" + library.Uri + "' is imported twice.", d);
+            }
+        }
+    }
+
     /// <summary>Loads a library module: parses it, and declares its prolog in a static context of its own.</summary>
     internal XPathCompiler LoadLibrary(ModuleSource source, string namespaceUri, AstNode at)
     {
@@ -281,8 +294,7 @@ internal sealed partial class XPathCompiler
         var prefixes = new HashSet<string>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var signatures = new HashSet<string>(StringComparer.Ordinal);
-        var importedNamespaces = new HashSet<string>(StringComparer.Ordinal);
-        var importedSchemaNamespaces = new HashSet<string>(StringComparer.Ordinal);
+        CheckImportsNameDistinctNamespaces(module);
 
         foreach (PrologDeclNode d in module.Declarations)
         {
@@ -340,11 +352,11 @@ internal sealed partial class XPathCompiler
                 case ImportDeclNode import:
                     if (!import.IsSchema)
                     {
-                        ImportModule(import, prefixes, importedNamespaces);
+                        ImportModule(import, prefixes);
                         break;
                     }
 
-                    ImportSchema(import, prefixes, seen, importedSchemaNamespaces);
+                    ImportSchema(import, prefixes, seen);
                     break;
 
                 case OptionDeclNode o:
@@ -682,6 +694,12 @@ internal sealed partial class XPathCompiler
             {
                 throw _context.StaticError(ErrorCodes.XQST0034, "The function " + decl.Name + " with " + decl.Parameters.Count + " arguments is also declared by an imported module.", decl);
             }
+        }
+
+        // A constructor function is in effect declared for every user-defined atomic type in scope (XQuery 1.0 §4.15).
+        if (decl.Parameters.Count == 1 && _context.FindImportedType(uri, decl.Name.Local) is XmlZoat.Core.Types.AtomicType { IsAbstract: false })
+        {
+            throw _context.StaticError(ErrorCodes.XQST0034, "The function " + decl.Name + " has the name of the constructor function of an imported type.", decl);
         }
 
         string key = "{" + uri + "}" + decl.Name.Local + "#" + types.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
