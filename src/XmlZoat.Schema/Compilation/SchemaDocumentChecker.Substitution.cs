@@ -100,7 +100,13 @@ internal sealed partial class SchemaDocumentChecker
             }
 
             var seen = new HashSet<ElementDeclaration> { head };
-            var stack = new Stack<ElementDeclaration>(group.Value);
+            // Pushed last first, so that the members come out in the order they were declared: an XSD 1.0 restriction can depend on it.
+            var stack = new Stack<ElementDeclaration>();
+            for (int i = group.Value.Count - 1; i >= 0; i--)
+            {
+                stack.Push(group.Value[i]);
+            }
+
             while (stack.Count > 0)
             {
                 ElementDeclaration member = stack.Pop();
@@ -111,9 +117,9 @@ internal sealed partial class SchemaDocumentChecker
 
                 if (direct.TryGetValue(member, out List<ElementDeclaration>? further))
                 {
-                    foreach (ElementDeclaration next in further)
+                    for (int i = further.Count - 1; i >= 0; i--)
                     {
-                        stack.Push(next);
+                        stack.Push(further[i]);
                     }
                 }
 

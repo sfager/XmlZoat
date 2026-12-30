@@ -39,7 +39,7 @@ public class SuiteTests
     public void XInclude_XInclude10() => Run(RunProfile.XInclude(), "W3C XInclude", "All");
 
     [Test]
-    public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0", minimumPassed: 39365);
+    public void Xsd_Xsd10() => Run(RunProfile.Xsd("xsd10"), "W3C XML Schema", "1.0", minimumPassed: 39369);
 
     [Test]
     public void Xsd_Xsd11() => Run(RunProfile.Xsd("xsd11"), "W3C XML Schema", "1.1", minimumPassed: 41579);
