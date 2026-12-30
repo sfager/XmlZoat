@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21918 | 76 | 76 | 2026-12-30 |
+| QT3 | `XQ10` | 21919 | 75 | 75 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1847,3 +1847,9 @@ Results: QT3 `XQ10` passes 21,917 of 21,994 (+3, `K2-SeqDeepEqualFunc-38`, `-39`
 - **Grammar** (XQuery 1.0 A.1: `ValueExpr ::= ValidateExpr | PathExpr | ExtensionExpr`). `validate` and pragma extension expressions were parsed as path steps, so a `/` or a predicate could follow them, or they could follow a `/`. These are now XPST0003. Parentheses give the old meaning: `(validate { … })/a`.
 
 Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test that passed before failing. The new branches of the parser run only for XQuery, and XPath and XSLT go straight to the path parser as before, so the other suites were not rerun.
+
+## Phase 7, slice 108: constructed elements under construction preserve
+
+- **Type annotation** (XQuery 1.0 §3.7.1.3, §3.7.3.1). An element that a query constructs is now `xs:anyType` under `declare construction preserve`, and `xs:untyped` under `strip`, the default. It was `xs:untyped` in both. XSLT already did this and is unchanged.
+
+Results: QT3 `XQ10` passes 21,919 of 21,994 (+1, `qischema265`), with no test that passed before failing. Only what a query constructs changed, so the other suites were not rerun.

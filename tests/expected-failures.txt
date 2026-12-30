@@ -329,7 +329,6 @@ qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope na
 qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-SchemaImport/qischema041 | The imported namespace is not found (XQST0059)
 qt3/xq10/prod-SchemaImport/qischema083 | The imported namespace is not found (XQST0059)
-qt3/xq10/prod-SchemaImport/qischema265 | A constructed element is an instance of xs:untyped under construction preserve, where false is expected
 qt3/xq10/prod-SchemaImport/qischema90611-err | Expects XPTY0004 for what a function returns against schema-element(z:last) and succeeds; cause not yet examined
 qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
