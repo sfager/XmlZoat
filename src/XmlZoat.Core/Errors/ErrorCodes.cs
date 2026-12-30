@@ -154,6 +154,9 @@ internal static class ErrorCodes
     /// <summary>An attribute node follows other content in a constructed element or document (XQuery 1.0 §3.7.1.3).</summary>
     public static readonly XdmQName XQTY0024 = Err("XQTY0024");
 
+    /// <summary>A namespace-sensitive node is copied under construction preserve without its namespace bindings (XQuery 1.0 §3.7.1.3).</summary>
+    public static readonly XdmQName XQTY0086 = Err("XQTY0086");
+
     /// <summary>A constructed element is named with the prefix or namespace xmlns, or with an xml prefix that is not bound to the XML namespace (XQuery 1.0 §3.7.3.1).</summary>
     public static readonly XdmQName XQDY0096 = Err("XQDY0096");
 
