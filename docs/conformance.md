@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21919 | 75 | 75 | 2026-12-30 |
+| QT3 | `XQ10` | 21930 | 64 | 64 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1878,3 +1878,16 @@ Tests that are not applicable are excluded by a version or status token in the s
 - The validator is not streaming: it works on a whole document in memory, while design.md Section 7 describes a streaming `IXdmEventSink`.
 - The public API validates a string or an `XDocument`, not an `XdmNode` or an `XmlReader`, and has no `ValidationMode`.
 - A validation result carries no line or column.
+
+## Phase 8, slice 110: the base URI of a validated node
+
+The `app-CatalogCheck` tests of QT3 had been listed since the Phase 4 close-out without a cause. There were two.
+
+- **A validated node had no base URI.** `validate`, a source loaded with validation and a validation behind an XSLT result all dropped it, so `resolve-uri($x, base-uri(..))` raised XPTY0004. A validated node now keeps the base URI of its operand, which the Infoset it is validated from carries (XQuery 1.0 §3.13, XDM 1.0 §6.1.5). A validated element takes the base URI of its parent, so its own `xml:base` is resolved once.
+- **The harness served only the documents an environment declares.** These tests read the suite's own files. The QT3 engine now also serves files inside the fetched suite directory, and nothing outside it. The library still opens no file unless a resolver does.
+
+A validated node has no document URI: `fn:doc` returns the operand's document for that URI, not the new one.
+
+**Not changed.** `fn:document-uri` of a constructed `document { }` node returns the static base URI, where it should return nothing, and a copy of a document keeps the document URI of its source. Both predate this slice.
+
+QT3 `XQ10` goes from 21,919 to 21,930 of 21,994. No other suite changes.

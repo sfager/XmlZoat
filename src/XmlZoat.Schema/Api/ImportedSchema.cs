@@ -9,6 +9,7 @@ using XmlZoat.Core.Trees;
 using XmlZoat.Core.Types;
 using XmlZoat.Schema.Components;
 using XmlZoat.Expressions.Compilation;
+using XmlZoat.Expressions.Functions;
 using XmlZoat.Schema.Validation;
 
 namespace XmlZoat;
@@ -138,7 +139,10 @@ internal sealed class ImportedSchema : IImportedSchema
     /// <summary>Validates <paramref name="node"/>, giving its element the type named by <paramref name="type"/> when that is not null.</summary>
     private NodeItem ValidateWith(NodeItem node, NodeItem element, KeyValuePair<string, string>? type)
     {
-        var builder = new TreeBuilder(fragment: false, baseUri: null);
+        // The new node keeps the base URI of the operand, which its Infoset carries (XDM 1.0 §6.1.5), and has no document URI: fn:doc returns the operand's
+        // document for that URI, not this one. An element alone takes the base URI of its parent, so that its own xml:base is resolved once.
+        string? baseUri = node.Parent is { } parent ? StandardFunctions.NodeBaseUri(parent) : node.Tree.DocumentUri;
+        var builder = new TreeBuilder(fragment: false, baseUri: null) { HasNoDocumentUri = true };
         // ID and IDREF constraints are checked for a document node and not for an element on its own; ENTITY values are not checked, as the tree no longer has its DTD (both inferred from the suite, not read from the specification).
         var sink = new ValidatingSink(_set.Compiled, _set.Xsd, builder) { CheckIdentity = node.NodeKind == NodeKind.Document, CheckEntities = false, ByTypeOnly = type is not null };
         IXdmEventSink target = type is { } named ? new XsiTypeSink(sink, named.Key, named.Value) : sink;
@@ -148,7 +152,7 @@ internal sealed class ImportedSchema : IImportedSchema
         }
         else
         {
-            sink.StartDocument(null);
+            sink.StartDocument(baseUri);
             TreeReplay.Replay(node, target, inheritNamespaces: true);
             sink.EndDocument();
         }
@@ -171,7 +175,7 @@ internal sealed class ImportedSchema : IImportedSchema
 
         // An element operand gives a new element with no parent: copy it out of the document the validation built.
         // The attribute that named the type is not part of the result.
-        var fragment = new TreeBuilder(fragment: node.NodeKind != NodeKind.Document, baseUri: null);
+        var fragment = new TreeBuilder(fragment: node.NodeKind != NodeKind.Document, baseUri) { HasNoDocumentUri = true };
         IXdmEventSink copy = type is null ? fragment : new XsiTypeRemover(fragment);
         TreeReplay.Replay(node.NodeKind == NodeKind.Document ? validated : FirstElementChild(validated), copy);
         return NodeItem.Root(fragment.Build());

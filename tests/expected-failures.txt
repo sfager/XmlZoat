@@ -263,17 +263,6 @@ xslt/xslt20/xml-version/xml-version-041 | The XML parser reads XML 1.0 only and 
 xslt/xslt20/xml-version/xml-version-042 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 
 
-qt3/xq10/app-CatalogCheck/Catalog001 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog002 | Raises XPTY0004 (an empty sequence where a value is required); cause not yet examined
-qt3/xq10/app-CatalogCheck/Catalog003 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog004 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog005 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog006 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog008 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog010 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog011 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog012 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/app-CatalogCheck/Catalog013 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/app-Demos/itunes | The result differs from the expected document; cause not yet examined
 qt3/xq10/fn-doc/fn-doc-37 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/fn-element-with-id/fn-element-with-id-1 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)

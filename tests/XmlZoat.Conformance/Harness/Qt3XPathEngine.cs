@@ -459,7 +459,7 @@ public sealed class Qt3XPathEngine : ITestEngine
             context.SchemaProvider = new SchemaSetProvider(_schemas);
             context.BuiltInSchema = ImportedSchema.WithBuiltInTypesOnly;
 
-            var resolver = new CatalogResolver(_documents, _collections);
+            var resolver = new CatalogResolver(_documents, _collections, ConformanceRun.SuiteDirectory("qt3"));
             context.ResourceResolver = resolver;
             context.CollectionResolver = resolver;
             return context;
@@ -533,20 +533,40 @@ public sealed class Qt3XPathEngine : ITestEngine
         }
     }
 
-    /// <summary>Serves the documents and collections a test case's environment declares, and nothing else.</summary>
+    /// <summary>
+    /// Serves the documents and collections a test case's environment declares, and the files of the fetched suite, which the tests over the suite's own
+    /// catalog (app-CatalogCheck) read; nothing else.
+    /// </summary>
     private sealed class CatalogResolver : IResourceResolver, ICollectionResolver
     {
         private readonly Dictionary<string, string> _documents;
         private readonly Dictionary<string, string[]> _collections;
 
-        public CatalogResolver(Dictionary<string, string> documents, Dictionary<string, string[]> collections)
+        private readonly string? _suiteDirectory;
+
+        public CatalogResolver(Dictionary<string, string> documents, Dictionary<string, string[]> collections, string? suiteDirectory)
         {
+            _suiteDirectory = suiteDirectory is null ? null : Path.GetFullPath(suiteDirectory) + Path.DirectorySeparatorChar;
             _documents = documents;
             _collections = collections;
         }
 
-        public Stream? Open(ResourceRequest request) =>
-            _documents.TryGetValue(request.AbsoluteUri, out string? path) && File.Exists(path) ? File.OpenRead(path) : null;
+        public Stream? Open(ResourceRequest request)
+        {
+            string? path = _documents.TryGetValue(request.AbsoluteUri, out string? declared) ? declared : SuiteFile(request.AbsoluteUri);
+            return path is not null && File.Exists(path) ? File.OpenRead(path) : null;
+        }
+
+        private string? SuiteFile(string uri)
+        {
+            if (_suiteDirectory is null || !Uri.TryCreate(uri, UriKind.Absolute, out Uri? parsed) || !parsed.IsFile)
+            {
+                return null;
+            }
+
+            string path = Path.GetFullPath(parsed.LocalPath);
+            return path.StartsWith(_suiteDirectory, StringComparison.OrdinalIgnoreCase) ? path : null;
+        }
 
         public IReadOnlyList<string>? ResolveCollection(string? collectionUri) =>
             _collections.TryGetValue(collectionUri ?? string.Empty, out string[]? members) ? members : null;
