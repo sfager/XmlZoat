@@ -42,7 +42,7 @@ public class XQueryTypeswitchTests
     [TestCase("declare namespace ex = 'urn:ex'; (# ex:p #) { 'y' }", "y")]
     [TestCase("string(validate lax { <a>x</a> })", "x")]
     [TestCase("name(validate lax { <a/> })", "a")]
-    [TestCase("count(validate lax { document { <a/> } }/a)", "1")]
+    [TestCase("count((validate lax { document { <a/> } })/a)", "1")]
     [TestCase("validate lax { <a/> } is validate lax { <a/> }", "false")]
     public void Evaluates(string query, string expected)
     {

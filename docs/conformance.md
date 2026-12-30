@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21917 | 77 | 77 | 2026-12-30 |
+| QT3 | `XQ10` | 21918 | 76 | 76 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1841,3 +1841,9 @@ Results: QT3 `XQ10` passes 21,914 of 21,994 (+1, `cbcl-validated-schema-element-
 - **Harness.** `assert-xml` in the XPath, XQuery and XSLT adapters removes the type annotations from the result before comparing. `assert-deep-eq` and `assert-permutation` use `fn:deep-equal` as it is.
 
 Results: QT3 `XQ10` passes 21,917 of 21,994 (+3, `K2-SeqDeepEqualFunc-38`, `-39` and `-42`); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.
+
+## Phase 7, slice 107: validate and extension expressions are not path steps
+
+- **Grammar** (XQuery 1.0 A.1: `ValueExpr ::= ValidateExpr | PathExpr | ExtensionExpr`). `validate` and pragma extension expressions were parsed as path steps, so a `/` or a predicate could follow them, or they could follow a `/`. These are now XPST0003. Parentheses give the old meaning: `(validate { … })/a`.
+
+Results: QT3 `XQ10` passes 21,918 of 21,994 (+1, `qischema90007`), with no test that passed before failing. The new branches of the parser run only for XQuery, and XPath and XSLT go straight to the path parser as before, so the other suites were not rerun.

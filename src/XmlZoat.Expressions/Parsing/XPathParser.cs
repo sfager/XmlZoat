@@ -570,8 +570,24 @@ internal sealed partial class XPathParser
             _sc.Pos++;
         }
 
-        AstNode operand = ParsePath();
+        AstNode operand = ParseValue();
         return signs == 0 ? operand : At(new UnaryNode(negate, operand), start);
+    }
+
+    /// <summary>
+    /// <c>ValueExpr ::= ValidateExpr | PathExpr | ExtensionExpr</c> (XQuery 1.0 A.1): <c>validate</c> and an extension expression are not steps,
+    /// so no <c>/</c> or predicate can follow either. In XPath there are only paths.
+    /// </summary>
+    private AstNode ParseValue()
+    {
+        _sc.SkipTrivia();
+        int start = _sc.Pos;
+        if (_isXQuery && _sc.Current == '(' && _sc.At(_sc.Pos + 1) == '#')
+        {
+            return ParseExtension(start);
+        }
+
+        return _isXQuery && PeekValidate() ? ParseValidate(start) : ParsePath();
     }
 
     // ---- Paths ----
@@ -677,9 +693,10 @@ internal sealed partial class XPathParser
             return FinishAxisStep(start, AxisKind.Parent, At(new KindTestNode(KindTestKind.AnyKind), start));
         }
 
+        // An extension expression is not a step (see ParseValue).
         if (_isXQuery && c == '(' && _sc.At(_sc.Pos + 1) == '#')
         {
-            return ParseExtension(start);
+            throw _sc.Error("An extension expression cannot be a step of a path.", start);
         }
 
         if ((c >= '0' && c <= '9') || c == '.' || c == '"' || c == '\'' || c == '$' || c == '(')
@@ -692,11 +709,6 @@ internal sealed partial class XPathParser
             _sc.ReadQName("a keyword");
             _sc.SkipTrivia();
             return FinishFilter(start, ParseEnclosedExpression());
-        }
-
-        if (_isXQuery && PeekValidate())
-        {
-            return ParseValidate(start);
         }
 
         if (_isXQuery && c == '<')

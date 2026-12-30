@@ -177,7 +177,7 @@ public class SchemaImportTests
     public void AnImportOfTheDefaultElementNamespace_BindsIt()
     {
         // Arrange
-        const string query = "import schema default element namespace 'urn:t'; validate { <order><qty>5</qty></order> }/qty + 1";
+        const string query = "import schema default element namespace 'urn:t'; (validate { <order><qty>5</qty></order> })/qty + 1";
 
         // Act
         string result = Run(query);
