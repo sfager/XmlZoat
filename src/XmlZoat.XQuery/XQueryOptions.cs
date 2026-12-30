@@ -62,7 +62,7 @@ public sealed class XQueryOptions
     /// <summary>
     /// The schemas an <c>import schema</c> declaration can import (XQuery 1.0 §4.10): one that names a namespace the set has components in takes it,
     /// and a location hint is not read. With none, a schema import is a static error (XQST0009), and one that names a namespace no set serves is XQST0059.
-    /// <c>validate</c> assesses a node against the imported sets.
+    /// <c>validate</c> assesses a node against the imported sets and then the others, so it needs no import; a type name of a schema does.
     /// </summary>
     public IList<SchemaSet> Schemas { get; } = new List<SchemaSet>();
 

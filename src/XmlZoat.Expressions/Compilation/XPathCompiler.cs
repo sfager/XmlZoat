@@ -224,7 +224,7 @@ internal sealed partial class XPathCompiler
             case ExtensionNode ex:
                 return CompileExtension(ex);
             case ValidateNode va:
-                return new ValidateExpression(Compile(va.Operand), va.Strict, _context.ImportedSchemas, _context.BuiltInSchema);
+                return new ValidateExpression(Compile(va.Operand), va.Strict, SchemasToValidateAgainst(), _context.BuiltInSchema);
             case FlworNode fw:
                 return CompileFlwor(fw);
             case ForNode fo:
@@ -745,6 +745,28 @@ internal sealed partial class XPathCompiler
 
         // A `treat as` that the static type already guarantees is a no-op.
         return operand.StaticType.IsSubtypeOf(type) ? operand : new TreatExpression(operand, type);
+    }
+
+    /// <summary>
+    /// The imported schemas, in the order of the imports, then the others the host supplied: the in-scope declarations <c>validate</c> uses may be
+    /// augmented by the implementation (XQuery 1.0 Appendix C.1). Type names still need an <c>import schema</c>. A prolog's imports precede every
+    /// expression of its module, so the list is complete here.
+    /// </summary>
+    private IReadOnlyList<IImportedSchema> SchemasToValidateAgainst()
+    {
+        var schemas = new List<IImportedSchema>(_context.ImportedSchemas);
+        if (_context.SchemaProvider is { } provider)
+        {
+            foreach (IImportedSchema supplied in provider.Supplied)
+            {
+                if (!schemas.Contains(supplied))
+                {
+                    schemas.Add(supplied);
+                }
+            }
+        }
+
+        return schemas;
     }
 
     private ConstructionSettings? _constructionSettings;
