@@ -415,9 +415,95 @@ xinclude/xinclude10/Elliotte-Rusty-Harold/harold-88 | The test fetches a documen
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-89 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 xinclude/xinclude10/Elliotte-Rusty-Harold/harold-90 | The test fetches a document from www.cafeconleche.org; the suite run allows only the suite directory (design.md Section 6: no network access by default)
 
-# xsd: the W3C XML Schema processor is built in Phase 7 (docs/design.md Section 15); narrow these wildcards as its slices land. Tests the processor passes may still match them; SuiteTests keeps a floor on the pass count so a regression does not hide here.
-xsd/xsd10/* | Phase 7: the remaining wrong verdicts and "not implemented" results of the XSD suite, listed per test in the slice 71 triage and later slice sections of docs/conformance.md
-xsd/xsd11/* | Phase 7: the remaining wrong verdicts and "not implemented" results of the XSD suite, listed per test in the slice 71 triage and later slice sections of docs/conformance.md
-
-# xsd, slice 2 (schema documents of simple types): the wrong verdicts that remain.
+# xsd: the W3C XML Schema suite. Every remaining failure is listed by exact id, so a regression fails CI (docs/conformance.md, slice 98).
+xsd/xsd10/MS-Attribute2006-07-15/attP031/attP031.i | A prohibited attribute with a fixed value, which the suite calls valid in XSD 1.0, is reported as undeclared
+xsd/xsd10/MS-DataTypes2006-07-15/anyURI_a001_1336/anyURI_a001_1336 | No XSD 1.0 lexical check of anyURI: the Core caster accepts every string as XSD 1.1 does
 xsd/xsd10/MS-DataTypes2006-07-15/anyURI_a003_1338/anyURI_a003_1338 | XSD 1.0 rejects an anyURI that starts or ends with a colon; the Core caster accepts every string as XSD 1.1 does (F&O 1.0 §17.1.1 leaves anyURI checking implementation-defined)
+xsd/xsd10/MS-DataTypes2006-07-15/anyURI_b004_1354/anyURI_b004_1354 | No XSD 1.0 lexical check of anyURI: the Core caster accepts every string as XSD 1.1 does
+xsd/xsd10/MS-DataTypes2006-07-15/anyURI_b006_1356/anyURI_b006_1356 | No XSD 1.0 lexical check of anyURI: the Core caster accepts every string as XSD 1.1 does
+xsd/xsd10/MS-Group2006-07-15/groupH021v/groupH021v | XSD 1.0 structural restriction rules are only partly modelled, so the schema is accepted (docs/conformance.md, slices 76 and 79)
+xsd/xsd10/MS-IdentityConstraint2006-07-15/idB005/idB005 | A repeated id across a redefining and a redefined document is not checked (docs/conformance.md, slice 79)
+xsd/xsd10/MS-Particles2006-07-15/particlesZ001/particlesZ001 | The XSD 1.0 check of a restriction (rcase-Recurse) refuses a schema the suite calls valid (docs/conformance.md, slice 76)
+xsd/xsd10/MS-Particles2006-07-15/particlesZ023/particlesZ023 | XSD 1.0 structural restriction rules are only partly modelled, so the schema is accepted (docs/conformance.md, slices 76 and 79)
+xsd/xsd10/MS-Particles2006-07-15/particlesZ024/particlesZ024 | XSD 1.0 structural restriction rules are only partly modelled, so the schema is accepted (docs/conformance.md, slices 76 and 79)
+xsd/xsd10/MS-Particles2006-07-15/particlesZ028/particlesZ028 | XSD 1.0 structural restriction rules are only partly modelled, so the schema is accepted (docs/conformance.md, slices 76 and 79)
+xsd/xsd10/MS-Regex2006-07-15/reS17/reS17.v | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reS38/reS38.v | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reS51/reS51.i | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reT17/reT17.i | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reT38/reT38.i | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reT51/reT51.v | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reU6/reU6.i | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/MS-Regex2006-07-15/reZ004v/reZ004v.v | Non-Latin digits in a category escape: XSD 1.0 cites an older Unicode version than the runtime has (inferred, not confirmed)
+xsd/xsd10/XmlVersions/xv001/xv001.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv001/xv001.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv002/xv002.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv002/xv002.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv003/xv003.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv003/xv003.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv004/xv004.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv004/xv004.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv005/xv005.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv005/xv005.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv005/xv005.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv005/xv005.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv006/xv006.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv006/xv006.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv006/xv006.n03.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv006/xv006.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv006/xv006.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv007/xv007.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv007/xv007.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv007/xv007.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv007/xv007.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv008/xv008.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv008/xv008.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv008/xv008.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv008/xv008.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.n03.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.v02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/XmlVersions/xv009/xv009.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd10/anyAttribute/s3_10_6ii01/s3_10_6v01s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
+xsd/xsd10/anyAttribute/s3_10_6ii02/s3_10_6v02s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
+xsd/xsd10/anyAttribute/s3_10_6ii04/s3_10_6v04s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
+xsd/xsd10/wildcard/s3_10_1ii08/s3_10_1ii08s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
+xsd/xsd10/wildcard/s3_10_1ii09/s3_10_1ii09s | The schema uses notQName or notNamespace, which are XSD 1.1, and the test group carries no version token, so XSD 1.0 rejects it
+xsd/xsd11/MS-Attribute2006-07-15/attP029/attP029.v | The test has no expected outcome for XSD 1.1
+xsd/xsd11/MS-Attribute2006-07-15/attP031/attP031.i | The test has no expected outcome for XSD 1.1
+xsd/xsd11/MS-Particles2006-07-15/particlesK006/particlesK006 | A particle restriction the suite calls invalid is accepted (docs/conformance.md, slice 98)
+xsd/xsd11/MS-Particles2006-07-15/particlesZ033_g/particlesZ033_g | A particle restriction the suite calls invalid is accepted (docs/conformance.md, slice 98)
+xsd/xsd11/XmlVersions/xv001/xv001.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv001/xv001.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv002/xv002.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv002/xv002.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv003/xv003.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv003/xv003.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv004/xv004.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv004/xv004.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv005/xv005.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv005/xv005.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv005/xv005.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv005/xv005.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv006/xv006.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv006/xv006.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv006/xv006.n03.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv006/xv006.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv006/xv006.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv007/xv007.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv007/xv007.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv007/xv007.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv007/xv007.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv008/xv008.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv008/xv008.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv008/xv008.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv008/xv008.xsd | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.n01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.n02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.n03.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.v01.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.v02.xml | XML 1.1 documents are not read until Phase 10
+xsd/xsd11/XmlVersions/xv009/xv009.xsd | XML 1.1 documents are not read until Phase 10
+

@@ -68,7 +68,8 @@ internal sealed class XsdRegex
     /// </summary>
     public static XsdRegex GetSchema(string pattern, bool xsd11)
     {
-        string key = "\u0001schema\0" + pattern;
+        // The two versions translate differently, so each has its own entry.
+        string key = (xsd11 ? "\u0001schema11\0" : "\u0001schema10\0") + pattern;
         if (Cache.TryGetValue(key, out XsdRegex? cached))
         {
             return cached;
@@ -528,6 +529,12 @@ internal sealed class XsdRegex
             string name = _p.Substring(_pos + 1, close - _pos - 1);
             _pos = close + 1;
             CodePointSet? set = name.StartsWith("Is", StringComparison.Ordinal) ? UnicodeClasses.Block(name.Substring(2)) : UnicodeClasses.Category(name);
+            // XSD 1.1 accepts a block name it does not know and lets it match any character (inferred from msData reK88; Datatypes appendix G was not read).
+            if (set is null && _schema && StrictRangeHyphens && name.Length > 2 && name.StartsWith("Is", StringComparison.Ordinal))
+            {
+                return CodePointSet.Universe();
+            }
+
             return set ?? throw Error("'" + name + "' is not a Unicode category or block name");
         }
 

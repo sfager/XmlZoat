@@ -10,8 +10,8 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | QT3 | `XQ10` | 21879 | 115 | 115 | 2026-12-29 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
-| W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-27 |
-| W3C XML Schema | 1.1 | 41547 | 67 | 67 | 2026-12-27 |
+| W3C XML Schema | 1.0 | 39355 | 55 | 55 | 2026-12-29 |
+| W3C XML Schema | 1.1 | 41579 | 35 | 35 | 2026-12-29 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
 | W3C XML Conformance | 1.0, 1.1 | – | – | – | Not run yet |
 
@@ -669,7 +669,7 @@ Run: XSD 1.0 has 39,410 applicable tests and 2,325 not applicable; XSD 1.1 has 4
 | --- | --- |
 | UPA compares particles, not iterations | `(e+){2,}` is accepted, as the suite's `ctZ006` expects. |
 | A complex content extension with no content of its own takes the base type's content type, including simple content | Matches `complex023`, `particlesZ031` and §3.4.2. |
-| `length` with `minLength` or `maxLength` in one XSD 1.0 derivation step is an error, unless the facet repeats the base type's own value | `IDREFS_length006` and `NMTOKENS_length006` expect it valid (slice 36 makes them pass; see that section). |
+| `length` with `minLength` or `maxLength` in one derivation step is an error in XSD 1.0 and 1.1 (slice 98), unless the facet repeats the base type's own value | `IDREFS_length006` and `NMTOKENS_length006` expect it valid (slice 36 makes them pass; see that section). |
 
 **Known wrong verdicts.** About 120 in XSD 1.0 and 210 in XSD 1.1, all covered by the wildcard lines. The largest group, about 80 tests, is `MS-Regex`: the XSD pattern dialect differs from the F&O one (`^` and `$` are literals, no back-references, no reluctant quantifiers) and `XsdRegex` has no XSD mode yet. The rest are restriction and derivation checks (slice 4b), identity constraints, and ID and `xsi:` edge cases.
 
@@ -1114,7 +1114,7 @@ Three syntax and validation checks the `MS-ComplexType` tests showed were missin
 
 **Result.** XSD 1.0: 39,300 of 39,410 pass (was 39,289). XSD 1.1: 41,349 of 41,614 (was 41,345). Wrong verdicts: 51 in XSD 1.0 (was 62) and 147 in XSD 1.1 (was 151). No test that passed before fails now. The floors in `SuiteTests` are now 39,298 and 41,347. Measured on net8.0 only.
 
-**Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
+**(Corrected in slice 98: XSD 1.1 has the same constraint as 1.0, and these tests now pass.)** **Known suite quirk, not fixed.** About 24 XSD 1.1 tests named `*_length006` and `*_length007` (for example `string_length006_5`) put `length` beside `minLength` or `maxLength` in one step with consistent values. The suite lists them without a version and expects the XSD 1.0 error, but XSD 1.1 allows the combination, so the XSD 1.1 run keeps them as wrong verdicts. The same holds for the XSD 1.0-only `notQName` cases in slice 32.
 
 ## Phase 7, slice 41: the content of an attribute group reference, and one ID attribute per element in XSD 1.0
 
@@ -1524,7 +1524,7 @@ This slice changes no code. It lists every XSD result that is not a pass after s
 
 | Cause | Tests | Why it stays |
 | --- | --- | --- |
-| `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | XSD 1.1 allows it. The suite has no version on these and expects the XSD 1.0 error (slice 40). |
+| `length` beside `minLength` or `maxLength` in one step (30) | `*_length006_*` and `*_length007_*` of `string`, `normalizedString`, `token`, `language`, `Name`, `NCName`, `ID`, `IDREF`, `IDREFS`, `NMTOKEN`, `NMTOKENS`, `QName`, `NOTATION`, `anyURI`, `hexBinary` and `base64Binary` | (Corrected in slice 98: XSD 1.1 does not allow it; these pass now.) |
 | An `xs:all` restricted to a `sequence` (1) | `particlesK006` | The suite has no version and expects the XSD 1.0 error. XSD 1.1 compares what the two types accept, and they accept it; XSD 1.0 gives the expected error since slice 79. |
 | Large occurrence bounds and a wildcard overlap (1) | `particlesZ033_g` | Probably a suite quirk: the schema has an element and a wildcard that overlap, which XSD 1.1 allows, and the suite has no version. Not confirmed. |
 | Regular expressions (2) | `reK88`, `reK88.v` | The suite expects XSD 1.0 to reject `\p{IsaA0-a9}` and XSD 1.1 to accept it (an unknown Unicode block name); the regex translation rejects it in both, and the suite has no version here. |
@@ -1764,3 +1764,13 @@ Results: XSLT 2.0 passes 6,046 of 6,298 (+14), XSLT 1.0 1,900 (+1); QT3, XSD and
 - **Not done.** import-schema-177 (two schemas of one namespace with different import precedence). The typed value of a defaulted QName or NOTATION attribute is read in the namespaces of the element, not of the schema, so it can be missing or wrong.
 
 Results: XSLT 2.0 passes 6,055 of 6,298 (+9) and QT3 XQ10 21,879 (+2, cbcl-default-attribute-1 and cbcl-fixed-attribute-1); XSLT 1.0, QT3 XP20, XSD and XInclude are unchanged, and no test that passed before fails. `tests/expected-failures.txt` lost 11 entries.
+
+## Phase 7, slice 98: length facets and unknown block names in XSD 1.1, and exact XSD expectations
+
+- **`length` with `minLength` or `maxLength`.** The constraint (Datatypes §4.3.1.4) was checked only under XSD 1.0, because slices 36 and 40 took XSD 1.1 to allow the combination. The XSD 1.1 text is the same as the 1.0 text, so it now applies to both, which fixes the 30 `*_length006` and `*_length007` tests. A schema that compiled before can now be refused, also by `xsl:import-schema` and `import schema`.
+- **Unknown block names.** XSD 1.1 accepts `\p{IsSomething}` for a block it does not know, and it matches any character (reK88). `\p{Is}` stays an error. Inferred from the test; appendix G was not read. XPath regular expressions are unchanged.
+- **The pattern cache is keyed by version.** A pattern compiled under one version was reused under the other, although the two translate hyphens differently.
+- **Exact expected failures.** The two `xsd/*` wildcards are gone. Every XSD failure is listed by id with its reason, and the pass floors are 39,355 and 41,579. Run on net8.0 and net48 with the same entries.
+- **Still failing.** XSD 1.0: XML 1.1 documents (Phase 10), eight regular-expression tests with non-Latin digits, the five `notQName`/`notNamespace` schemas whose test groups carry no version, four `anyURI` tests, the structural restriction tests (`groupH021v`, `particlesZ001`, `Z023`, `Z024`, `Z028`), `idB005` and `attP031`. XSD 1.1: XML 1.1 documents, `particlesK006`, `particlesZ033_g` and two tests with no expected outcome.
+
+Results: XSD 1.1 passes 41,579 of 41,614 (+32); XSD 1.0, QT3, XSLT and XInclude are unchanged, and no test that passed before fails.
