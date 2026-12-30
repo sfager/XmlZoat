@@ -752,7 +752,7 @@ internal sealed partial class XPathCompiler
     /// augmented by the implementation (XQuery 1.0 Appendix C.1). Type names still need an <c>import schema</c>. A prolog's imports precede every
     /// expression of its module, so the list is complete here.
     /// </summary>
-    private IReadOnlyList<IImportedSchema> SchemasToValidateAgainst()
+    private List<IImportedSchema> SchemasToValidateAgainst()
     {
         var schemas = new List<IImportedSchema>(_context.ImportedSchemas);
         if (_context.SchemaProvider is { } provider)
