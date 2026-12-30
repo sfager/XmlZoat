@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21908 | 86 | 86 | 2026-12-30 |
+| QT3 | `XQ10` | 21913 | 81 | 81 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1816,3 +1816,11 @@ Results: QT3 `XQ10` passes 21,905 of 21,994 (+1, `cbcl-cast-derived-001`); XSD, 
 - **XQST0034** (§4.15). A function of one parameter declared with the name of an imported atomic type is now an error, because a constructor function is in effect declared for the type.
 
 Results: QT3 `XQ10` passes 21,908 of 21,994 (+3), with no test that passed before failing. Only the XQuery prolog compiler changed, so the other suites were not rerun.
+
+## Phase 7, slice 104: validate lax with xsi:type
+
+- **`xsi:type` on an element with no declaration** (XQuery 1.0 §3.13). `validate lax` returned an unvalidated copy. It now validates the element by the type `xsi:type` names, raising XQDY0027 if the name does not resolve or the content does not conform. The built-in types are in scope with no `import schema`. With several imported schemas each is tried.
+- **Deviation: `cbcl-validateexpr-9`** expects XQDY0027 for an element with no declaration and no `xsi:type` that has a child which does not conform to its declaration. Such an element is not strictly assessed, so its validity is notKnown whatever its children are (XML Schema 1.0 Part 1 §3.3.5; 1.1 Part 1 §3.3.5.1), and under lax validation XQuery 1.0 §3.13 returns a notKnown element. The invalid child still converts to a node, typed xs:anyType (XDM 1.0 §3.3.1.1). XmlZoat raises no error.
+- **Not done.** XQuery 1.0 §3.13 also requires the declared children and attributes of such an element to be assessed, which would give them their types. XmlZoat still copies it unvalidated. The validator's lax wildcard treats an invalid descendant as a failure of the whole document, so assessing through it as it stands would raise XQDY0027 for `-9`. XSLT's `validation="lax"` is unchanged.
+
+Results: QT3 `XQ10` passes 21,913 of 21,994 (+5); XSD, XSLT, QT3 `XP20` and XInclude are unchanged, and no test that passed before fails.

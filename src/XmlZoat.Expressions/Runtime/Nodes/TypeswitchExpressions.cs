@@ -106,17 +106,19 @@ internal sealed class TypeswitchExpression : Expression
 }
 
 /// <summary>
-/// <c>validate</c> (XQuery 1.0 §3.14). There is no schema yet, so strict validation always fails for an element
-/// (no top-level declaration, XQDY0084) and lax validation returns a copy of the node unchanged.
+/// <c>validate</c> (XQuery 1.0 §3.13). An element with a top-level declaration in an imported schema is validated against it. Without one,
+/// strict validation raises XQDY0084; lax validation assesses an element that has <c>xsi:type</c> by that type, and copies any other.
 /// </summary>
 internal sealed class ValidateExpression : Expression
 {
     private readonly Expression _operand;
     private readonly bool _strict;
     private readonly IReadOnlyList<IImportedSchema> _schemas;
+    private readonly IImportedSchema? _builtInTypes;
 
-    public ValidateExpression(Expression operand, bool strict, IReadOnlyList<IImportedSchema> schemas)
+    public ValidateExpression(Expression operand, bool strict, IReadOnlyList<IImportedSchema> schemas, IImportedSchema? builtInTypes)
     {
+        _builtInTypes = builtInTypes;
         _operand = operand;
         _strict = strict;
         _schemas = schemas;
@@ -172,6 +174,11 @@ internal sealed class ValidateExpression : Expression
             throw ErrorCodes.CreateException(ErrorCodes.XQDY0084, "There is no top-level element declaration to validate against in the imported schemas.");
         }
 
+        if (ValidateByXsiType(node) is { } byType)
+        {
+            return byType;
+        }
+
         var builder = new TreeBuilder(fragment: true, null);
         TreeReplay.Replay(node, builder);
         return NodeItem.Root(builder.Build());
@@ -179,4 +186,31 @@ internal sealed class ValidateExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context) =>
         EvaluateItem(context) is { } item ? SequenceIterator.Of(item) : SequenceIterator.Empty;
+
+    /// <summary>
+    /// The node validated by the type its <c>xsi:type</c> names (XQuery 1.0 §3.13), or null if it has none. Each imported schema is tried, as
+    /// the type may be in any of them; with no import, the built-in types are still in scope. If none accepts it, the first failure is raised.
+    /// </summary>
+    private NodeItem? ValidateByXsiType(NodeItem node)
+    {
+        XmlZoatException? failure = null;
+        int count = _schemas.Count > 0 ? _schemas.Count : _builtInTypes is null ? 0 : 1;
+        for (int i = 0; i < count; i++)
+        {
+            IImportedSchema schema = _schemas.Count > 0 ? _schemas[i] : _builtInTypes!;
+            try
+            {
+                if (schema.ValidateByXsiType(node) is { } validated)
+                {
+                    return validated;
+                }
+            }
+            catch (XmlZoatException e) when (e.ErrorCode.LocalName == "XQDY0027")
+            {
+                failure ??= e;
+            }
+        }
+
+        return failure is null ? null : throw failure;
+    }
 }
