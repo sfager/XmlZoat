@@ -51,14 +51,40 @@ public class XsltImportSchemaTests
         Assert.That(ErrorOf(style, options), Is.EqualTo("XPST0051"));
     }
 
-    private static XsltOptions TwoModules()
+    [Test]
+    public void ADeclarationLeftUnused_IsStillChecked()
+    {
+        // Arrange
+        var options = TwoModules("<xsl:import-schema namespace='urn:t' schema-location='low.xsd'><xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'/></xsl:import-schema>");
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema namespace='urn:t' schema-location='high.xsd'/>", "x");
+
+        // Act and Assert
+        Assert.That(ErrorOf(style, options), Is.EqualTo("XTSE0215"));
+    }
+
+    [Test]
+    public void DeclarationsWithOnlyALocation_AreBothUsed()
+    {
+        // Arrange
+        var options = TwoModules("<xsl:import-schema schema-location='other.xsd'/>");
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema schema-location='high.xsd'/>", "<xsl:value-of xmlns:o='urn:o' select=\"'5' castable as t:Size and 'x' castable as o:Name\"/>");
+
+        // Act
+        string result = Run(style, options);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    private static XsltOptions TwoModules(string low = "<xsl:import-schema namespace='urn:t' schema-location='low.xsd'/>")
     {
         const string Open = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'>";
         var resolver = new MapResolver();
         var main = new Uri(Path.Combine(Path.GetTempPath(), "xzprecedence", "main.xsl"));
         string At(string name) => new Uri(main, name).AbsoluteUri;
         resolver.Documents[At("low.xsl")] = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
-            + "<xsl:import-schema namespace='urn:t' schema-location='low.xsd'/></xsl:stylesheet>";
+            + low + "</xsl:stylesheet>";
+        resolver.Documents[At("other.xsd")] = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:o'><xs:simpleType name='Name'><xs:restriction base='xs:string'/></xs:simpleType></xs:schema>";
         resolver.Documents[At("high.xsd")] = Open
             + "<xs:simpleType name='Size'><xs:restriction base='xs:integer'><xs:maxInclusive value='9'/></xs:restriction></xs:simpleType></xs:schema>";
         resolver.Documents[At("low.xsd")] = Open

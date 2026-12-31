@@ -1962,6 +1962,8 @@ Every `xsl:import-schema` declaration was imported, so two modules naming one na
 
 **Behaviour change.** A component that only a declaration of lower precedence supplies is no longer in scope.
 
+**Narrower than the rule.** A declaration with only `schema-location` is used whatever its precedence. By the rule it specifies no namespace, but a document with a target namespace is accepted from it, so grouping such declarations would discard schemas of different namespaces.
+
 **Results.** XSLT 2.0 goes from 6,055 to 6,056 of 6,298 (`import-schema-177`).
 
 **Not fixed.** `xsl:import-schema` takes its `schema-location` as a file path, so an `http:` location reaches the resolver as a wrong `file:` URI.
