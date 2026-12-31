@@ -1988,9 +1988,11 @@ The library ran XPath 2.0 inside XQuery and XSLT, but had no public API for it: 
 | --- | --- |
 | Schemas | All components of every `SchemaSet` in `XPathOptions.Schemas` are in scope (XPath 2.0 §2.1.1); XPath has no import. |
 | Typed input | The expression does not validate anything. `SchemaSet.Validate` gives a typed document that can be the context item. |
-| Identity of types | Validate with the `SchemaSet` instance that is in the options. Types of another instance compiled from the same documents are different types to `instance of` on a typed value, although `element(*, T)` matched them by name in testing. |
+| Identity of types | Validate with the `SchemaSet` instance that is in the options. See "Known defect" below. |
 | Predeclared prefixes | `xml`, `xs`, `xsi`, `fn`, `local` and `err` (implementation-defined, XPath 2.0 Appendix C). |
 | Variables | Every declared variable needs a value before `Evaluate`, whether or not the run would read it; a missing one is XPDY0002. |
+
+**Known defect, in the engine and older than this slice.** If a document is validated with one `SchemaSet` and queried with another compiled from the same documents, `data(.) instance of` a user-defined atomic type and `schema-element()` answer false. `element(*, T)`, `element(n, T)`, `schema-attribute()` and `instance of` a built-in type answer true. XPath and XQuery behave alike. XPath 2.0 §2.2.5 asks only that the definitions be equivalent, so the two false answers are wrong. Not fixed here.
 
 **Deviations from design.md Section 12.** As for XQuery, there is no `XmlProcessor` facade, so `XPathExecutable.Compile` stands alone, without the `XPathLevel` argument: XPath 1.0 stays on `XPathExpression`. There is no default function namespace, default collation or typed variable declaration in the options yet.
 
