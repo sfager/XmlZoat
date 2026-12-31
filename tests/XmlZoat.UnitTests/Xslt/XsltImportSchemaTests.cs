@@ -106,6 +106,18 @@ public class XsltImportSchemaTests
         Assert.That(ErrorOf(style, options), Is.EqualTo("XTSE0220"));
     }
 
+    [Test]
+    public void ARemoteDocumentThatIsNotWellFormed_IsXtse0220()
+    {
+        // Arrange
+        var resolver = new MapResolver();
+        resolver.Documents["http://example.org/bad.xsd"] = "<html><body>not found";
+        string style = Style("<xsl:import-schema namespace='urn:t' schema-location='http://example.org/bad.xsd'/>", "x");
+
+        // Act and Assert
+        Assert.That(ErrorOf(style, new XsltOptions { Resolver = resolver }), Is.EqualTo("XTSE0220"));
+    }
+
     private static XsltOptions TwoModules(string low = "<xsl:import-schema namespace='urn:t' schema-location='low.xsd'/>")
     {
         const string Open = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'>";

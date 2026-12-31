@@ -8,8 +8,9 @@ public sealed class XsltOptions
     public string? BaseUri { get; set; }
 
     /// <summary>
-    /// Loads the modules a stylesheet includes or imports, and the documents it reads. Nothing is read from the file
-    /// system or the network unless a resolver is given (design.md Section 6).
+    /// Loads the modules a stylesheet includes or imports, the documents it reads and the schema documents <c>xsl:import-schema</c> names, with those they
+    /// include and import. It is asked for an absolute URI of whatever scheme the location has. Nothing is read from the file system or the network unless
+    /// a resolver is given (design.md Section 6).
     /// </summary>
     public IResourceResolver? Resolver { get; set; }
 
