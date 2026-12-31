@@ -46,6 +46,7 @@ public class SuppliedSchemaTests
     }
 
     [TestCase("validate lax { <r xmlns:a='urn:a' xsi:type='a:box'><a:n>x</a:n></r> }", "XQDY0027")]
+    [TestCase("validate lax { <a:w><r xsi:type='a:box'><a:n>7</a:n></r></a:w>/r }", "XQDY0027")]
     [TestCase("validate { <a:n>x</a:n> }", "XQDY0027")]
     [TestCase("<a:n>7</a:n> instance of schema-element(a:other)", "XPST0008")]
     [TestCase("<a:n>7</a:n> instance of element(*, a:other)", "XPST0008")]

@@ -7,7 +7,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21940 | 54 | 54 | 2026-12-30 |
+| QT3 | `XQ10` | 21946 | 48 | 48 | 2026-12-30 |
 | XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
@@ -1943,3 +1943,15 @@ Slice 113 let `validate` use a supplied schema without an import, while `schema-
 **Behaviour change.** With schemas supplied and no import, a query that named their types or declarations raised XPST0008 and now runs. A query that declares a function with the name of a supplied atomic type's constructor now raises XQST0034.
 
 No conformance result changes.
+
+## Phase 8, slice 116: in-scope namespaces of nested direct constructors
+
+A direct constructor written in the content of another inherited every binding of its parent, including bindings the parent has only for its own names. Such an element is a child, not a copy (XQuery 1.0 §3.7.1.3), so `inherit` does not apply to it: it has the bindings that `xmlns` attributes of the enclosing direct constructors make and those its own names need (§3.7.4). The other bindings are now undeclared on it. An element in an enclosed expression (`<a>{ <b/> }</a>`) is a copy and inherits as before.
+
+**Behaviour change.** `in-scope-prefixes`, the namespace axis and QName resolution on such a child no longer see the parent's prefixes. A prefixed child of an unprefixed element whose namespace comes from the default element namespace declaration, not from `xmlns`, is serialized with `xmlns=""`. To keep a prefix in scope on a child, for a QName in its content or `xsi:type`, declare it with an `xmlns` attribute on an enclosing constructor.
+
+Validation failed on an undeclared prefix, which `copy-namespaces no-inherit` could already produce. The validated tree now keeps the undeclaration, but the validator works on an `XDocument`, which cannot undeclare a prefix below the validated element: QName values and `xsi:type` on a descendant still resolve against the ancestor's prefix, and a defaulted attribute may be named with it.
+
+**Results.** QT3 `XQ10` goes from 21,940 to 21,946 of 21,994: `qischema083`, `K2-InScopePrefixesFunc-25`, `cbcl-directconelem-001`, `-002`, `K2-NameTest-30`, `-31`. The last five were recorded at Phase 4 as statically known namespaces being put in scope; nested inheritance was the cause. `K2-InScopePrefixesFunc-18`, `K2-DirectConOther-66`, `K2-NameTest-21` and `-23` still fail under that entry and were not examined.
+
+**Not fixed.** A constructor in an enclosed expression is built straight into its parent, so under `copy-namespaces no-inherit` it still inherits the parent's bindings.

@@ -280,8 +280,7 @@ qt3/xq10/fn-generate-id/generate-id-022 | XQuery 3.0 function; XQuery 1.0 has no
 qt3/xq10/fn-generate-id/generate-id-023 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
 qt3/xq10/fn-id/fn-id-25 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/fn-idref/fn-idref-32 | fn:idref finds both nodes, but a validated tree names an element by a prefix bound to its namespace, not the one written (the source document does not keep it)
-qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-25 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/fn-in-scope-prefixes/K2-InScopePrefixesFunc-18 | In-scope namespaces differ from the expected result; cause not re-examined since slice 116 showed that nested constructors, not the static context, caused the related failures
 qt3/xq10/fn-subsequence/fn-subsequence-mix-args-025 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-CombinedErrorCodes/XPTY0019_3 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/misc-XMLEdition/line-ending-Q002 | Known gap, see the Phase 4 close-out in docs/conformance.md
@@ -295,21 +294,16 @@ qt3/xq10/prod-CompAttrConstructor/cbcl-constr-compattr-006 | Known gap, see the 
 qt3/xq10/prod-CompAttrConstructor/comp-attr-bad-name-6 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-CompTextConstructor/Constr-text-count-1 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-DirAttributeList/K2-DirectConElemAttr-76 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-001 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-DirElemConstructor/cbcl-directconelem-002 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
 qt3/xq10/prod-DirElemContent.whitespace/Constr-ws-genenclexpr-2* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
 qt3/xq10/prod-DirElemContent/K2-DirectConElemContent-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
-qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
+qt3/xq10/prod-DirectConstructor/K2-DirectConOther-66 | In-scope namespaces differ from the expected result; cause not re-examined since slice 116 showed that nested constructors, not the static context, caused the related failures
 qt3/xq10/prod-FunctionDecl/K-FunctionProlog-12a | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-GroupByClause/group-012 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-Literal/K2-Literals-18 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-Literal/K2-Literals-28* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
 qt3/xq10/prod-Literal/K2-Literals-39* | Depends on the line endings of the checked-out catalog: fails with CRLF (Windows autocrlf), passes with LF
-qt3/xq10/prod-NameTest/K2-NameTest-21 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-23 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-30 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-NameTest/K2-NameTest-31 | Constructed elements get the in-scope namespaces of the static context, which the tests do not expect; see docs/conformance.md
-qt3/xq10/prod-SchemaImport/qischema083 | The schemas import and validate; a nested constructed element then has its parent's prefix in scope (not(in-scope-prefixes($result/*) = "one")), as it does without validate; the rule has not been checked against the specification
+qt3/xq10/prod-NameTest/K2-NameTest-21 | In-scope namespaces differ from the expected result; cause not re-examined since slice 116 showed that nested constructors, not the static context, caused the related failures
+qt3/xq10/prod-NameTest/K2-NameTest-23 | In-scope namespaces differ from the expected result; cause not re-examined since slice 116 showed that nested constructors, not the static context, caused the related failures
 qt3/xq10/prod-StepExpr/K2-Steps-35 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/prod-TreatExpr/treat-as-26 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have
 qt3/xq10/prod-TreatExpr/treat-as-27 | Uses an XQuery 3.0 feature that XQuery 1.0 does not have

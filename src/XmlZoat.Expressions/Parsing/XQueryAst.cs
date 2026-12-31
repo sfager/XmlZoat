@@ -268,6 +268,9 @@ internal sealed class ConstructorNode : AstNode
 
     public ConstructorKind Kind { get; }
 
+    /// <summary>Whether this is a direct constructor written in the content of another, not one in an enclosed expression (XQuery 1.0 §3.7.1.3).</summary>
+    public bool IsNestedDirect { get; set; }
+
     /// <summary>The name written in the query, for element and attribute constructors.</summary>
     public LexicalName? Name { get; init; }
 

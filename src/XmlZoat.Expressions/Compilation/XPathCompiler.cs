@@ -769,7 +769,7 @@ internal sealed partial class XPathCompiler
             {
                 case ConstructorKind.Element:
                     CheckDuplicateAttributes(n);
-                    return new ElementConstructorExpression(CompileName(n, isAttribute: false), NamespacesOf(n), CompileParts(n), settings);
+                    return new ElementConstructorExpression(CompileName(n, isAttribute: false), NamespacesOf(n), CompileParts(n), settings) { IsNestedDirect = n.IsNestedDirect };
                 case ConstructorKind.Attribute:
                     return new AttributeConstructorExpression(CompileName(n, isAttribute: true), CompileParts(n), settings);
                 case ConstructorKind.Text:

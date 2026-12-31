@@ -98,6 +98,14 @@ internal sealed class ValidatingSink : IXdmEventSink
     public void Namespace(string prefix, string uri)
     {
         XElement element = OpenElement();
+        if (uri.Length == 0 && prefix.Length > 0)
+        {
+            // A binding replayed from an ancestor of the validated element is already here.
+            element.Attribute(XNamespace.Xmlns + prefix)?.Remove();
+            element.AddAnnotation(new UndeclaredPrefix(prefix));
+            return;
+        }
+
         element.SetAttributeValue(prefix.Length == 0 ? XNamespace.None + "xmlns" : XNamespace.Xmlns + prefix, uri);
     }
 
