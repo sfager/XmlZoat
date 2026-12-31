@@ -65,3 +65,27 @@ XmlZoat.XPath.XPathResultType.Boolean = 2 -> XmlZoat.XPath.XPathResultType
 XmlZoat.XPath.XPathResultType.NodeSet = 3 -> XmlZoat.XPath.XPathResultType
 XmlZoat.XPath.XPathResultType.Number = 0 -> XmlZoat.XPath.XPathResultType
 XmlZoat.XPath.XPathResultType.String = 1 -> XmlZoat.XPath.XPathResultType
+XmlZoat.XPath.XPathEvaluator
+XmlZoat.XPath.XPathEvaluator.Evaluate(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> XmlZoat.XdmValue!
+XmlZoat.XPath.XPathEvaluator.WithContextItem(XmlZoat.XdmItem! item) -> XmlZoat.XPath.XPathEvaluator!
+XmlZoat.XPath.XPathEvaluator.WithVariable(XmlZoat.XdmQName! name, XmlZoat.XdmValue! value) -> XmlZoat.XPath.XPathEvaluator!
+XmlZoat.XPath.XPathExecutable
+XmlZoat.XPath.XPathExecutable.CreateEvaluator() -> XmlZoat.XPath.XPathEvaluator!
+XmlZoat.XPath.XPathExecutable.Expression.get -> string!
+XmlZoat.XPath.XPathOptions
+XmlZoat.XPath.XPathOptions.BaseUri.get -> string?
+XmlZoat.XPath.XPathOptions.BaseUri.set -> void
+XmlZoat.XPath.XPathOptions.CollectionResolver.get -> XmlZoat.ICollectionResolver?
+XmlZoat.XPath.XPathOptions.CollectionResolver.set -> void
+XmlZoat.XPath.XPathOptions.DefaultElementNamespace.get -> string!
+XmlZoat.XPath.XPathOptions.DefaultElementNamespace.set -> void
+XmlZoat.XPath.XPathOptions.Namespaces.get -> System.Collections.Generic.IDictionary<string!, string!>!
+XmlZoat.XPath.XPathOptions.Resolver.get -> XmlZoat.IResourceResolver?
+XmlZoat.XPath.XPathOptions.Resolver.set -> void
+XmlZoat.XPath.XPathOptions.Schemas.get -> System.Collections.Generic.IList<XmlZoat.SchemaSet!>!
+XmlZoat.XPath.XPathOptions.Variables.get -> System.Collections.Generic.IList<XmlZoat.XdmQName!>!
+XmlZoat.XPath.XPathOptions.XInclude.get -> XmlZoat.XIncludeOptions?
+XmlZoat.XPath.XPathOptions.XInclude.set -> void
+XmlZoat.XPath.XPathOptions.XPathOptions() -> void
+override XmlZoat.XPath.XPathExecutable.ToString() -> string!
+static XmlZoat.XPath.XPathExecutable.Compile(string! xpath, XmlZoat.XPath.XPathOptions? options = null) -> XmlZoat.XPath.XPathExecutable!

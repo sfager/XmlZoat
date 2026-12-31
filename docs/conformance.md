@@ -1977,3 +1977,21 @@ Every `xsl:import-schema` declaration was imported, so two modules naming one na
 - **Deviation, `strip-space-009`.** It expects whitespace in a mixed-content element to be kept because an ancestor's type has an XSD 1.1 assertion that the stripping would break. Neither XSLT 2.0 §4.4 nor XSLT 3.0 states such a rule, so `xsl:strip-space` strips it.
 
 **Results.** XSLT 2.0 6,056 to 6,057 of 6,298; XSLT 1.0 1,900 to 1,901 of 1,928; QT3 `XQ10` 21,946 to 21,947 of 21,994.
+
+## Phase 8, slice 120: the public XPath 2.0 API
+
+The library ran XPath 2.0 inside XQuery and XSLT, but had no public API for it: `XPathExpression` and `XPathNavigator` are XPath 1.0 only. `XmlZoat.XPath` now also has `XPathExecutable.Compile(xpath, XPathOptions?)`, which returns an immutable executable, and `CreateEvaluator()`, which returns a single-threaded `XPathEvaluator` with `WithContextItem`, `WithVariable` and `Evaluate` (an `XdmValue`).
+
+`XPathOptions` holds the base URI, namespaces, the default element namespace, the variables the host will supply, the schemas, the resource and collection resolvers, and XInclude options.
+
+| Where | Behaviour |
+| --- | --- |
+| Schemas | All components of every `SchemaSet` in `XPathOptions.Schemas` are in scope (XPath 2.0 §2.1.1); XPath has no import. |
+| Typed input | The expression does not validate anything. `SchemaSet.Validate` gives a typed document that can be the context item. |
+| Identity of types | Validate with the `SchemaSet` instance that is in the options. Types of another instance compiled from the same documents are different types to `instance of` on a typed value, although `element(*, T)` matched them by name in testing. |
+| Predeclared prefixes | `xml`, `xs`, `xsi`, `fn`, `local` and `err` (implementation-defined, XPath 2.0 Appendix C). |
+| Variables | Every declared variable needs a value before `Evaluate`, whether or not the run would read it; a missing one is XPDY0002. |
+
+**Deviations from design.md Section 12.** As for XQuery, there is no `XmlProcessor` facade, so `XPathExecutable.Compile` stands alone, without the `XPathLevel` argument: XPath 1.0 stays on `XPathExpression`. There is no default function namespace, default collation or typed variable declaration in the options yet.
+
+**Results.** No conformance result changes; the suite drivers do not use the public API. The tests are in `XPathApiTests`.
