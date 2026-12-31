@@ -1270,7 +1270,9 @@ internal sealed partial class XPathParser
                     }
 
                     FlushContentText(text, ref protectedText, parts, textStart);
-                    parts.Add(ParseDirectConstructor());
+                    ConstructorNode child = ParseDirectConstructor();
+                    child.IsNestedDirect = true;
+                    parts.Add(child);
                     textStart = _sc.Pos;
                     break;
                 case '{':

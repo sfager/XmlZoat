@@ -49,7 +49,10 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     private const byte DocumentKind = 1;
     private readonly List<string> _prefixes = new();
     private readonly List<string> _uris = new();
+    private readonly List<bool> _fromNames = new();
     private int[] _marks = new int[16];
+    private int[] _directRoots = new int[16];
+    private readonly List<string> _hiding = new();
     private int _elements;
     private readonly List<byte> _kinds = new();
     private int _nodeDepth;
@@ -184,14 +187,14 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
             // A document node used as content stands for its children.
             _suppressedDocuments++;
             _kinds.Add(DocumentKind);
-            _startTagOpen = false;
+            CloseStartTag();
             return;
         }
 
         Produced = true;
         _nodeDepth++;
         _kinds.Add(DocumentKind);
-        _startTagOpen = false;
+        CloseStartTag();
         _inner.StartDocument(baseUri);
     }
 
@@ -213,12 +216,15 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void StartElement(int nameCode, string prefix, int typeCode)
     {
+        CloseStartTag();
         Produced = true;
         if (_elements == _marks.Length)
         {
             Array.Resize(ref _marks, _elements * 2);
+            Array.Resize(ref _directRoots, _elements * 2);
         }
 
+        _directRoots[_elements] = _prefixes.Count;
         _marks[_elements++] = _prefixes.Count;
         _kinds.Add(ElementKind);
         _nodeDepth++;
@@ -226,6 +232,47 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         _elementUri = NamePool.Shared.GetNamespaceUri(nameCode);
         _startTagOpen = true;
         EnsureElementBinding(prefix, NamePool.Shared.GetNamespaceUri(nameCode));
+    }
+
+    /// <summary>
+    /// Says that the element just started is a direct constructor written in the content of another, so it is a child and not a copy
+    /// (XQuery 1.0 §3.7.1.3). It has the bindings that namespace declaration attributes of the enclosing direct constructors make, but not those they
+    /// have only for their own names (§3.7.4), so these are undeclared when its start tag closes, unless its names use them.
+    /// </summary>
+    /// <param name="prefix">The prefix of the element's name.</param>
+    public void AdoptedByDirectParent(string prefix)
+    {
+        int level = _elements - 1;
+        int root = _directRoots[level - 1];
+        _directRoots[level] = root;
+        for (int i = root; i < _marks[level]; i++)
+        {
+            if (_fromNames[i] && _prefixes[i] != prefix && !_hiding.Contains(_prefixes[i]))
+            {
+                _hiding.Add(_prefixes[i]);
+            }
+        }
+    }
+
+    private void CloseStartTag()
+    {
+        _startTagOpen = false;
+        if (_hiding.Count == 0)
+        {
+            return;
+        }
+
+        foreach (string prefix in _hiding)
+        {
+            // The binding in force must still be an ancestor's, made for a name: a declaration here or in between stands.
+            int i = _prefixes.LastIndexOf(prefix);
+            if (i < _marks[_elements - 1] && _fromNames[i] && _uris[i].Length > 0)
+            {
+                Declare(prefix, string.Empty);
+            }
+        }
+
+        _hiding.Clear();
     }
 
     /// <summary>Binds a namespace the way a copy of a node does: dropped unless copy-namespaces preserves them.</summary>
@@ -282,18 +329,20 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         Produced = true;
         string uri = NamePool.Shared.GetNamespaceUri(nameCode);
         string usedPrefix = standalone ? prefix : AttributePrefix(prefix, uri);
+        _hiding.Remove(usedPrefix);
         _inner.Attribute(nameCode, usedPrefix, value, _strip ? TypeCodes.UntypedAtomic : typeCode);
     }
 
     /// <inheritdoc />
     public void EndElement()
     {
-        _startTagOpen = false;
+        CloseStartTag();
         _kinds.RemoveAt(_kinds.Count - 1);
         _nodeDepth--;
         int mark = _marks[--_elements];
         _prefixes.RemoveRange(mark, _prefixes.Count - mark);
         _uris.RemoveRange(mark, _uris.Count - mark);
+        _fromNames.RemoveRange(mark, _fromNames.Count - mark);
         _inner.EndElement();
     }
 
@@ -306,7 +355,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         }
 
         Produced = true;
-        _startTagOpen = false;
+        CloseStartTag();
         _inner.Text(text);
     }
 
@@ -314,7 +363,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     public void Comment(string text)
     {
         Produced = true;
-        _startTagOpen = false;
+        CloseStartTag();
         _inner.Comment(text);
     }
 
@@ -322,7 +371,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     public void ProcessingInstruction(string target, string data)
     {
         Produced = true;
-        _startTagOpen = false;
+        CloseStartTag();
         _inner.ProcessingInstruction(target, data);
     }
 
@@ -538,11 +587,12 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         }
     }
 
-    private void Declare(string prefix, string uri)
+    private void Declare(string prefix, string uri, bool fromName = false)
     {
         _inner.Namespace(prefix, uri);
         _prefixes.Add(prefix);
         _uris.Add(uri);
+        _fromNames.Add(fromName);
     }
 
     /// <summary>The namespace bound to <paramref name="prefix"/> in the constructed tree, or null.</summary>
@@ -569,7 +619,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         string? bound = Lookup(prefix);
         if (bound is null ? uri.Length != 0 : !string.Equals(bound, uri, StringComparison.Ordinal))
         {
-            Declare(prefix, uri);
+            Declare(prefix, uri, fromName: true);
         }
     }
 
@@ -596,7 +646,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
 
             if (bound is null)
             {
-                Declare(prefix, uri);
+                Declare(prefix, uri, fromName: true);
                 return prefix;
             }
         }
@@ -615,7 +665,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
             generated = "ns" + (++_generated).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         while (Lookup(generated) is not null);
-        Declare(generated, uri);
+        Declare(generated, uri, fromName: true);
         return generated;
     }
 }
@@ -921,6 +971,9 @@ internal sealed class ElementConstructorExpression : ConstructorExpression
         _content = content;
     }
 
+    /// <summary>Whether it is written in the content of a direct constructor, so that it is a child and not a copy.</summary>
+    public bool IsNestedDirect { get; init; }
+
     public override Expression[] Children
     {
         get
@@ -949,6 +1002,11 @@ internal sealed class ElementConstructorExpression : ConstructorExpression
         // A newly built element is xs:untyped when construction mode is strip and xs:anyType when it is preserve (XQuery 1.0 §4.6, §3.7.1.3, §3.7.3.1). In XSLT
         // the same holds for validation, and the sink, which knows the mode the instruction set, writes xs:untyped under strip (XSLT 2.0 §19.2.1.1).
         sink.StartElement(nameCode, prefix, Settings.XsltAttributes || !Settings.Strip ? TypeCodes.AnyType : TypeCodes.Untyped);
+        if (IsNestedDirect)
+        {
+            sink.AdoptedByDirectParent(prefix);
+        }
+
         foreach (KeyValuePair<string, string> ns in _namespaces)
         {
             sink.DeclareNamespace(ns.Key, ns.Value);

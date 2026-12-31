@@ -58,6 +58,15 @@ internal sealed class DefaultedValue
 }
 
 /// <summary>
+/// A prefix an element undeclares. An <see cref="XElement"/> cannot hold <c>xmlns:p=""</c>, which the data model allows, so the validating sink
+/// notes it on the element and the annotated tree undeclares it again.
+/// </summary>
+internal sealed class UndeclaredPrefix(string prefix)
+{
+    public string Prefix { get; } = prefix;
+}
+
+/// <summary>
 /// Builds the tree of a validated document with the type annotations the validator assigned. An element carries the code of its type
 /// (xs:anyType when the validator did not assess it), an attribute the code of its simple type (xs:untypedAtomic when it was not assessed),
 /// and an element with <c>xsi:nil</c> true is nilled. The type codes come from the schema's own registry, which the tree keeps.
@@ -192,6 +201,11 @@ internal static class AnnotatedTree
             {
                 builder.Namespace(a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName, a.Value);
             }
+        }
+
+        foreach (UndeclaredPrefix undeclared in element.Annotations<UndeclaredPrefix>())
+        {
+            builder.Namespace(undeclared.Prefix, string.Empty);
         }
 
         // A supplied attribute in a namespace the element does not bind needs a declaration, which goes before the attributes.
