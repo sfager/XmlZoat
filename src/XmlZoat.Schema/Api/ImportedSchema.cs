@@ -384,7 +384,7 @@ internal sealed class ImportedSchema : IImportedSchema
 /// <summary>The type annotation of a node of a validated tree, or null when its code is not one the schema's registry can resolve.</summary>
 internal static class NodeTypes
 {
-    public static SchemaType? Of(NodeItem node, CompiledSchema schema)
+    public static SchemaType? Of(NodeItem node)
     {
         int code = node.TypeCode;
         if (code < 0)
@@ -397,7 +397,8 @@ internal static class NodeTypes
             return BuiltInTypes.Get(code);
         }
 
-        return ReferenceEquals(node.Tree.Types, schema.TypeCodes.Registry) ? node.Tree.Types!.Get(code) : null;
+        // A validated tree names the types of the schema that validated it in its registry, which need not be the one in scope.
+        return node.Tree.Types?.Get(code);
     }
 }
 
@@ -425,8 +426,8 @@ internal sealed class SchemaElementTest : ISchemaNodeTest
             : own.ComplexType is { } complex ? _schema.TypeCodes.For(complex)
             : own.SimpleType is { } simple ? _schema.TypeCodes.For(simple)
             : null;
-        SchemaType? actual = NodeTypes.Of(node, _schema);
-        if (own is null || declared is null || actual is null || !actual.IsSameOrDerivedFrom(declared))
+        SchemaType? actual = NodeTypes.Of(node);
+        if (own is null || declared is null || actual is null || !actual.IsDerivedFromEquivalent(declared))
         {
             return false;
         }
@@ -454,8 +455,8 @@ internal sealed class SchemaAttributeTest : ISchemaNodeTest
             return false;
         }
 
-        SchemaType? actual = NodeTypes.Of(node, _schema);
-        return actual is not null && actual.IsSameOrDerivedFrom(_schema.TypeCodes.For(_declaration.Type));
+        SchemaType? actual = NodeTypes.Of(node);
+        return actual is not null && actual.IsDerivedFromEquivalent(_schema.TypeCodes.For(_declaration.Type));
     }
 }
 

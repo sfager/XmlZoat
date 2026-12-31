@@ -51,7 +51,7 @@ internal sealed class AtomicItemType : ItemType
 
     public override bool IsAtomic => true;
 
-    public override bool Matches(Item item) => item is AtomicValue v && v.Type.IsSameOrDerivedFrom(Type);
+    public override bool Matches(Item item) => item is AtomicValue v && v.Type.IsDerivedFromEquivalent(Type);
 
     public override bool IsSubtypeOf(ItemType other) => other switch
     {
@@ -163,25 +163,8 @@ internal sealed class NodeItemType : ItemType
             return false;
         }
 
-        if (actual.IsSameOrDerivedFrom(_type!))
-        {
-            return true;
-        }
-
-        // The tree and the stylesheet may have compiled the same schema separately (a source validated by the harness, a stylesheet that imports it by
-        // location): their types are then different objects with the same names, and a type is matched by its name (validation-0201; inferred from the suite).
-        if (_type!.NameCode >= 0)
-        {
-            for (SchemaType? t = actual; t is not null; t = t.BaseType)
-            {
-                if (t.NameCode == _type.NameCode)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        // A tree validated against another compilation of the schema has its own type objects (XPath 2.0 §2.2.5).
+        return actual.IsDerivedFromEquivalent(_type!);
     }
 
     private bool DocumentMatches(NodeItem document)

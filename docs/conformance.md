@@ -1988,12 +1988,22 @@ The library ran XPath 2.0 inside XQuery and XSLT, but had no public API for it: 
 | --- | --- |
 | Schemas | All components of every `SchemaSet` in `XPathOptions.Schemas` are in scope (XPath 2.0 §2.1.1); XPath has no import. |
 | Typed input | The expression does not validate anything. `SchemaSet.Validate` gives a typed document that can be the context item. |
-| Identity of types | Validate with the `SchemaSet` instance that is in the options. See "Known defect" below. |
+| Identity of types | The document may be validated with another `SchemaSet` instance than the one in the options, if its definitions are equivalent (slice 121). |
 | Predeclared prefixes | `xml`, `xs`, `xsi`, `fn`, `local` and `err` (implementation-defined, XPath 2.0 Appendix C). |
 | Variables | Every declared variable needs a value before `Evaluate`, whether or not the run would read it; a missing one is XPDY0002. |
 
-**Known defect, in the engine and older than this slice.** If a document is validated with one `SchemaSet` and queried with another compiled from the same documents, `data(.) instance of` a user-defined atomic type and `schema-element()` answer false. `element(*, T)`, `element(n, T)`, `schema-attribute()` and `instance of` a built-in type answer true. XPath and XQuery behave alike. XPath 2.0 §2.2.5 asks only that the definitions be equivalent, so the two false answers are wrong. Not fixed here.
+**Fixed in slice 121.** A document validated with one `SchemaSet` and queried with another compiled from the same documents failed some type tests.
 
 **Deviations from design.md Section 12.** As for XQuery, there is no `XmlProcessor` facade, so `XPathExecutable.Compile` stands alone, without the `XPathLevel` argument: XPath 1.0 stays on `XPathExpression`. There is no default function namespace, default collation or typed variable declaration in the options yet.
 
 **Results.** No conformance result changes; the suite drivers do not use the public API. The tests are in `XPathApiTests`.
+
+## Phase 8, slice 121: types of a separately compiled schema
+
+Each compilation of a schema has its own type objects, and several type tests compared objects. Where the document was validated by one compilation and the expression compiled against another, these answered false or raised XPTY0004: `instance of` a user-defined atomic type, a function argument or variable declared with one, `schema-element()`, and `schema-attribute()` with a user-defined type. XPath 2.0 §2.2.5 asks only that the two definitions be equivalent. XPath, XQuery and XSLT share the code.
+
+A user-defined type is now matched by its name, as `element(*, T)` already was. An anonymous type is matched by the global element or attribute declaration that has it.
+
+Definitions that share a name and are not equivalent break the constraint of §2.2.5, whose result the specification leaves undefined; XmlZoat matches them.
+
+**Results.** No conformance result changes. The tests are in `SeparatelyCompiledSchemaTests`.

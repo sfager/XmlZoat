@@ -18,8 +18,12 @@ namespace XmlZoat.Schema.Components;
 internal sealed class SchemaTypeCodes
 {
     private readonly object _gate = new();
+    private readonly CompiledSchema _schema;
+    private Dictionary<object, string>? _owners;
     private readonly Dictionary<SimpleTypeDefinition, SchemaType> _simple = new();
     private readonly Dictionary<ComplexTypeDefinition, SchemaType> _complex = new();
+
+    public SchemaTypeCodes(CompiledSchema schema) => _schema = schema;
 
     /// <summary>The version of XML Schema whose rules the facets of a user-defined atomic type are checked with when a value is cast to it.</summary>
     public XsdVersion Version { get; set; } = XsdVersion.Xsd11;
@@ -89,6 +93,7 @@ internal sealed class SchemaTypeCodes
                 break;
         }
 
+        created.DeclarationKey = OwnerOf(definition);
         _simple.Add(definition, created);
         return created;
     }
@@ -118,9 +123,13 @@ internal sealed class SchemaTypeCodes
             _ => ComplexContent.Mixed,
         };
         SchemaType created = Registry.Register(code => new ComplexSchemaType(code, nameCode, baseType, content));
+        created.DeclarationKey = OwnerOf(definition);
         _complex.Add(definition, created);
         return created;
     }
+
+    private string? OwnerOf(object definition) =>
+        (_owners ??= _schema.AnonymousTypeOwners()).TryGetValue(definition, out string? key) ? key : null;
 
     /// <summary>The facets of a user-defined atomic type, checked on the lexical form of the value being cast to it.</summary>
     private sealed class FacetRestriction : IAtomicRestriction
