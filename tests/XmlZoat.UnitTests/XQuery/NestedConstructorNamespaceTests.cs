@@ -41,6 +41,7 @@ public class NestedConstructorNamespaceTests
     }
 
     [TestCase("<p:a><q:b/></p:a>", "<p:a xmlns:p=\"urn:p\"><q:b xmlns:q=\"urn:q\"/></p:a>")]
+    [TestCase("declare default element namespace 'urn:x'; <a><p:b/></a>", "<a xmlns=\"urn:x\"><p:b xmlns:p=\"urn:p\" xmlns=\"\"/></a>")]
     public void TheSerializedResult_HasNoPrefixUndeclaration(string query, string expected)
     {
         // Act
