@@ -76,6 +76,36 @@ public class XsltImportSchemaTests
         Assert.That(result, Is.EqualTo("true"));
     }
 
+    [TestCase("http://example.org/s/main.xsd")]
+    [TestCase("main.xsd")]
+    public void ALocationThatIsNotAFile_IsReadThroughTheResolver(string location)
+    {
+        // Arrange
+        var resolver = new MapResolver();
+        resolver.Documents["http://example.org/s/main.xsd"] = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'><xs:include schemaLocation='part.xsd'/></xs:schema>";
+        resolver.Documents["http://example.org/s/part.xsd"] = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'><xs:simpleType name='Part'><xs:restriction base='xs:integer'/></xs:simpleType></xs:schema>";
+        var options = new XsltOptions { Resolver = resolver, BaseUri = "http://example.org/s/main.xsl" };
+        options.Schemas.Add(SchemaSet.Parse(SchemaText.Replace("urn:t", "urn:other")));
+        string style = Style("<xsl:import-schema namespace='urn:t' schema-location='" + location + "'/>", "<xsl:value-of select=\"'5' castable as t:Part\"/>");
+
+        // Act
+        string result = Run(style, options);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void ALocationTheResolverCannotOpen_IsXtse0220()
+    {
+        // Arrange
+        var options = new XsltOptions { Resolver = new MapResolver() };
+        string style = Style("<xsl:import-schema namespace='urn:t' schema-location='http://example.org/missing.xsd'/>", "x");
+
+        // Act and Assert
+        Assert.That(ErrorOf(style, options), Is.EqualTo("XTSE0220"));
+    }
+
     private static XsltOptions TwoModules(string low = "<xsl:import-schema namespace='urn:t' schema-location='low.xsd'/>")
     {
         const string Open = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'>";

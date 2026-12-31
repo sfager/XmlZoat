@@ -121,7 +121,9 @@ internal sealed partial class XsltCompiler
 
             // A host set compiled from the document the declaration names is that schema, so the types of nodes it validated are the ones the stylesheet sees;
             // failing that the namespace picks the host sets, and last the document is compiled.
-            found = absolute is not null && _hostSchemas is not null ? _hostSchemas.ImportFromLocation(LocalPathOf(absolute)) : Array.Empty<IImportedSchema>();
+            // A URI of another scheme than file: is no path: the resolver is given it as it is.
+            bool notAFile = absolute is not null && Uri.TryCreate(absolute, UriKind.Absolute, out Uri? uri) && !uri.IsFile;
+            found = absolute is not null && !notAFile && _hostSchemas is not null ? _hostSchemas.ImportFromLocation(LocalPathOf(absolute)) : Array.Empty<IImportedSchema>();
             if (found.Count == 0 && _hostSchemas is not null && (ns is not null || location is null))
             {
                 found = _hostSchemas.Import(ns?.Trim() ?? string.Empty, Array.Empty<string>(), declaration.BaseUri);
@@ -132,7 +134,10 @@ internal sealed partial class XsltCompiler
                 string documentLocation = absolute!;
                 if (!_schemasByLocation.TryGetValue(documentLocation, out IImportedSchema? loaded))
                 {
-                    loaded = Wrap(() => SchemaSet.Compile(new[] { LocalPathOf(documentLocation) }, _resolver, SchemaVersion.Xsd11));
+                    loaded = notAFile
+                        ? Wrap(() => SchemaSet.CompileFromUris(new[] { documentLocation }, _resolver)
+                            ?? throw XsltErrors.Error("XTSE0220", "No schema could be read from '" + documentLocation + "'."))
+                        : Wrap(() => SchemaSet.Compile(new[] { LocalPathOf(documentLocation) }, _resolver, SchemaVersion.Xsd11));
                     _schemasByLocation[documentLocation] = loaded;
                 }
 

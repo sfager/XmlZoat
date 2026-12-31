@@ -1966,6 +1966,6 @@ Every `xsl:import-schema` declaration was imported, so two modules naming one na
 
 **Results.** XSLT 2.0 goes from 6,055 to 6,056 of 6,298 (`import-schema-177`).
 
-**Not fixed.** `xsl:import-schema` takes its `schema-location` as a file path, so an `http:` location reaches the resolver as a wrong `file:` URI.
+**Fixed in slice 119.** `xsl:import-schema` took its `schema-location` as a file path, so an `http:` location reached the resolver as a wrong `file:` URI. A location that is not a `file:` URI is now given to the resolver as it is, and its relative `xs:include` and `xs:import` locations resolve against it. No conformance result changes.
 
 **Schema-aware tests still failing** (those that depend on a schema feature): XSLT `import-schema-137` and `validation-0201` (deviations recorded above), `validation-0214`, `-0215` (XSLT 3.0 `item-separator`), `match-287` (XPath 3.0 syntax), `type-functions-0401` (whitespace, recorded above), `strip-space-008`, `-009` (cause not examined); QT3 `XQ10` `cbcl-validateexpr-9` (recorded deviation), `fn-idref-32`, `app-Demos/itunes`.
