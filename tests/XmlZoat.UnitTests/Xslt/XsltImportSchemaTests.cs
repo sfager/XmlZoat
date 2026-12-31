@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using XmlZoat.Xslt;
 
 namespace XmlZoat.UnitTests.Xslt;
@@ -21,6 +24,82 @@ public class XsltImportSchemaTests
 
     private static string ErrorOf(string stylesheet, XsltOptions? options = null) =>
         Assert.Catch<XmlZoatException>(() => Run(stylesheet, options))!.ErrorCode.LocalName;
+
+    [TestCase("'50' castable as t:Size", "false")]
+    [TestCase("'5' castable as t:Size", "true")]
+    public void TwoImportsOfOneNamespace_UseTheOneOfHigherPrecedence(string select, string expected)
+    {
+        // Arrange
+        var options = TwoModules();
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema namespace='urn:t' schema-location='high.xsd'/>", "<xsl:value-of select=\"" + select + "\"/>");
+
+        // Act
+        string result = Run(style, options);
+
+        // Assert
+        Assert.That(result, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AComponentOfADeclarationOfLowerPrecedence_IsNotInScope()
+    {
+        // Arrange
+        var options = TwoModules();
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema namespace='urn:t' schema-location='high.xsd'/>", "<xsl:value-of select=\"'x' castable as t:OnlyLow\"/>");
+
+        // Act and Assert
+        Assert.That(ErrorOf(style, options), Is.EqualTo("XPST0051"));
+    }
+
+    [Test]
+    public void ADeclarationLeftUnused_IsStillChecked()
+    {
+        // Arrange
+        var options = TwoModules("<xsl:import-schema namespace='urn:t' schema-location='low.xsd'><xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'/></xsl:import-schema>");
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema namespace='urn:t' schema-location='high.xsd'/>", "x");
+
+        // Act and Assert
+        Assert.That(ErrorOf(style, options), Is.EqualTo("XTSE0215"));
+    }
+
+    [Test]
+    public void DeclarationsWithOnlyALocation_AreBothUsed()
+    {
+        // Arrange
+        var options = TwoModules("<xsl:import-schema schema-location='other.xsd'/>");
+        string style = Style("<xsl:import href='low.xsl'/><xsl:import-schema schema-location='high.xsd'/>", "<xsl:value-of xmlns:o='urn:o' select=\"'5' castable as t:Size and 'x' castable as o:Name\"/>");
+
+        // Act
+        string result = Run(style, options);
+
+        // Assert
+        Assert.That(result, Is.EqualTo("true"));
+    }
+
+    private static XsltOptions TwoModules(string low = "<xsl:import-schema namespace='urn:t' schema-location='low.xsd'/>")
+    {
+        const string Open = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:t'>";
+        var resolver = new MapResolver();
+        var main = new Uri(Path.Combine(Path.GetTempPath(), "xzprecedence", "main.xsl"));
+        string At(string name) => new Uri(main, name).AbsoluteUri;
+        resolver.Documents[At("low.xsl")] = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+            + low + "</xsl:stylesheet>";
+        resolver.Documents[At("other.xsd")] = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:o'><xs:simpleType name='Name'><xs:restriction base='xs:string'/></xs:simpleType></xs:schema>";
+        resolver.Documents[At("high.xsd")] = Open
+            + "<xs:simpleType name='Size'><xs:restriction base='xs:integer'><xs:maxInclusive value='9'/></xs:restriction></xs:simpleType></xs:schema>";
+        resolver.Documents[At("low.xsd")] = Open
+            + "<xs:simpleType name='Size'><xs:restriction base='xs:integer'><xs:maxInclusive value='99'/></xs:restriction></xs:simpleType>"
+            + "<xs:simpleType name='OnlyLow'><xs:restriction base='xs:string'/></xs:simpleType></xs:schema>";
+        return new XsltOptions { Resolver = resolver, BaseUri = main.AbsoluteUri };
+    }
+
+    private sealed class MapResolver : IResourceResolver
+    {
+        public Dictionary<string, string> Documents { get; } = new();
+
+        public Stream? Open(ResourceRequest request) =>
+            Documents.TryGetValue(request.AbsoluteUri, out string? text) ? new MemoryStream(Encoding.UTF8.GetBytes(text)) : null;
+    }
 
     [Test]
     public void AnInlineSchema_PutsItsTypesInScope()

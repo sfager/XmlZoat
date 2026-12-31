@@ -8,7 +8,7 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
 | QT3 | `XQ10` | 21946 | 48 | 48 | 2026-12-30 |
-| XSLT test suite | XSLT 2.0 | 6055 | 243 | 243 | 2026-12-29 |
+| XSLT test suite | XSLT 2.0 | 6056 | 242 | 242 | 2026-12-31 |
 | XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
 | W3C XML Schema | 1.1 | 41579 | 35 | 35 | 2026-12-29 |
@@ -1955,3 +1955,17 @@ Validation failed on an undeclared prefix, which `copy-namespaces no-inherit` co
 **Results.** QT3 `XQ10` goes from 21,940 to 21,946 of 21,994: `qischema083`, `K2-InScopePrefixesFunc-25`, `cbcl-directconelem-001`, `-002`, `K2-NameTest-30`, `-31`. The last five were recorded at Phase 4 as statically known namespaces being put in scope; nested inheritance was the cause. `K2-InScopePrefixesFunc-18`, `K2-DirectConOther-66`, `K2-NameTest-21` and `-23` still fail under that entry and were not examined.
 
 **Not fixed.** A constructor in an enclosed expression is built straight into its parent, so under `copy-namespaces no-inherit` it still inherits the parent's bindings.
+
+## Phase 8, slice 117: import precedence of `xsl:import-schema`
+
+Every `xsl:import-schema` declaration was imported, so two modules naming one namespace put both schemas in scope. "If two xsl:import-schema declarations specify the same namespace, or if both specify no namespace, then only the one with highest import precedence is used" (XSLT 2.0 §3.14), and all of those at that precedence. The namespace a declaration specifies is its `namespace` attribute, or else the target namespace of its `xs:schema` child.
+
+**Behaviour change.** A component that only a declaration of lower precedence supplies is no longer in scope.
+
+**Narrower than the rule.** A declaration with only `schema-location` is used whatever its precedence. By the rule it specifies no namespace, but a document with a target namespace is accepted from it, so grouping such declarations would discard schemas of different namespaces.
+
+**Results.** XSLT 2.0 goes from 6,055 to 6,056 of 6,298 (`import-schema-177`).
+
+**Not fixed.** `xsl:import-schema` takes its `schema-location` as a file path, so an `http:` location reaches the resolver as a wrong `file:` URI.
+
+**Schema-aware tests still failing** (those that depend on a schema feature): XSLT `import-schema-137` and `validation-0201` (deviations recorded above), `validation-0214`, `-0215` (XSLT 3.0 `item-separator`), `match-287` (XPath 3.0 syntax), `type-functions-0401` (whitespace, recorded above), `strip-space-008`, `-009` (cause not examined); QT3 `XQ10` `cbcl-validateexpr-9` (recorded deviation), `fn-idref-32`, `app-Demos/itunes`.

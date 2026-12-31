@@ -147,7 +147,6 @@ xslt/xslt20/id/id-036 | Known gap, see the Phase 5 close-out in docs/conformance
 xslt/xslt20/id/id-041 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/id/id-043 | The test invokes the stylesheet with a combination of initial template, mode and source the driver does not set up; see docs/conformance.md.
 xslt/xslt20/import-schema/import-schema-137 | Expects XTTE1510 from the outer element, which the reference processor finds while it builds the content in order; an element is validated here when it is complete, so the inner element's own XTTE1512 comes first (see docs/conformance.md, Phase 7 slice 93)
-xslt/xslt20/import-schema/import-schema-177 | Needs schema-typed behaviour that is not built yet (schema location hints, typed values of lists, xsl:validate, the error codes of validation); xsl:import-schema, schema types in expressions, typed sources, input-type-annotations and validation of constructed nodes work (Phase 7 slices 88 to 97), the rest is Phases 7 and 8
 xslt/xslt20/import/import-1201 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/include/include-0101 | The XML parser does not process DTD declarations or external entities; see docs/conformance.md.
 xslt/xslt20/lre/lre-028 | Known gap, see the Phase 5 close-out in docs/conformance.md
