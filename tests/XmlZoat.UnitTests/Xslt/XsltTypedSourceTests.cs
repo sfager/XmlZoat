@@ -27,6 +27,30 @@ public class XsltTypedSourceTests
         return result.Document!;
     }
 
+    [TestCase("s", "1")]
+    [TestCase("c", "1")]
+    [TestCase("m", "0")]
+    public void StripSpace_LeavesTheWhitespaceOfSimpleContent(string element, string expected)
+    {
+        // Arrange
+        SchemaSet set = SchemaSet.Parse(@"<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>
+  <xs:element name='w'><xs:complexType><xs:sequence>
+    <xs:element name='s' type='xs:string'/>
+    <xs:element name='c'><xs:complexType><xs:simpleContent><xs:extension base='xs:string'/></xs:simpleContent></xs:complexType></xs:element>
+    <xs:element name='m'><xs:complexType mixed='true'/></xs:element>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>");
+        SchemaValidationResult validated = set.Validate("<w><s>  </s><c>  </c><m>  </m></w>");
+        string style = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:strip-space elements='*'/><xsl:output method='text'/>"
+            + "<xsl:template match='/'><xsl:value-of select='count(w/" + element + "/text())'/></xsl:template></xsl:stylesheet>";
+
+        // Act
+        string result = XsltExecutable.Compile(style).CreateTransformer().TransformToString(validated.Document!);
+
+        // Assert
+        Assert.That(result, Is.EqualTo(expected));
+    }
+
     [Test]
     public void AValidatedSource_KeepsItsTypeAnnotations()
     {

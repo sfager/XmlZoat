@@ -173,7 +173,7 @@ internal sealed class WhitespaceRules
                     decisions[code] = strip = ShouldStrip(NamePool.Shared.GetNamespaceUri(code), NamePool.Shared.GetLocalName(code));
                 }
 
-                if (strip)
+                if (strip && !HasSimpleContent(tree, parent))
                 {
                     drop ??= new bool[tree.Count];
                     drop[i] = true;
@@ -182,6 +182,17 @@ internal sealed class WhitespaceRules
         }
 
         return drop;
+    }
+
+    /// <summary>
+    /// Whether the type annotation of an element is a simple type or a complex type with simple content, so that the whitespace among its children is
+    /// preserved whatever <c>xsl:strip-space</c> says (XSLT 2.0 §4.4).
+    /// </summary>
+    private static bool HasSimpleContent(TinyTree tree, int element)
+    {
+        int code = tree.TypeCode(element);
+        SchemaType? type = code < TypeCodes.BuiltInCount ? BuiltInTypes.Get(code) : tree.Types?.Get(code);
+        return type is { IsSimple: true } or ComplexSchemaType { Content: ComplexContent.Simple };
     }
 
     internal static bool IsWhitespace(ReadOnlySpan<char> text)

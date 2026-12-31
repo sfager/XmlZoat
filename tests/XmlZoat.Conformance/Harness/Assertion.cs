@@ -170,6 +170,12 @@ public sealed class XmlAssertion : Assertion
     public XmlAssertion(XElement element, string baseDirectory)
     {
         ExpectedXml = ReadTextOrFile(element, baseDirectory);
+        if (element.Attribute("file") is not null)
+        {
+            // The newline a file ends with is not part of the expected result.
+            ExpectedXml = ExpectedXml.TrimEnd((char)13, (char)10);
+        }
+
         IgnorePrefixes = (string?)element.Attribute("ignore-prefixes") == "true";
     }
 

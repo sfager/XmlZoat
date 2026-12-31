@@ -221,8 +221,7 @@ xslt/xslt20/sort/sort-043 | Known gap, see the Phase 5 close-out in docs/conform
 xslt/xslt20/sort/sort-067 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/strip-space/strip-space-003 | The test asserts with XPath 3.0 syntax (the ! operator, Q{uri}name), which needs XPath 3.0 (post-v1 roadmap).
 xslt/xslt20/strip-space/strip-space-005 | The test asserts with XPath 3.0 syntax (the ! operator, Q{uri}name), which needs XPath 3.0 (post-v1 roadmap).
-xslt/xslt20/strip-space/strip-space-008 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/strip-space/strip-space-009 | Known gap, see the Phase 5 close-out in docs/conformance.md
+xslt/xslt20/strip-space/strip-space-009 | Deviation: expects whitespace under a mixed-content element to be kept because an ancestor type has an assertion; neither XSLT 2.0 section 4.4 nor 3.0 has that rule (docs/conformance.md, slice 118)
 xslt/xslt20/strip-space/strip-space-025 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/system-property/system-property-022 | The test uses an XSLT 3.0 instruction or attribute that this XSLT 2.0 processor does not implement (post-v1 roadmap).
 xslt/xslt20/type-functions/type-functions-0401 | Known deviation: the result has the newlines of the xsl:text instructions of the stylesheet, which the expected result does not; the harness drops whitespace-only text next to elements only at the top of the result (docs/conformance.md, slice 96)
@@ -262,7 +261,6 @@ xslt/xslt20/xml-version/xml-version-041 | The XML parser reads XML 1.0 only and 
 xslt/xslt20/xml-version/xml-version-042 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents (FODC0002); see the Phase 5 close-out in docs/conformance.md
 
 
-qt3/xq10/app-Demos/itunes | The result differs from the expected document; cause not yet examined
 qt3/xq10/fn-doc/fn-doc-37 | Known gap, see the Phase 4 close-out in docs/conformance.md
 qt3/xq10/fn-element-with-id/fn-element-with-id-1 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
 qt3/xq10/fn-element-with-id/fn-element-with-id-2 | XQuery 3.0 function; XQuery 1.0 has no such function (the XP20 and XQ10 tests of the same name expect XPST0017)
@@ -330,8 +328,7 @@ xslt/xslt10/number/number-4501 | XSLT 1.0 mode gap; see the Phase 5b slice 1 not
 xslt/xslt10/sort/sort-043 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
 xslt/xslt10/strip-space/strip-space-003 | The test asserts with XPath 3.0 syntax, which needs XPath 3.0 (post-v1 roadmap).
 xslt/xslt10/strip-space/strip-space-005 | The test asserts with XPath 3.0 syntax, which needs XPath 3.0 (post-v1 roadmap).
-xslt/xslt10/strip-space/strip-space-008 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
-xslt/xslt10/strip-space/strip-space-009 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
+xslt/xslt10/strip-space/strip-space-009 | Deviation: expects whitespace under a mixed-content element to be kept because an ancestor type has an assertion; neither XSLT 2.0 section 4.4 nor 3.0 has that rule (docs/conformance.md, slice 118)
 xslt/xslt10/strip-space/strip-space-025 | XSLT 1.0 mode gap; see the Phase 5b slice 1 notes in docs/conformance.md.
 xslt/xslt10/whitespace/whitespace-011 | The XML parser does not process DTD declarations, external entities or ID attributes; see docs/conformance.md.
 xslt/xslt10/xml-version/xml-version-002 | The XML parser reads XML 1.0 only and rejects XML 1.1 documents; see docs/conformance.md.
