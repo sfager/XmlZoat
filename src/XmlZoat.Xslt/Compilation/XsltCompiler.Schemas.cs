@@ -15,19 +15,55 @@ internal sealed partial class XsltCompiler
     private SchemaSetProvider? _hostSchemas;
 
     /// <summary>
-    /// Makes the schema components of every <c>xsl:import-schema</c> declaration available to the whole stylesheet (XSLT 2.0 §3.12): a schema comes from
-    /// an <c>xs:schema</c> child, from the host's <see cref="XsltOptions.Schemas"/>, or from <c>schema-location</c> through the resolver.
-    /// A declaration that finds no schema is an error (XTSE0220), and so is a child together with <c>schema-location</c> (XTSE0215); these codes are my reading, not read from the specification.
+    /// Makes the schema components of the <c>xsl:import-schema</c> declarations available to the whole stylesheet (XSLT 2.0 §3.14): a schema comes from
+    /// an <c>xs:schema</c> child, from the host's <see cref="XsltOptions.Schemas"/>, or from <c>schema-location</c> through the resolver. "If two
+    /// xsl:import-schema declarations specify the same namespace, or if both specify no namespace, then only the one with highest import precedence is
+    /// used", and all of those at that precedence.
+    /// A declaration that finds no schema is reported as XTSE0220, which the specification defines for a schema that is not valid rather than a missing one.
     /// </summary>
     private void ImportSchemas()
     {
+        var declarations = new List<XslElement>();
+        var highest = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (XslElement declaration in _declarations)
         {
             if (declaration.IsXslNamed("import-schema") && !IsXslt10(declaration))
             {
+                declarations.Add(declaration);
+                string key = NamespaceImportedBy(declaration);
+                if (!highest.TryGetValue(key, out int precedence) || precedence < declaration.Precedence)
+                {
+                    highest[key] = declaration.Precedence;
+                }
+            }
+        }
+
+        foreach (XslElement declaration in declarations)
+        {
+            if (declaration.Precedence == highest[NamespaceImportedBy(declaration)])
+            {
                 ImportSchema(declaration);
             }
         }
+    }
+
+    /// <summary>The namespace a declaration specifies: its <c>namespace</c> attribute, or else the target namespace of its schema child; empty for none.</summary>
+    private static string NamespaceImportedBy(XslElement declaration)
+    {
+        if (declaration.Attr("namespace") is { } ns)
+        {
+            return ns.Trim();
+        }
+
+        foreach (XslNode child in declaration.Children)
+        {
+            if (child is XslElement { NamespaceUri: XsdNamespace, LocalName: "schema" } schema)
+            {
+                return schema.Attr("targetNamespace") ?? string.Empty;
+            }
+        }
+
+        return string.Empty;
     }
 
     private void ImportSchema(XslElement declaration)
