@@ -7,9 +7,9 @@ Pass rates per W3C suite and per feature, and every intentional deviation from a
 | Suite | Filter | Passed | Failed | Expected failures | Last run |
 | --- | --- | --- | --- | --- | --- |
 | QT3 | `XP20` | 15324 | 8 | 8 | 2026-12-29 |
-| QT3 | `XQ10` | 21946 | 48 | 48 | 2026-12-30 |
-| XSLT test suite | XSLT 2.0 | 6056 | 242 | 242 | 2026-12-31 |
-| XSLT test suite | XSLT 1.0 | 1900 | 28 | 28 | 2026-12-29 |
+| QT3 | `XQ10` | 21947 | 47 | 47 | 2026-12-31 |
+| XSLT test suite | XSLT 2.0 | 6057 | 241 | 241 | 2026-12-31 |
+| XSLT test suite | XSLT 1.0 | 1901 | 27 | 27 | 2026-12-31 |
 | W3C XML Schema | 1.0 | 39369 | 40 | 40 | 2026-12-29 |
 | W3C XML Schema | 1.1 | 41579 | 35 | 35 | 2026-12-29 |
 | W3C XInclude | All | 167 | 5 | 5 | 2026-12-27 |
@@ -1969,3 +1969,11 @@ Every `xsl:import-schema` declaration was imported, so two modules naming one na
 **Not fixed.** `xsl:import-schema` takes its `schema-location` as a file path, so an `http:` location reaches the resolver as a wrong `file:` URI.
 
 **Schema-aware tests still failing** (those that depend on a schema feature): XSLT `import-schema-137` and `validation-0201` (deviations recorded above), `validation-0214`, `-0215` (XSLT 3.0 `item-separator`), `match-287` (XPath 3.0 syntax), `type-functions-0401` (whitespace, recorded above), `strip-space-008`, `-009` (cause not examined); QT3 `XQ10` `cbcl-validateexpr-9` (recorded deviation), `fn-idref-32`, `app-Demos/itunes`.
+
+## Phase 8, slice 118: strip-space on typed sources, and two schema-aware tests
+
+- **Simple content keeps its whitespace.** `xsl:strip-space` ignored type annotations. It now preserves the whitespace text of an element whose type is simple or a complex type with simple content (XSLT 2.0 §4.4). `strip-space-008` passes in both XSLT modes.
+- **Harness.** The newline that ends an expected-result file counted as a text node of the expected result. `app-Demos/itunes` passes; the library was not at fault. The query takes about 35 seconds in a Release build, which is left to Phase 9.
+- **Deviation, `strip-space-009`.** It expects whitespace in a mixed-content element to be kept because an ancestor's type has an XSD 1.1 assertion that the stripping would break. Neither XSLT 2.0 §4.4 nor XSLT 3.0 states such a rule, so `xsl:strip-space` strips it.
+
+**Results.** XSLT 2.0 6,056 to 6,057 of 6,298; XSLT 1.0 1,900 to 1,901 of 1,928; QT3 `XQ10` 21,946 to 21,947 of 21,994.
