@@ -2036,7 +2036,7 @@ A test counts as schema-aware here if its catalog entry or its test set requires
 
 Each test that is not applicable needs a 3.x specification or feature, or belongs to the other language or version in that run, except `ST-Data001` (Static Typing) and `type-0114` (30 decimal digits).
 
-**Open items.** The exit criterion tests none of these. Each is described in the slice named.
+**Phase 8 is closed (decided 2026-12-31), with these items deferred.** The exit criterion tests none of them. Apart from the `itunes` timing, they are not scheduled into a later phase yet. Each is described in the slice named.
 
 - XQST0036 counts imports only, which is narrower than XQuery 1.0 §4.11 (slice 115).
 - Under `copy-namespaces no-inherit`, a constructor in an enclosed expression still inherits its parent's bindings, and the validator cannot undeclare a prefix below the validated element (slice 116).
