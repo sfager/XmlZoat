@@ -79,6 +79,9 @@ internal sealed class KindTest : NodeTest
         _kindOnly = kindOnly;
     }
 
+    /// <summary>Whether this is <c>node()</c>.</summary>
+    public bool IsAnyKind => _kindOnly && _type.Kind is null;
+
     public override ItemType ItemType => _type;
 
     public override bool Matches(NodeItem node) => _type.Matches(node);

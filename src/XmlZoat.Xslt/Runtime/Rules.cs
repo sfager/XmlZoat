@@ -8,15 +8,15 @@ using XmlZoat.Expressions.Runtime.Nodes;
 namespace XmlZoat.Xslt.Runtime;
 
 /// <summary>
-/// One alternative of a match pattern (XSLT 2.0 §5.5.2). A node matches if, for some ancestor-or-self of the node
-/// as the context item, the pattern evaluated as an expression selects the node; a pattern that is a single step
-/// with no predicates is decided from the node alone.
+/// One alternative of a match pattern (XSLT 2.0 §5.5.2). A path pattern is matched from the node upwards by
+/// <see cref="PatternMatcher"/>. For any other, a node matches if, for some ancestor-or-self of the node as the context
+/// item, the pattern evaluated as an expression selects the node.
 /// </summary>
 internal sealed class PatternAlternative
 {
     private readonly Expression _expression;
     private readonly int _slotCount;
-    private readonly AxisStepExpression? _simple;
+    private readonly PatternMatcher? _matcher;
     private readonly int _currentSlot;
 
     public PatternAlternative(Expression expression, int slotCount, double defaultPriority, int currentSlot = -1)
@@ -25,10 +25,7 @@ internal sealed class PatternAlternative
         _expression = expression;
         _slotCount = slotCount;
         DefaultPriority = defaultPriority;
-        if (expression is AxisStepExpression { Predicates.Length: 0 } step && step.Axis is Axis.Child or Axis.Attribute)
-        {
-            _simple = step;
-        }
+        _matcher = PatternMatcher.Create(expression);
     }
 
     /// <summary>The priority of the pattern when the template has no <c>priority</c> attribute (§6.4).</summary>
@@ -36,26 +33,25 @@ internal sealed class PatternAlternative
 
     public bool Matches(DynamicContext context, NodeItem node)
     {
-        if (_simple is not null)
+        if (_matcher is not null)
         {
-            // child::test matches a node that is not an attribute; attribute::test matches an attribute.
-            bool attribute = node.IsAttribute;
-            if (_simple.Axis == Axis.Attribute ? !attribute : attribute || node.IsNamespace || node.NodeKind == NodeKind.Document)
+            if (!_matcher.CouldMatch(node))
             {
                 return false;
             }
 
-            return _simple.Test.Matches(node);
+            try
+            {
+                return _matcher.Matches(_matcher.HasPredicates ? CreateFrame(context, node) : null, node);
+            }
+            catch (XmlZoatException e) when (e.ErrorCode.LocalName == "XPDY0050")
+            {
+                // A predicate that starts at the root, evaluated in a tree with no document node (§5.5.4).
+                return false;
+            }
         }
 
-        DynamicContext frame = context.CreateFrame(_slotCount);
-
-        // current() in a pattern is the node being matched (XSLT 2.0 §12.4.1).
-        if (_currentSlot >= 0)
-        {
-            frame.Variables[_currentSlot] = new SequenceValue(new Item[] { node });
-        }
-
+        DynamicContext frame = CreateFrame(context, node);
         for (NodeItem? candidate = node; candidate is not null; candidate = candidate.Parent)
         {
             frame.SetFocus(candidate, 1, 1);
@@ -77,6 +73,19 @@ internal sealed class PatternAlternative
         }
 
         return false;
+    }
+
+    private DynamicContext CreateFrame(DynamicContext context, NodeItem node)
+    {
+        DynamicContext frame = context.CreateFrame(_slotCount);
+
+        // current() in a pattern is the node being matched (XSLT 2.0 §12.4.1).
+        if (_currentSlot >= 0)
+        {
+            frame.Variables[_currentSlot] = new SequenceValue(new Item[] { node });
+        }
+
+        return frame;
     }
 }
 

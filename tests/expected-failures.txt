@@ -153,12 +153,9 @@ xslt/xslt20/lre/lre-028 | Known gap, see the Phase 5 close-out in docs/conforman
 xslt/xslt20/match/match-039 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-082 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-087 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-106 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-248 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-249 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-250 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-251 | Known gap, see the Phase 5 close-out in docs/conformance.md
-xslt/xslt20/match/match-252 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-254 | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/match/match-287 | Needs XPath 3.0 syntax (the || and => operators), which is after v1
 xslt/xslt20/math/math-3303 | Known gap, see the Phase 5 close-out in docs/conformance.md

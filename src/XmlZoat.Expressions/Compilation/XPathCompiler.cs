@@ -525,7 +525,8 @@ internal sealed partial class XPathCompiler
         return new PathExpression(Compile(p.Left), Compile(p.Right));
     }
 
-    private static bool HasPositionalPredicate(AxisStepExpression step)
+    /// <summary>Whether a predicate of <paramref name="step"/> may select by position, so that it must see the other nodes the step selects.</summary>
+    internal static bool HasPositionalPredicate(AxisStepExpression step)
     {
         foreach (Expression predicate in step.Predicates)
         {

@@ -38,7 +38,10 @@ internal enum NodeKind : byte
 /// </remarks>
 internal sealed class TinyTree
 {
+    private const int MaximumSiblingSteps = 8;
+
     private static int _nextSequence;
+    private int[]? _parents;
 
     internal readonly byte[] KindArray;
     internal readonly short[] DepthArray;
@@ -198,20 +201,47 @@ internal sealed class TinyTree
     /// <summary>The parent node number, or -1 for the document node.</summary>
     public int Parent(int node)
     {
-        // Follow next-sibling links to the last child, whose link is the parent.
         if (node == 0)
         {
             return -1;
         }
 
-        int n = NextArray[node];
-        while (n > node)
+        if (Volatile.Read(ref _parents) is { } parents)
         {
+            return parents[node];
+        }
+
+        // Follow next-sibling links to the last child, whose link is the parent.
+        int n = NextArray[node];
+        for (int steps = 0; n > node; steps++)
+        {
+            if (steps == MaximumSiblingSteps)
+            {
+                return BuildParents()[node];
+            }
+
             node = n;
             n = NextArray[node];
         }
 
         return n;
+    }
+
+    // A node with many following siblings is found once this way; after that the array answers for every node. A tree with no long sibling lists, and one never asked, costs nothing.
+    private int[] BuildParents()
+    {
+        var parents = new int[Count];
+        parents[0] = -1;
+        for (int i = Count - 1; i > 0; i--)
+        {
+            // A later sibling is already filled in, because the walk is from the end.
+            int n = NextArray[i];
+            parents[i] = n > i ? parents[n] : n;
+        }
+
+        // Trees are shared between threads. Two may build the array at once; both results are the same.
+        Volatile.Write(ref _parents, parents);
+        return parents;
     }
 
     /// <summary>The next sibling, or -1.</summary>

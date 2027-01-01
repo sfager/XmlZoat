@@ -14,6 +14,45 @@ public class AxisTests
 {
     private static int Name(string local) => NamePool.Shared.Allocate(string.Empty, local);
 
+    [TestCase(0)]
+    [TestCase(8)]
+    [TestCase(9)]
+    [TestCase(200)]
+    public void Parent_LongSiblingLists_FindsTheParentOfEveryNode(int children)
+    {
+        // Arrange: a root with many children, each with that many children of its own.
+        var b = new TreeBuilder();
+        b.StartDocument(null);
+        b.StartElement(Name("root"), "", TypeCodes.Untyped);
+        var expected = new List<int> { -1, 0 };
+        for (int i = 0; i < children; i++)
+        {
+            int child = expected.Count;
+            b.StartElement(Name("child"), "", TypeCodes.Untyped);
+            expected.Add(1);
+            for (int j = 0; j < children; j++)
+            {
+                b.StartElement(Name("leaf"), "", TypeCodes.Untyped);
+                b.EndElement();
+                expected.Add(child);
+            }
+
+            b.EndElement();
+        }
+
+        b.EndElement();
+        b.EndDocument();
+        TinyTree tree = b.Build();
+
+        // Act: ask twice, so that the answers are the same before and after the tree indexes itself.
+        int[] first = Enumerable.Range(0, tree.Count).Select(tree.Parent).ToArray();
+        int[] second = Enumerable.Range(0, tree.Count).Select(tree.Parent).ToArray();
+
+        // Assert
+        Assert.That(first, Is.EqualTo(expected));
+        Assert.That(second, Is.EqualTo(expected));
+    }
+
     /// <summary>A random tree and its parent array, recorded independently of the builder's links.</summary>
     private sealed class Generated
     {
