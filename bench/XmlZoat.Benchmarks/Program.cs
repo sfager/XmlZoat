@@ -1,3 +1,4 @@
+using BenchmarkDotNet.Reports;
 using BenchmarkDotNet.Running;
 
 namespace XmlZoat.Benchmarks;
@@ -8,7 +9,8 @@ namespace XmlZoat.Benchmarks;
 public static class Program
 {
     /// <summary>Runs the benchmarks selected on the command line.</summary>
-    public static void Main(string[] args)
+    /// <returns>1 if a benchmark failed, so that CI notices; BenchmarkDotNet reports a failure only in its output.</returns>
+    public static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--print-sizes")
         {
@@ -17,9 +19,25 @@ public static class Program
                 System.Console.WriteLine(items + " items: " + System.Text.Encoding.UTF8.GetByteCount(Documents.SampleDocument.Generate(items)) + " bytes");
             }
 
-            return;
+            return 0;
         }
 
-        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+        foreach (Summary summary in BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args))
+        {
+            if (summary.HasCriticalValidationErrors)
+            {
+                return 1;
+            }
+
+            foreach (BenchmarkReport report in summary.Reports)
+            {
+                if (!report.Success)
+                {
+                    return 1;
+                }
+            }
+        }
+
+        return 0;
     }
 }

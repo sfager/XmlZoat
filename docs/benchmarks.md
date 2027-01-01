@@ -1,12 +1,140 @@
-# Benchmark baseline
+# Benchmark baselines
 
-The Phase 2 baseline required by `docs/design.md` Section 15 (Phase 2 exit) and Section 13. It records how
+Two records: the position at the start of Phase 9, and then the Phase 2 baseline required by `docs/design.md`
+Section 15 (Phase 2 exit) and Section 13. The Phase 2 record shows how
 XmlZoat performs at the end of Phase 2, what that shows, and the numeric targets later phases are held to.
 
 Treat the **numbers** as a record of one machine on one day, not as a specification: compare ratios, not
 absolute times. The **targets** at the end are proposals for the project owner to confirm.
 
-## How it was measured
+## Phase 9 starting baseline (slice 123)
+
+The Phase 2 figures further down are kept as a record. This section is the position at the start of Phase 9, on a
+different machine, so **times cannot be compared between the two**. Compare ratios within one section.
+
+| | |
+| --- | --- |
+| Date | January 2027 |
+| Commit | `develop` at 764ab5d, plus the benchmarks added in this slice |
+| Machine | Snapdragon X Elite (X1E80100, 12 cores, Arm64), 32 GB, Windows 11 |
+| Runtimes | .NET 8.0.34 (`net8.0`) and .NET Framework 4.8 (`net48`), both Arm64 RyuJIT |
+| Tool | BenchmarkDotNet 0.14.0, `--job short`, `MemoryDiagnoser` |
+
+```
+dotnet run -c Release --project bench/XmlZoat.Benchmarks -f net8.0 -- \
+  --filter "*ParseBenchmarks*" "*XPath*" "*SerializationBenchmarks*" "*Xslt*" "*XMark*" "*Validation*" \
+  --runtimes net8.0 net48 --job short --exporters github
+```
+
+The short job's error intervals are wide: treat a gap under about 20% as noise. Every pair of numbers below is
+`net8.0` / `net48`. Single allocation figures are `net8.0`.
+
+### Targets from Phase 2
+
+| Target | Result | Status |
+| --- | --- | --- |
+| Parse at least as fast as `XDocument.Parse` at every size | 20,000 items: 1.4x faster / level. 1,000 items: 1.4x / 1.5x slower | Missed at 1,000 items |
+| Parse at least 120 / 100 MB/s at 20,000 items | 159 / 106 MB/s | Met |
+| Parse allocates at most 5x the source size | about 11.6x | Missed |
+| Serialization no slower than `XmlWriter` (`net8.0`), within 1.25x (`net48`), at 20,000 items | 2.9x / 4.3x slower | Missed |
+| Serialization allocates at most 2x the BCL path | 3.1x | Missed |
+| No XPath query slower than `System.Xml.XPath` | `count(//keyword/ancestor::item)` 16x / 12x slower at 20,000 items; `sum(//item/price)` 1.1x on `net8.0` | Missed |
+| At least 2x faster on descendant-axis queries, at 20,000 items | `count(//item)` 3.4x / 1.8x; id lookup 1.8x / 1.5x | Missed except `count(//item)` on `net8.0` |
+| Aggregates allocate no per-node objects | `count(//item)` allocates 800 KB at 20,000 items | Missed |
+| No axis or operator superlinear (20x input at most 25x time) | `ancestor::` 231x / 191x; `distinct-values` 44x / 31x; `max` 44x / 27x; `sum` 40x / 28x; the `for $i in //item` expression 36x / 29x. `XDocument.Parse` grows 42x in the same run, so growth of 30x to 45x may be garbage collection and cache effects; 231x is not | Missed |
+| XPath compile at most 3x the time and 2x the allocation of `System.Xml.XPath` | 6.1x / 5.3x time, 2.6x allocation | Missed |
+| Faster than `XslCompiledTransform` on its own workloads (design.md Section 15) | Slower on all eight, on both runtimes | Missed |
+
+The regression gate (20% time, 10% allocation) needs a baseline from the same machine. This section is the first one
+it can use on this machine.
+
+### XSLT 1.0 against `System.Xml.Xsl`
+
+How many times as long XmlZoat takes. "Transform" runs over a tree that is already built; "End to end" reads the
+text, transforms and writes it through the `XslCompiledTransform` facade with `MatchBcl`.
+
+| Workload | Transform, 1,000 items | Transform, 4,000 items | End to end, 1,000 | End to end, 4,000 |
+| --- | ---: | ---: | ---: | ---: |
+| dispatch | 367x / 297x | 1217x / 1144x | 68x / 83x | 190x / 273x |
+| identity | 20x / 18x | 20x / 20x | 8.6x / 9.5x | 9.5x / 11x |
+| keys | 24x / 34x | 94x / 100x | 3.0x / 3.6x | 5.0x / 7.7x |
+| numbers | 2.4x / 2.7x | 6.4x / 7.4x | 2.4x / 2.8x | 6.4x / 7.4x |
+| recursion | 7.4x / 9.1x | 6.3x / 8.1x | 1.5x / 2.4x | 1.8x / 2.2x |
+| sort | 2.3x / 3.9x | 3.7x / 5.2x | 1.9x / 1.8x | 2.2x / 2.9x |
+| strings | 5.3x / 5.6x | 6.6x / 5.7x | 2.8x / 1.8x | 2.6x / 2.7x |
+| table | 33x / 27x | 33x / 26x | 7.0x / 7.1x | 9.9x / 12x |
+
+Allocation is further apart than time: at 4,000 items `identity` allocates 741 MB against 11 MB (65x), `table` 233 MB
+against 1.5 MB, `dispatch` 16 GB against 4 MB and `numbers` 22 GB against 2 MB. Stylesheet compilation is not a
+problem: 0.4x to 1.2x the time of `System.Xml.Xsl` and 1.4x to 1.9x its allocation.
+
+The sizes are 1,000 and 4,000 items, not 20,000, because of the superlinear cases below.
+
+### Superlinear cases (4x the input)
+
+| Case | Time grows | Cause |
+| --- | ---: | --- |
+| XSLT `numbers` (`xsl:number level="any"`) | 42x / 43x | Each call walks back over every preceding node (`Numbering.cs`, `Any`) and asks each for its parent, which `TinyTree.Parent` finds by following sibling links to the end. Read in the code, not profiled. |
+| XSLT `dispatch` | 14x / 15x | A pattern that is not a bare step is matched by evaluating it forwards from each ancestor (`Rules.cs`, `PatternAlternative.Matches`). Read in the code, not profiled. |
+| XSLT `keys` (Muenchian grouping) | 16x / 11x | Not examined. |
+| XMark joins Q8, Q9, Q11 and the self-join | 15x to 16x | Nested loops; design.md Section 8 calls for a hash join. |
+| XSLT 2.0 recursive function that passes a sequence down (1,000 to 20,000 items, 20x) | 437x / 390x, 38 GB | Not examined; allocation that grows with the square of the input suggests the sequence is copied on each call. |
+
+`TinyTree.Parent` (`TinyTree.cs`) costs as many steps as the node has following siblings. It is the likely cause of the
+`ancestor::` result too, though that has not been profiled.
+
+### Allocation by element construction
+
+The workloads that mostly build elements allocate about 6 to 12 KB for each one they build (`sort` 7 KB, `table` 12 KB,
+XMark Q2 6 KB, Q17 7.5 KB, whole-query allocation divided by elements). A constructor creates its own `TreeBuilder`
+(`ConstructorExpressions.cs`), which starts with arrays sized for a document. This may be why `identity` and `table` are
+20x to 33x slower while growing linearly. Not profiled.
+
+### XQuery (XMark-style), XmlZoat only
+
+| Query | 1,000 | 4,000 | Allocated at 4,000 |
+| --- | ---: | ---: | ---: |
+| Q1 (exact match) | 0.11 / 0.19 ms | 0.44 / 0.75 ms | 2 MB |
+| Q2 | 1.3 / 2.3 ms | 11 / 13 ms | 25 MB |
+| Q5 | 0.25 / 0.46 ms | 1.1 / 2.0 ms | 3 MB |
+| Q6 | 0.03 / 0.06 ms | 0.10 / 0.26 ms | 0.2 MB |
+| Q8 (join) | 290 / 453 ms | 4.6 / 7.2 s | 20 GB |
+| Q9 (join) | 594 / 878 ms | 9.4 / 14 s | 40 GB |
+| Q11 (theta join) | 359 / 597 ms | 5.5 / 9.7 s | 16 GB |
+| Q14 | 0.16 / 0.37 ms | 0.67 / 1.5 ms | 2 MB |
+| Q17 | 0.93 / 1.5 ms | 8.0 / 10 ms | 19 MB |
+| Q20 | 0.71 / 1.2 ms | 2.8 / 4.9 ms | 10 MB |
+| self-join (the shape of `app-Demos/itunes`) | 357 / 546 ms | 5.8 / 8.8 s | 23 GB |
+
+### XSLT 2.0, XmlZoat only
+
+| Workload | 1,000 | 20,000 | Allocated at 20,000 |
+| --- | ---: | ---: | ---: |
+| grouping | 0.50 / 1.0 ms | 22 / 36 ms | 15 MB |
+| keys | 1.6 / 2.5 ms | 75 / 105 ms | 111 MB |
+| regex | 7.0 / 13 ms | 181 / 314 ms | 461 MB |
+| functions (tail recursion) | 44 / 67 ms | 19 / 26 s | 38 GB |
+
+A recursive `xsl:function` call is a tail call only when it is the whole of an `xsl:sequence`. Written inside an XPath
+`if`, the same function stops at the depth limit of 1,000.
+
+### Validation, strict XSD 1.0
+
+| Items | `XmlReader` with `XmlSchemaSet` | XmlZoat | Allocated |
+| --- | ---: | ---: | ---: |
+| 1,000 | 2.4 / 4.3 ms | 16 / 27 ms | 1 MB against 16 MB |
+| 20,000 | 66 / 107 ms | 403 / 539 ms | 20 MB against 311 MB |
+
+XmlZoat's result carries the validated document and the BCL reader builds no tree, so part of the gap is expected.
+There is no target for validation, XMark or XSLT 2.0 yet.
+
+### A difference in formatting
+
+In the `keys` workload a `sum()` of 445 prices is written as `19509.100000000017` by XmlZoat and `19509.100000000016`
+by `System.Xml.Xsl`. Both strings parse to the same double, so the sums agree and the last digit written does not. The
+benchmark formats the total.
+
+## Phase 2: how it was measured
 
 | | |
 | --- | --- |
