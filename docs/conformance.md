@@ -2050,3 +2050,11 @@ Each test that is not applicable needs a 3.x specification or feature, or belong
 
 - Benchmarks added for XSLT 1.0 against `System.Xml.Xsl`, XSLT 2.0, XMark-style XQuery and strict validation. The results and the status of each Phase 9 target are in [benchmarks.md](benchmarks.md). The library is unchanged.
 - **No-regression reference for Phase 9.** All conformance runs pass at 764ab5d on `net8.0` and `net48`. The per-test results agree between the two except XInclude `harold-79`, which passes on `net48` and fails on `net8.0` because the encoding is not supported there.
+
+## Phase 9, slice 124: parent lookup and pattern matching
+
+- **Parent of a node.** `TinyTree.Parent` walked the following siblings on every call, which made `ancestor::`, `xsl:number` and pattern matching quadratic on wide trees. A tree now builds a parent array after the first long walk.
+- **Patterns** are matched from the node upwards (XSLT 2.0 §5.5.3). A pattern with `id()`, `key()` or another form the matcher does not take apart is evaluated forwards, as before. A predicate that cannot see positions is tested on the node alone, so it is no longer evaluated for siblings, and an error it would have raised for one of them is no longer raised (§5.5.4 leaves which predicates are evaluated to the processor).
+- **Parentless nodes.** The first step of a pattern now matches a node with no parent when it has a predicate, or when more steps follow it (the `child-or-top` and `attribute-or-top` axes of §5.5.3). Only a bare step did before. `xsl:number` with a `count` or `from` pattern that is evaluated in the frame of the instruction still uses the forward evaluation.
+- **Tests that now pass:** `match-106`, `match-250` and `match-252`. No test changed from passed to failed on `net8.0` or `net48`.
+- The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).

@@ -56,7 +56,7 @@ public class Xslt10Benchmarks : Xslt10Base
     private XPathDocument _bclSource = null!;
     private XdmNode _source = null!;
 
-    // 20,000 waits for the quadratic cases recorded in docs/benchmarks.md (template dispatch and xsl:number) to be fixed.
+    // Not 20,000: xsl:number level="any" is quadratic in System.Xml.Xsl too, which takes over 3 s for it at 4,000.
     [Params(1_000, 4_000)]
     public int Items { get; set; }
 

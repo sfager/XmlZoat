@@ -134,6 +134,39 @@ In the `keys` workload a `sum()` of 445 prices is written as `19509.100000000017
 by `System.Xml.Xsl`. Both strings parse to the same double, so the sums agree and the last digit written does not. The
 benchmark formats the total.
 
+## After slice 124: parent lookup and pattern matching
+
+The same machine and commands as the starting baseline, for the `Parse`, `XPath` and `Xslt` suites. Two changes:
+
+- `TinyTree.Parent` followed sibling links to the last child on every call. A tree now builds a parent array the first time
+  it meets a long walk.
+- A path pattern was evaluated forwards from each ancestor of the node. It is now matched from the node upwards.
+
+| Case | Before | After |
+| --- | ---: | ---: |
+| XSLT 1.0 `dispatch`, transform, 4,000 items | 4.1 / 7.2 s, 16 GB | 63 / 93 ms, 314 MB |
+| XSLT 1.0 `numbers`, transform, 4,000 items | 22 / 30 s | 3.0 / 4.1 s |
+| XPath `count(//keyword/ancestor::item)`, 20,000 items | 113 / 159 ms | 7.9 / 13 ms |
+| XSLT 1.0 `table`, end to end, 4,000 items | 173 / 238 ms | 66 / 92 ms |
+| XSLT 1.0 `identity`, end to end, 4,000 items | 277 / 399 ms | 170 / 243 ms |
+
+Against the targets:
+
+- **No XPath query slower than `System.Xml.XPath`:** `ancestor::` is now level with it (1.07x / 0.99x). `sum(//item/price)` is
+  still 1.1x on `net8.0`, so the target is still missed.
+- **No superlinear axis or operator:** still missed, because of `xsl:number`, Muenchian grouping with keys, the joins and the
+  recursive function. `ancestor::` grows 40x / 29x for 20x the input, from 231x / 191x, which is the same range as the other
+  queries and `XDocument.Parse`.
+- **Faster than `XslCompiledTransform`:** `numbers` is now level (0.9x / 1.1x at 1,000 items), and `System.Xml.Xsl` is quadratic
+  on it too. The other seven are still slower. Transform-only, at 4,000 items: `dispatch` 18x / 14x (from 1217x / 1144x),
+  `identity` 16x / 15x, `table` 34x / 26x, `keys` 81x / 88x. End to end, `dispatch` is 3.5x / 4.7x (from 190x / 273x).
+
+What is left: `numbers` still grows 15x for 4x the input and still allocates 22 GB at 4,000 items; only the cost of each step
+has fallen. A pattern with a positional predicate, such as `item[1]` or `para[last()]`, still evaluates its step from the parent
+for each sibling, so it is quadratic on a wide parent; no benchmark measures this. `dispatch` grows linearly but allocates about 80 KB per item, and `identity` and `table` allocate as much as
+before. None of that has been profiled. `keys`, the XMark joins and the recursive function are unchanged. Parse, XPath 2.0
+and stylesheet compilation did not move beyond noise.
+
 ## Phase 2: how it was measured
 
 | | |
