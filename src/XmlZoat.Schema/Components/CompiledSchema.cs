@@ -20,10 +20,39 @@ internal sealed class CompiledSchema
         {
             if (_typeCodes is null)
             {
-                System.Threading.Interlocked.CompareExchange(ref _typeCodes, new SchemaTypeCodes(), null);
+                System.Threading.Interlocked.CompareExchange(ref _typeCodes, new SchemaTypeCodes(this), null);
             }
 
             return _typeCodes;
+        }
+    }
+
+    /// <summary>
+    /// For each anonymous type that a global element or attribute declaration has, a key naming that declaration. Where several share one definition
+    /// (a substitution group member takes its head's type), the first key in ordinal order, so that every compilation chooses the same one.
+    /// </summary>
+    public Dictionary<object, string> AnonymousTypeOwners()
+    {
+        var owners = new Dictionary<object, string>();
+        foreach (KeyValuePair<string, ElementDeclaration> e in _elements)
+        {
+            Own((object?)e.Value.ComplexType ?? e.Value.SimpleType, "element " + e.Key);
+        }
+
+        foreach (KeyValuePair<string, AttributeDeclaration> a in _attributes)
+        {
+            Own(a.Value.Type, "attribute " + a.Key);
+        }
+
+        return owners;
+
+        void Own(object? type, string key)
+        {
+            bool anonymous = type is ComplexTypeDefinition { Name: null } or SimpleTypeDefinition { Name: null, BuiltIn: null };
+            if (anonymous && (!owners.TryGetValue(type!, out string? known) || string.CompareOrdinal(key, known) < 0))
+            {
+                owners[type!] = key;
+            }
         }
     }
 

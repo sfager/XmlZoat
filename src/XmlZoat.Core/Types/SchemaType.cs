@@ -87,6 +87,40 @@ internal abstract class SchemaType
         return false;
     }
 
+    /// <summary>
+    /// For an anonymous user-defined type, the global element or attribute declaration that has it, which identifies it in every compilation of the
+    /// same schema; otherwise null.
+    /// </summary>
+    public string? DeclarationKey { get; set; }
+
+    /// <summary>
+    /// <see cref="IsSameOrDerivedFrom"/>, also true where the two types come from separate compilations of a schema: a user-defined type is then
+    /// matched by its name, or an anonymous one by its <see cref="DeclarationKey"/>. XPath 2.0 §2.2.5 requires the definitions of a data model and of
+    /// the in-scope schema definitions to be equivalent, not the same, and leaves the result undefined where they are not.
+    /// </summary>
+    public bool IsDerivedFromEquivalent(SchemaType other)
+    {
+        if (IsSameOrDerivedFrom(other))
+        {
+            return true;
+        }
+
+        if (other.Code < TypeCodes.BuiltInCount || (other.NameCode < 0 && other.DeclarationKey is null))
+        {
+            return false;
+        }
+
+        for (SchemaType? t = this; t is not null; t = t.BaseType)
+        {
+            if (other.NameCode >= 0 ? t.NameCode == other.NameCode : t.DeclarationKey == other.DeclarationKey)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <inheritdoc />
     public override string ToString() => DisplayName;
 }

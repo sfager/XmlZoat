@@ -28,9 +28,8 @@ public sealed class XPathOptions
     /// The schemas whose types, element declarations and attribute declarations are in scope (XPath 2.0 §2.1.1, "in-scope schema definitions"), so
     /// <c>cast</c>, <c>instance of</c>, <c>element()</c>, <c>schema-element()</c> and <c>schema-attribute()</c> can name them, with a namespace prefix
     /// bound in <see cref="Namespaces"/>. They do not validate anything: typed input comes from <see cref="SchemaSet.Validate(string)"/>, whose
-    /// <see cref="SchemaValidationResult.Document"/> can be the context item. Validate with the same <see cref="SchemaSet"/> instance that is added here.
-    /// With another instance, even one compiled from the same documents, <c>instance of</c> a user-defined atomic type on a typed value and
-    /// <c>schema-element()</c> answer <see langword="false"/> (a known limitation).
+    /// <see cref="SchemaValidationResult.Document"/> can be the context item.
+    /// The document may have been validated with another instance compiled from equivalent documents.
     /// </summary>
     public IList<SchemaSet> Schemas { get; } = new List<SchemaSet>();
 

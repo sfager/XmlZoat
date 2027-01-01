@@ -79,7 +79,7 @@ internal sealed class ArgumentConversion : Expression
                 v = Promote(v, atomic.Type);
             }
 
-            return v.Type.IsSameOrDerivedFrom(atomic.Type) ? v : throw Mismatch(v.Type.DisplayName + " is not " + atomic.Type.DisplayName);
+            return v.Type.IsDerivedFromEquivalent(atomic.Type) ? v : throw Mismatch(v.Type.DisplayName + " is not " + atomic.Type.DisplayName);
         }
 
         return expected.Matches(item) ? item : throw Mismatch(item is NodeItem ? "the node does not have the required kind" : "an atomic value where a node is required");
