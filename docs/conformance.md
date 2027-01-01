@@ -1968,7 +1968,7 @@ Every `xsl:import-schema` declaration was imported, so two modules naming one na
 
 **Fixed in slice 119.** `xsl:import-schema` took its `schema-location` as a file path, so an `http:` location reached the resolver as a wrong `file:` URI. A location that is not a `file:` URI is now given to the resolver as it is, and its relative `xs:include` and `xs:import` locations resolve against it. No conformance result changes.
 
-**Schema-aware tests still failing** (those that depend on a schema feature): XSLT `import-schema-137` and `validation-0201` (deviations recorded above), `validation-0214`, `-0215` (XSLT 3.0 `item-separator`), `match-287` (XPath 3.0 syntax), `type-functions-0401` (whitespace, recorded above), `strip-space-008`, `-009` (cause not examined); QT3 `XQ10` `cbcl-validateexpr-9` (recorded deviation), `fn-idref-32`, `app-Demos/itunes`.
+**Schema-aware tests still failing** (those that depend on a schema feature): XSLT `import-schema-137` and `validation-0201` (deviations recorded above), `validation-0214`, `-0215` (XSLT 3.0 `item-separator`), `match-287` (XPath 3.0 syntax), `type-functions-0401` (whitespace, recorded above), `strip-space-008`, `-009` (cause not examined); QT3 `XQ10` `cbcl-validateexpr-9` (recorded deviation), `fn-idref-32`, `app-Demos/itunes`. The table under "Phase 8 status" replaces this list.
 
 ## Phase 8, slice 118: strip-space on typed sources, and two schema-aware tests
 
@@ -2031,10 +2031,10 @@ A test counts as schema-aware here if its catalog entry or its test set requires
 | `strip-space-009` (XSLT 2.0 and 1.0 runs) | Deviation | Expects an assertion on an ancestor's type to stop whitespace stripping (slice 118). |
 | `cbcl-validateexpr-9` | Deviation | An element with no declaration and no `xsi:type` is not strictly assessed (slice 104). |
 | `fn-idref-32` | Limitation | A validated tree does not keep the prefix as written (slice 101). |
-| `validation-0214`, `-0215` | After v1 | Need the XSLT 3.0 `item-separator` output parameter. |
-| `match-287` | After v1 | Needs XPath 3.0 syntax. |
+| `validation-0214`, `-0215` | After v1 | The stylesheets use the XSLT 3.0 `item-separator` output parameter, though the catalog marks the tests XSLT20+. |
+| `match-287` | After v1 | The stylesheet uses the XPath 3.0 operators `||` and `=>`, though the catalog marks the test XSLT20+. |
 
-The tests that are not applicable are excluded by their catalog dependencies: a 3.x specification or feature in all but two, which need Static Typing (`ST-Data001`) or 30 decimal digits (`type-0114`), and, in each run, the tests of the other language or version.
+Each test that is not applicable needs a 3.x specification or feature, or belongs to the other language or version in that run, except `ST-Data001` (Static Typing) and `type-0114` (30 decimal digits).
 
 **Open items.** The exit criterion tests none of these. Each is described in the slice named.
 
