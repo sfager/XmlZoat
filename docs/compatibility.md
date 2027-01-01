@@ -19,6 +19,8 @@ The differential suite (`tests/XmlZoat.UnitTests/Differential/XsltDifferentialTe
 | `xsl:sort case-order="upper-first"` | throws: `IndexOutOfRangeException` on Windows, `PlatformNotSupportedException` on Linux (net8.0) | sorts as specified | Not reproduced: a crash is not behaviour to keep | `sort-case-order` |
 | `disable-output-escaping` | writes the text unescaped | `NotSupportedException` at load (not implemented, `docs/conformance.md`) | the same | `text-escaping` |
 
+Outside the differential suite, the Phase 9 benchmarks showed one formatting difference: a `sum()` of 445 prices is written as `19509.100000000017` by XmlZoat and `19509.100000000016` by `XslCompiledTransform`. Both strings parse to the same double.
+
 ## System.Xml.XPath differences (XPath 1.0)
 
 The XPath 1.0 dialect (`LanguageLevel.XPath10`) follows XPath 1.0. `System.Xml.XPath` departs from the specification in the places below; the differential suite (`tests/XmlZoat.UnitTests/Differential/XPath10DifferentialTests.cs`, `KnownDifferences`) asserts the specified result for each.

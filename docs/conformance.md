@@ -2045,3 +2045,8 @@ Each test that is not applicable needs a 3.x specification or feature, or belong
 - A validated node has no document URI (slice 110).
 - `app-Demos/itunes` takes about 35 seconds in a Release build; left to Phase 9 (slice 118).
 - The scope deferred when Phase 7 closed is still deferred.
+
+## Phase 9, slice 123: benchmarks and the starting baseline
+
+- Benchmarks added for XSLT 1.0 against `System.Xml.Xsl`, XSLT 2.0, XMark-style XQuery and strict validation. The results and the status of each Phase 9 target are in [benchmarks.md](benchmarks.md). The library is unchanged.
+- **No-regression reference for Phase 9.** All conformance runs pass at 764ab5d on `net8.0` and `net48`. The per-test results agree between the two except XInclude `harold-79`, which passes on `net48` and fails on `net8.0` because the encoding is not supported there.
