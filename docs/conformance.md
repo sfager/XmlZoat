@@ -2007,3 +2007,41 @@ A user-defined type is now matched by its name, as `element(*, T)` already was. 
 Definitions that share a name and are not equivalent break the constraint of §2.2.5, whose result the specification leaves undefined; XmlZoat matches them.
 
 **Results.** No conformance result changes. The tests are in `SeparatelyCompiledSchemaTests`.
+
+## Phase 8 status (slice 122)
+
+Phase 8 of `docs/design.md` Section 15 is "Schema-aware integration across XSLT, XQuery and XPath", with the exit "schema-aware tests in QT3 and the XSLT suite". A test passes or is listed in `tests/expected-failures.txt` with a reviewed reason.
+
+A test counts as schema-aware here if its catalog entry or its test set requires the feature `schemaImport`, `schemaValidation`, `schema-location-hint`, `typedData` or `schema_aware`.
+
+**Exit criterion: met, on `net8.0` and `net48`, with identical results per test in the QT3, XSLT and XSD runs.** The table counts the schema-aware tests.
+
+| Run | Schema-aware and applicable | Passed | Listed as expected failures | Not applicable |
+| --- | --- | --- | --- | --- |
+| QT3 `XP20` | 24 | 24 | 0 | 819 |
+| QT3 `XQ10` | 447 | 445 | 2 | 396 |
+| XSLT 2.0 | 583 | 576 | 7 | 350 |
+| XSLT 1.0 | 4 | 3 | 1 | 929 |
+
+| Test | Kind | Reason |
+| --- | --- | --- |
+| `import-schema-137` | Deviation | An element is validated when it is complete, so the inner element's error is raised first (slice 93). |
+| `validation-0201` | Deviation | Indentation whitespace differs (slice 96). |
+| `type-functions-0401` | Deviation | Newlines from `xsl:text` that the expected result does not have (slice 96). |
+| `strip-space-009` (XSLT 2.0 and 1.0 runs) | Deviation | Expects an assertion on an ancestor's type to stop whitespace stripping (slice 118). |
+| `cbcl-validateexpr-9` | Deviation | An element with no declaration and no `xsi:type` is not strictly assessed (slice 104). |
+| `fn-idref-32` | Limitation | A validated tree does not keep the prefix as written (slice 101). |
+| `validation-0214`, `-0215` | After v1 | Need the XSLT 3.0 `item-separator` output parameter. |
+| `match-287` | After v1 | Needs XPath 3.0 syntax. |
+
+The tests that are not applicable are excluded by their catalog dependencies: a 3.x specification or feature in all but two, which need Static Typing (`ST-Data001`) or 30 decimal digits (`type-0114`), and, in each run, the tests of the other language or version.
+
+**Open items.** The exit criterion tests none of these. Each is described in the slice named.
+
+- XQST0036 counts imports only, which is narrower than XQuery 1.0 §4.11 (slice 115).
+- Under `copy-namespaces no-inherit`, a constructor in an enclosed expression still inherits its parent's bindings, and the validator cannot undeclare a prefix below the validated element (slice 116).
+- An `xsl:import-schema` with only `schema-location` is used whatever its import precedence (slice 117).
+- The XPath 2.0 API has no `XmlProcessor` facade, `XPathLevel`, default function namespace, default collation or typed variable declarations (slice 120).
+- A validated node has no document URI (slice 110).
+- `app-Demos/itunes` takes about 35 seconds in a Release build; left to Phase 9 (slice 118).
+- The scope deferred when Phase 7 closed is still deferred.
