@@ -15,7 +15,7 @@ using XmlZoat.Xslt.Compilation;
 namespace XmlZoat.Xslt.Runtime;
 
 /// <summary><c>xsl:for-each</c> (XSLT 2.0 §8): evaluates the body once for each item of the selected sequence, in the order the sort keys give.</summary>
-internal sealed class ForEachExpression : Expression
+internal sealed class ForEachExpression : Expression, ISequenceWriter
 {
     private readonly Expression _select;
     private readonly SortKey[] _sorts;
@@ -34,13 +34,22 @@ internal sealed class ForEachExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
+        var results = new List<Item>();
+        Run(context, results, null);
+        return SequenceIterator.Of(results.ToArray());
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) => Run(context, null, sink);
+
+    private void Run(DynamicContext context, List<Item>? results, ConstructionSink? sink)
+    {
         Item[] items = _select.Iterate(context).ToArray();
         if (_sorts.Length > 0)
         {
             items = Sorter.Sort(context, items, _sorts);
         }
 
-        var results = new List<Item>();
         DynamicContext.SavedFocus saved = context.SaveFocus();
         object? savedHost = context.Host;
 
@@ -56,10 +65,16 @@ internal sealed class ForEachExpression : Expression
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
                 context.SetFocus(items[i], i + 1, items.Length);
+                if (sink is not null)
+                {
+                    ConstructorSupport.WriteSequence(_body, context, sink);
+                    continue;
+                }
+
                 SequenceIterator body = _body.Iterate(context);
                 while (body.MoveNext())
                 {
-                    results.Add(body.Current);
+                    results!.Add(body.Current);
                 }
             }
         }
@@ -68,8 +83,6 @@ internal sealed class ForEachExpression : Expression
             context.RestoreFocus(saved);
             context.Host = savedHost;
         }
-
-        return SequenceIterator.Of(results.ToArray());
     }
 }
 
@@ -187,6 +200,9 @@ internal sealed class CopyExpression : ConstructorExpression
 
     public override Expression[] Children => new[] { _body };
 
+    // An atomic context item is returned as it is, so it is not written as a node would be.
+    public override bool CanWriteInto(DynamicContext context) => base.CanWriteInto(context) && context.HasFocus && context.ContextItem is NodeItem;
+
     public override Item? EvaluateItem(DynamicContext context)
     {
         Item item = FocusItem(context);
@@ -251,15 +267,18 @@ internal sealed class CopyExpression : ConstructorExpression
     private static void CopyNamespaces(NodeItem element, ConstructionSink sink)
     {
         TinyTree tree = element.Tree;
-        var chain = new List<int>();
+        List<int>? declaring = null;
         for (int p = element.Index; p >= 0; p = tree.Parent(p))
         {
-            chain.Add(p);
+            if (tree.Kind(p) == NodeKind.Element && tree.NamespaceBindings(p).Count > 0)
+            {
+                (declaring ??= new List<int>()).Add(p);
+            }
         }
 
-        for (int a = chain.Count - 1; a >= 0; a--)
+        for (int a = (declaring?.Count ?? 0) - 1; a >= 0; a--)
         {
-            IndexRange ns = tree.NamespaceBindings(chain[a]);
+            IndexRange ns = tree.NamespaceBindings(declaring![a]);
             for (int n = ns.First; n < ns.End; n++)
             {
                 sink.Namespace(tree.NsPrefix[n], tree.NsUri[n]);
@@ -580,7 +599,7 @@ internal sealed class MessageExpression : Expression
 }
 
 /// <summary><c>xsl:call-template</c> (XSLT 2.0 §10.1): evaluates a named template in the focus of the caller.</summary>
-internal sealed class CallTemplateExpression : Expression
+internal sealed class CallTemplateExpression : Expression, ISequenceWriter
 {
     private readonly string _name;
     private readonly Dictionary<string, NamedTemplate> _templates;
@@ -597,14 +616,22 @@ internal sealed class CallTemplateExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
+        var results = new List<Item>();
+        Run(context, results, null);
+        return SequenceIterator.Of(results.ToArray());
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) => Run(context, null, sink);
+
+    private void Run(DynamicContext context, List<Item>? results, ConstructionSink? sink)
+    {
         if (!_templates.TryGetValue(_name, out NamedTemplate? template))
         {
             throw XsltErrors.Error("XTDE0040", "There is no template named " + _name + ".");
         }
 
-        var results = new List<Item>();
-        TemplateEntry.Invoke(context, template.Body, WithParam.Evaluate(_params, context), null, 0, 0, results);
-        return SequenceIterator.Of(results.ToArray());
+        TemplateEntry.Invoke(context, template.Body, WithParam.Evaluate(_params, context), null, 0, 0, results, sink: sink);
     }
 }
 

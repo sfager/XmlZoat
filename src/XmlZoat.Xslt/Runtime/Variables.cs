@@ -12,7 +12,7 @@ namespace XmlZoat.Xslt.Runtime;
 /// <c>xsl:variable</c> in a sequence constructor (XSLT 2.0 §9.3): evaluates the value once, binds it to a frame slot, and
 /// evaluates the instructions that follow, which are the scope of the variable.
 /// </summary>
-internal sealed class LetExpression : Expression
+internal sealed class LetExpression : Expression, ISequenceWriter
 {
     private readonly int _slot;
     private readonly Expression _value;
@@ -34,6 +34,13 @@ internal sealed class LetExpression : Expression
         Item[] value = _value.Iterate(context).ToArray();
         context.Variables[_slot] = new SequenceValue(value);
         return _body.Iterate(context);
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink)
+    {
+        context.Variables[_slot] = new SequenceValue(_value.Iterate(context).ToArray());
+        ConstructorSupport.WriteSequence(_body, context, sink);
     }
 }
 
@@ -167,7 +174,7 @@ internal static class TemplateEntry
     /// leaves the current template rule and mode unchanged, XSLT 2.0 §10.1). Tunnel parameters of the caller are passed on, with
     /// those of <paramref name="arguments"/> added (§10.1.2).
     /// </summary>
-    public static void Invoke(DynamicContext context, TemplateBody body, ParamArgument[]? arguments, NodeItem? node, int position, int size, List<Item> results, TemplateRule? rule = null, RuleSet? rules = null)
+    public static void Invoke(DynamicContext context, TemplateBody body, ParamArgument[]? arguments, NodeItem? node, int position, int size, List<Item>? results, TemplateRule? rule = null, RuleSet? rules = null, ConstructionSink? sink = null)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
         using (context.EnterDepth())
@@ -191,10 +198,16 @@ internal static class TemplateEntry
             }
 
             BindParameters(frame, body, arguments, tunnels);
+            if (sink is not null)
+            {
+                ConstructorSupport.WriteSequence(body.Expression, frame, sink);
+                return;
+            }
+
             SequenceIterator content = body.Expression.Iterate(frame);
             while (content.MoveNext())
             {
-                results.Add(content.Current);
+                results!.Add(content.Current);
             }
         }
     }

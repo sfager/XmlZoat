@@ -4,12 +4,13 @@ using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
 using XmlZoat.Core.Trees;
 using XmlZoat.Expressions.Runtime;
+using XmlZoat.Expressions.Runtime.Nodes;
 using XmlZoat.Expressions.Types;
 
 namespace XmlZoat.Xslt.Runtime;
 
 /// <summary><c>xsl:apply-templates</c> (XSLT 2.0 §6): applies the best template rule of a mode to each selected node.</summary>
-internal sealed class ApplyTemplatesExpression : Expression
+internal sealed class ApplyTemplatesExpression : Expression, ISequenceWriter
 {
     private readonly Expression _select;
     private readonly string? _mode;
@@ -32,6 +33,16 @@ internal sealed class ApplyTemplatesExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
+        var results = new List<Item>();
+        Run(context, results, null);
+        return SequenceIterator.Of(results.ToArray());
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) => Run(context, null, sink);
+
+    private void Run(DynamicContext context, List<Item>? results, ConstructionSink? sink)
+    {
         Item[] selected = _select.Iterate(context).ToArray();
         if (_sorts.Length > 0)
         {
@@ -39,7 +50,6 @@ internal sealed class ApplyTemplatesExpression : Expression
         }
 
         ParamArgument[]? arguments = WithParam.Evaluate(_params, context);
-        var results = new List<Item>();
         RuleSet rules = _mode is null
             ? (context.Host as TemplateState)?.Rules ?? _modes.Lookup(string.Empty)
             : _modes.Lookup(_mode);
@@ -50,35 +60,42 @@ internal sealed class ApplyTemplatesExpression : Expression
                 throw XsltErrors.Error("XTTE0520", "The select expression of xsl:apply-templates returned an item that is not a node.");
             }
 
-            ApplyTo(context, rules, node, i + 1, selected.Length, results, arguments);
+            ApplyTo(context, rules, node, i + 1, selected.Length, results, sink, arguments);
         }
-
-        return SequenceIterator.Of(results.ToArray());
     }
 
     /// <summary>Applies the best rule, or the built-in rule of the node kind (XSLT 2.0 §6.6), to one node.</summary>
-    internal static void ApplyTo(DynamicContext context, RuleSet rules, NodeItem node, int position, int size, List<Item> results, ParamArgument[]? arguments = null)
+    internal static void ApplyTo(DynamicContext context, RuleSet rules, NodeItem node, int position, int size, List<Item>? results, ConstructionSink? sink, ParamArgument[]? arguments = null)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
         TemplateRule? rule = rules.Find(context, node);
         if (rule is not null)
         {
-            TemplateEntry.Invoke(context, rule.Body, arguments, node, position, size, results, rule, rules);
+            TemplateEntry.Invoke(context, rule.Body, arguments, node, position, size, results, rule, rules, sink);
             return;
         }
 
         using (context.EnterDepth())
         {
-            BuiltIn(context, rules, node, results, arguments);
+            BuiltIn(context, rules, node, results, sink, arguments);
         }
     }
 
     /// <summary>The built-in template rule for the kind of <paramref name="node"/> (XSLT 2.0 §6.6).</summary>
-    internal static void BuiltIn(DynamicContext context, RuleSet rules, NodeItem node, List<Item> results, ParamArgument[]? arguments)
+    internal static void BuiltIn(DynamicContext context, RuleSet rules, NodeItem node, List<Item>? results, ConstructionSink? sink, ParamArgument[]? arguments)
     {
         if (node.IsAttribute || node.IsNamespace || node.NodeKind == NodeKind.Text)
         {
-            results.Add(TextNode.Create(node.GetStringValue()));
+            string value = node.GetStringValue();
+            if (sink is not null)
+            {
+                sink.Text(value.AsSpan());
+            }
+            else
+            {
+                results!.Add(TextNode.Create(value));
+            }
+
             return;
         }
 
@@ -87,7 +104,7 @@ internal sealed class ApplyTemplatesExpression : Expression
             var children = new List<NodeItem>(NodeAxes.Select(node, Axis.Child));
             for (int i = 0; i < children.Count; i++)
             {
-                ApplyTo(context, rules, children[i], i + 1, children.Count, results, arguments);
+                ApplyTo(context, rules, children[i], i + 1, children.Count, results, sink, arguments);
             }
         }
     }
@@ -97,7 +114,7 @@ internal sealed class ApplyTemplatesExpression : Expression
 /// <c>xsl:next-match</c> and <c>xsl:apply-imports</c> (XSLT 2.0 §6.6, §6.7): apply the next best template rule, or the next best one
 /// from an imported module, to the context node, in the current mode and with the focus unchanged.
 /// </summary>
-internal sealed class NextRuleExpression : Expression
+internal sealed class NextRuleExpression : Expression, ISequenceWriter
 {
     private readonly bool _imports;
     private readonly WithParam[] _params;
@@ -112,6 +129,16 @@ internal sealed class NextRuleExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context)
     {
+        var results = new List<Item>();
+        Run(context, results, null);
+        return SequenceIterator.Of(results.ToArray());
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) => Run(context, null, sink);
+
+    private void Run(DynamicContext context, List<Item>? results, ConstructionSink? sink)
+    {
         string name = _imports ? "xsl:apply-imports" : "xsl:next-match";
         if (context.Host is not TemplateState { Rule: { } current, Rules: { } rules })
         {
@@ -125,20 +152,17 @@ internal sealed class NextRuleExpression : Expression
 
         ParamArgument[]? arguments = WithParam.Evaluate(_params, context);
         TemplateRule? next = _imports ? rules.FindImported(context, node, current) : rules.FindAfter(context, node, current);
-        var results = new List<Item>();
         if (next is not null)
         {
-            TemplateEntry.Invoke(context, next.Body, arguments, node, context.Position, context.Size, results, next, rules);
+            TemplateEntry.Invoke(context, next.Body, arguments, node, context.Position, context.Size, results, next, rules, sink);
         }
         else
         {
             using (context.EnterDepth())
             {
-                ApplyTemplatesExpression.BuiltIn(context, rules, node, results, arguments);
+                ApplyTemplatesExpression.BuiltIn(context, rules, node, results, sink, arguments);
             }
         }
-
-        return SequenceIterator.Of(results.ToArray());
     }
 }
 
@@ -148,13 +172,21 @@ internal static class TextNode
     public static NodeItem Create(string value)
     {
         var builder = new TreeBuilder(fragment: true, null);
-        builder.Text(value.AsSpan());
+        if (value.Length == 0)
+        {
+            builder.EmptyTextNode();
+        }
+        else
+        {
+            builder.Text(value.AsSpan());
+        }
+
         return NodeItem.Root(builder.Build());
     }
 }
 
 /// <summary><c>xsl:value-of</c> (XSLT 2.0 §11.4.2): the items joined with the separator, as one text node.</summary>
-internal sealed class ValueOfExpression : Expression
+internal sealed class ValueOfExpression : Expression, ISequenceWriter
 {
     private readonly Expression _content;
     private readonly Expression? _separator;
@@ -169,7 +201,10 @@ internal sealed class ValueOfExpression : Expression
 
     public override Expression[] Children => _separator is null ? new[] { _content } : new[] { _content, _separator };
 
-    public override SequenceIterator Iterate(DynamicContext context)
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) => sink.Text(Value(context).AsSpan());
+
+    private string Value(DynamicContext context)
     {
         string separator = _defaultSeparator;
         if (_separator is not null)
@@ -177,7 +212,12 @@ internal sealed class ValueOfExpression : Expression
             separator = _separator.EvaluateItem(context)?.GetStringValue() ?? string.Empty;
         }
 
-        string text = Join(context, _content, separator);
+        return Join(context, _content, separator);
+    }
+
+    public override SequenceIterator Iterate(DynamicContext context)
+    {
+        string text = Value(context);
 
         // A zero-length text node is not part of the result (XDM: text nodes are never empty in a tree).
         return text.Length == 0 ? SequenceIterator.Empty : SequenceIterator.Of(new Item[] { TextNode.Create(text) });

@@ -167,6 +167,42 @@ for each sibling, so it is quadratic on a wide parent; no benchmark measures thi
 before. None of that has been profiled. `keys`, the XMark joins and the recursive function are unchanged. Parse, XPath 2.0
 and stylesheet compilation did not move beyond noise.
 
+## After slice 125: element construction
+
+The same machine and commands, for the `Parse`, `Xslt` and `XMark` suites. The `System.Xml.Xsl` rows ran about 10% slower
+than in the previous run, so a timing difference of that size is noise. Profiling answered the question the slice 123
+section left open, and found two costs:
+
+- Every tree builder started with arrays sized for a document: about 5 KB for a single text node.
+- Instructions returned finished nodes, which each enclosing constructor copied again. An identity transformation allocated
+  13 KB per node on a chain 100 elements deep and 41 KB on a chain 400 deep; it now allocates about 1.5 KB at either depth.
+
+A fragment builder now starts small, and the instructions that make up the content of a node write into it.
+
+XSLT 1.0, transform only, 4,000 items. The ratio is XmlZoat's time over that of `System.Xml.Xsl` (`net8.0` / `net48`):
+
+| Workload | Time before | Time after | Allocated before | Allocated after | Ratio after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| dispatch | 63 / 93 ms | 23 / 35 ms | 314 MB | 47 MB | 6.1x / 4.6x |
+| identity | 141 / 197 ms | 43 / 68 ms | 742 MB | 99 MB | 4.0x / 4.6x |
+| table | 45 / 61 ms | 8.2 / 16 ms | 233 MB | 20 MB | 5.6x / 6.1x |
+| sort | 17 / 22 ms | 4.1 / 7.4 ms | 29 MB | 7 MB | 0.96x / 1.6x |
+| strings | 22 / 32 ms | 11 / 18 ms | 72 MB | 28 MB | 2.6x / 2.7x |
+| recursion | 26 / 46 ms | 23 / 41 ms | 137 MB | 69 MB | 5.0x / 6.7x |
+| keys | 76 / 142 ms | 86 / 158 ms | 144 MB | 144 MB | 82x / 93x |
+| numbers | 3.0 / 4.1 s | 2.7 / 4.2 s | 23 GB | 23 GB | 0.70x / 0.94x |
+
+End to end (parse, transform and serialize), `dispatch` is 2.0x / 2.5x, `identity` 2.3x / 2.8x, `table` 1.6x / 2.1x,
+`recursion` 1.5x / 1.8x, `strings` 0.93x / 1.0x and `sort` 0.91x / 1.1x.
+
+XQuery changes only through the smaller builders: at 4,000 items Q2 allocates 12 MB (from 25 MB) and takes 7.3 / 9.8 ms
+(from 11 / 13 ms), and Q17 allocates 9 MB (from 19 MB) and takes 5.8 / 7.6 ms (from 8.0 / 10 ms). Parse allocates what it
+did. XSLT 2.0 `regex` and `keys` on 20,000 items allocate about 40% less.
+
+Against the target of being **faster than `XslCompiledTransform`**: still missed. Transform only, `numbers` is ahead on
+both runtimes and `sort` is level on `net8.0`; the other six are slower, `keys` by far the most. `keys`, `numbers`, the
+XMark joins and the recursive function that passes a sequence down were not touched.
+
 ## Phase 2: how it was measured
 
 | | |

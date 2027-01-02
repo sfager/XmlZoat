@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Threading;
 using XmlZoat.Core.Errors;
@@ -172,6 +173,19 @@ internal sealed class DynamicContext
             throw new XmlZoatDynamicException(
                 ErrorCodes.FOER0000,
                 "The evaluation is nested more than " + MaxDepth.ToString(System.Globalization.CultureInfo.InvariantCulture) + " levels deep.");
+        }
+
+        // A level can be many method calls deep, and a thread can have a small stack, so the count alone does not prevent an overflow.
+        try
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+        }
+        catch (InsufficientExecutionStackException)
+        {
+            _depth--;
+            throw new XmlZoatDynamicException(
+                ErrorCodes.FOER0000,
+                "The evaluation is nested too deeply for the stack of this thread, at " + _depth.ToString(System.Globalization.CultureInfo.InvariantCulture) + " levels.");
         }
 
         return new DepthScope(this);

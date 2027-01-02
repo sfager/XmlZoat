@@ -43,6 +43,7 @@ internal sealed class ConstructionSettings
 internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
 {
     private bool _strip;
+    private bool _afterAtomic;
     private readonly IXdmEventSink _inner;
     private readonly ConstructionSettings _settings;
     private const byte ElementKind = 0;
@@ -50,8 +51,8 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     private readonly List<string> _prefixes = new();
     private readonly List<string> _uris = new();
     private readonly List<bool> _fromNames = new();
-    private int[] _marks = new int[16];
-    private int[] _directRoots = new int[16];
+    private int[] _marks = new int[4];
+    private int[] _directRoots = new int[4];
     private readonly List<string> _hiding = new();
     private int _elements;
     private readonly List<byte> _kinds = new();
@@ -74,14 +75,38 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// </summary>
     public bool Strip
     {
-        get => _strip;
+        get => _strip || ForceStrip;
         set => _strip = value;
     }
+
+    /// <summary>Strips whatever <see cref="Strip"/> is set to: content that is written straight in keeps nothing that a parent would have removed from a copy of it.</summary>
+    public bool ForceStrip { get; set; }
+
+    /// <summary>
+    /// Whether the instructions of XSLT may write what they produce straight into this sink instead of returning nodes to be copied.
+    /// Not in XQuery, where a constructor inside an enclosed expression is copied by the rules for copies (XQuery 1.0 §3.7.1.3).
+    /// </summary>
+    public bool CanWriteDirectly => _settings.XsltAttributes && _settings.InheritNamespaces;
+
+    /// <summary>Writes an atomic value as text, with a space before it if the item before it was one too (XSLT 2.0 §5.7.1).</summary>
+    public void Atomic(string value)
+    {
+        if (_afterAtomic)
+        {
+            Text(" ".AsSpan());
+        }
+
+        Text(value.AsSpan());
+        _afterAtomic = true;
+    }
+
+    /// <summary>Says that the next atomic value does not follow one: a node came between, or a new part of a constructor's content begins.</summary>
+    public void EndAtomicRun() => _afterAtomic = false;
 
     /// <inheritdoc />
     public void UseTypes(TypeRegistry types)
     {
-        if (!_strip && _inner is IXdmAnnotationSink sink)
+        if (!Strip && _inner is IXdmAnnotationSink sink)
         {
             sink.UseTypes(types);
         }
@@ -90,7 +115,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void Nilled()
     {
-        if (!_strip && _inner is IXdmAnnotationSink sink)
+        if (!Strip && _inner is IXdmAnnotationSink sink)
         {
             sink.Nilled();
         }
@@ -99,7 +124,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void TypedValue(AtomicValue[] values)
     {
-        if (!_strip && _inner is IXdmAnnotationSink sink)
+        if (!Strip && _inner is IXdmAnnotationSink sink)
         {
             sink.TypedValue(values);
         }
@@ -108,7 +133,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void ElementOnlyContent()
     {
-        if (!_strip && _inner is IXdmAnnotationSink sink)
+        if (!Strip && _inner is IXdmAnnotationSink sink)
         {
             sink.ElementOnlyContent();
         }
@@ -117,7 +142,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void AttributeTypedValue(AtomicValue[] values)
     {
-        if (!_strip && _inner is IXdmAnnotationSink sink)
+        if (!Strip && _inner is IXdmAnnotationSink sink)
         {
             sink.AttributeTypedValue(values);
         }
@@ -182,6 +207,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void StartDocument(string? baseUri)
     {
+        EndAtomicRun();
         if (_nodeDepth > 0 || _suppressedDocuments > 0)
         {
             // A document node used as content stands for its children.
@@ -201,6 +227,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void EndDocument()
     {
+        EndAtomicRun();
         if (_suppressedDocuments > 0)
         {
             _suppressedDocuments--;
@@ -216,6 +243,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void StartElement(int nameCode, string prefix, int typeCode)
     {
+        EndAtomicRun();
         CloseStartTag();
         Produced = true;
         if (_elements == _marks.Length)
@@ -228,7 +256,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         _marks[_elements++] = _prefixes.Count;
         _kinds.Add(ElementKind);
         _nodeDepth++;
-        _inner.StartElement(nameCode, prefix, _strip ? TypeCodes.Untyped : typeCode);
+        _inner.StartElement(nameCode, prefix, Strip ? TypeCodes.Untyped : typeCode);
         _elementUri = NamePool.Shared.GetNamespaceUri(nameCode);
         _startTagOpen = true;
         EnsureElementBinding(prefix, NamePool.Shared.GetNamespaceUri(nameCode));
@@ -287,6 +315,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <summary>A namespace declaration written in the query: always kept (XQuery 1.0 §3.7.1.2).</summary>
     public void DeclareNamespace(string prefix, string uri)
     {
+        EndAtomicRun();
         if (_nodeDepth == 0)
         {
             Produced = true;
@@ -306,6 +335,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void Attribute(int nameCode, string prefix, string value, int typeCode)
     {
+        EndAtomicRun();
         bool standalone = _nodeDepth == 0;
         if (!standalone && _settings.RecoverMisplacedAttributes && (_kinds[_kinds.Count - 1] == DocumentKind || !_startTagOpen))
         {
@@ -330,12 +360,13 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
         string uri = NamePool.Shared.GetNamespaceUri(nameCode);
         string usedPrefix = standalone ? prefix : AttributePrefix(prefix, uri);
         _hiding.Remove(usedPrefix);
-        _inner.Attribute(nameCode, usedPrefix, value, _strip ? TypeCodes.UntypedAtomic : typeCode);
+        _inner.Attribute(nameCode, usedPrefix, value, Strip ? TypeCodes.UntypedAtomic : typeCode);
     }
 
     /// <inheritdoc />
     public void EndElement()
     {
+        EndAtomicRun();
         CloseStartTag();
         _kinds.RemoveAt(_kinds.Count - 1);
         _nodeDepth--;
@@ -354,6 +385,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
             return;
         }
 
+        EndAtomicRun();
         Produced = true;
         CloseStartTag();
         _inner.Text(text);
@@ -362,6 +394,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void Comment(string text)
     {
+        EndAtomicRun();
         Produced = true;
         CloseStartTag();
         _inner.Comment(text);
@@ -370,6 +403,7 @@ internal sealed class ConstructionSink : IXdmEventSink, IXdmAnnotationSink
     /// <inheritdoc />
     public void ProcessingInstruction(string target, string data)
     {
+        EndAtomicRun();
         Produced = true;
         CloseStartTag();
         _inner.ProcessingInstruction(target, data);
@@ -841,37 +875,76 @@ internal static class ConstructorSupport
 
     private static void WriteContentCore(Expression part, DynamicContext context, ConstructionSink sink)
     {
-        if (part is IContentWriter writer)
+        // Each part of the content of a constructor is a sequence of its own: <a>{1}{2}</a> has no space.
+        sink.EndAtomicRun();
+        if (part is IContentWriter writer && (part is not ISequenceWriter || sink.CanWriteDirectly))
         {
             writer.WriteContent(context, sink);
-            return;
         }
-
-        if (part is ConstructorExpression constructor)
+        else if (part is ConstructorExpression constructor)
         {
             constructor.Construct(context, sink);
-            return;
+        }
+        else
+        {
+            CopyItems(part, context, sink);
         }
 
+        sink.EndAtomicRun();
+    }
+
+    /// <summary>
+    /// Writes an operand of an instruction that writes its content straight into <paramref name="sink"/>: it continues the sequence the
+    /// instruction is producing, so atomic values on both sides of the boundary are still separated by a space.
+    /// </summary>
+    public static void WriteSequence(Expression part, DynamicContext context, ConstructionSink sink)
+    {
+        if (sink.CanWriteDirectly)
+        {
+            if (part is ISequenceWriter writer)
+            {
+                writer.WriteContent(context, sink);
+                return;
+            }
+
+            if (part is ConstructorExpression constructor && constructor.CanWriteInto(context))
+            {
+                // Returned as a node, it would be copied under the mode in force here, whatever its own.
+                bool strip = sink.Strip;
+                bool forced = sink.ForceStrip;
+                sink.ForceStrip = forced || strip;
+                sink.Strip = ((IConstructionMode)constructor).StripIn(sink);
+                try
+                {
+                    constructor.Construct(context, sink);
+                }
+                finally
+                {
+                    sink.ForceStrip = forced;
+                    sink.Strip = strip;
+                }
+
+                return;
+            }
+        }
+
+        CopyItems(part, context, sink);
+    }
+
+    private static void CopyItems(Expression part, DynamicContext context, ConstructionSink sink)
+    {
         SequenceIterator it = part.Iterate(context);
-        bool previousAtomic = false;
         while (it.MoveNext())
         {
             Item item = it.Current;
             if (item is NodeItem node)
             {
                 sink.CopyNode(node);
-                previousAtomic = false;
+                sink.EndAtomicRun();
             }
             else
             {
-                if (previousAtomic)
-                {
-                    sink.Text(" ".AsSpan());
-                }
-
-                sink.Text(item.GetStringValue().AsSpan());
-                previousAtomic = true;
+                sink.Atomic(item.GetStringValue());
             }
         }
     }
@@ -885,6 +958,14 @@ internal interface IContentWriter
 {
     /// <summary>Writes the content to <paramref name="sink"/>.</summary>
     void WriteContent(DynamicContext context, ConstructionSink sink);
+}
+
+/// <summary>
+/// An instruction that can write what it produces straight into the content being built, instead of returning nodes that are then copied.
+/// <see cref="ConstructorSupport.WriteSequence"/> calls it only where <see cref="ConstructionSink.CanWriteDirectly"/> holds.
+/// </summary>
+internal interface ISequenceWriter : IContentWriter
+{
 }
 
 /// <summary>An expression that decides whether the nodes it writes into a <see cref="ConstructionSink"/> lose their type annotations.</summary>
@@ -919,6 +1000,9 @@ internal abstract class ConstructorExpression : Expression, IConstructionMode
     public override SequenceType StaticType => ConstructorSupport.One(_kind, _mayBeEmpty);
 
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
+
+    /// <summary>Whether <see cref="Construct"/> does what copying the node that <see cref="Expression.EvaluateItem"/> returns would do.</summary>
+    public virtual bool CanWriteInto(DynamicContext context) => Settings.InheritNamespaces;
 
     /// <summary>Writes the constructed node to <paramref name="sink"/>.</summary>
     public abstract void Construct(DynamicContext context, ConstructionSink sink);
