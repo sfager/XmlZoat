@@ -211,6 +211,10 @@ internal sealed class LogicalExpression : Expression
 
     public override Expression[] Children => new[] { _left, _right };
 
+    public bool IsAnd => _isAnd;
+
+    public Expression Left => _left;
+
     public override bool EffectiveBooleanValue(DynamicContext context) =>
         _isAnd
             ? _left.EffectiveBooleanValue(context) && _right.EffectiveBooleanValue(context)

@@ -198,6 +198,17 @@ internal sealed class DynamicContext
     private SequenceValue[]? _globalValues;
     private byte[]? _globalState;
 
+    private Dictionary<JoinPlan, JoinState>? _joinStates;
+    private int _joinLookups;
+
+    /// <summary>The join indexes of the run, kept by the context it started in.</summary>
+    internal Dictionary<JoinPlan, JoinState> JoinStates => Root._joinStates ??= new Dictionary<JoinPlan, JoinState>();
+
+    /// <summary>How many times in the run an index answered for a <c>for</c> clause.</summary>
+    internal int JoinLookups => Root._joinLookups;
+
+    internal void CountJoinLookup() => Root._joinLookups++;
+
     /// <summary>The context a query started in; its frame holds the host-supplied variables. Null in the root itself.</summary>
     private DynamicContext Root => _root ?? this;
 

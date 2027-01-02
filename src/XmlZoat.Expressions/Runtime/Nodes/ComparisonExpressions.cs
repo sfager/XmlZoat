@@ -95,6 +95,13 @@ internal sealed class GeneralComparison : Expression
 
     public override Expression[] Children => new[] { _left, _right };
 
+    public Expression Left => _left;
+
+    public Expression Right => _right;
+
+    /// <summary>Whether this is <c>=</c> under the code point collation, where strings are equal only if they are the same characters.</summary>
+    public bool IsCodepointEquality => _operator == ComparisonOperator.Eq && _collation is CodepointCollation;
+
     public override bool EffectiveBooleanValue(DynamicContext context)
     {
         SequenceIterator left = Sequences.Atomize(_left.Iterate(context));
