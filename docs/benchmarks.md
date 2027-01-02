@@ -265,6 +265,24 @@ item at each call: 289 ms on 80,000 items.
 
 A function that builds a new sequence at each call, such as with `subsequence($s, 2)`, is still quadratic.
 
+## After slice 129: keys
+
+The same machine and commands, for the `Xslt` suites. A lookup of one key value no longer copies the nodes it finds, and
+building the index of a key makes a node only where its pattern could match.
+
+| XSLT 1.0 `keys`, 4,000 items (`net8.0` / `net48`) | Before | After |
+| --- | ---: | ---: |
+| Transform | 55 / 106 ms | 5.0 / 10 ms |
+| Allocated | 88 / 103 MB | 8.9 / 9.6 MB |
+| Against `System.Xml.Xsl`, transform | 53x / 68x | 4.8x / 6.3x |
+| End to end | 65 / 122 ms | 20 / 29 ms |
+
+End to end against `System.Xml.Xsl`, `keys` is 1.7x / 1.5x at 1,000 items and 1.0x / 1.4x at 4,000. XSLT 2.0 `keys` on 20,000 items went
+from 53 / 68 ms and 71 MB to 36 / 50 ms and 29 MB. The other timings did not move; `recursion` allocates about 6% less. A probe of 4,000 and 16,000
+items under `net8.0` allocated 9.2 and 37 MB and took 4.9 and 25 ms: the quadratic cost is gone.
+
+Transform only, `keys` is still slower than `System.Xml.Xsl`, so that target is still missed.
+
 ## Phase 2: how it was measured
 
 | | |

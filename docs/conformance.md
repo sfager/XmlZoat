@@ -2092,3 +2092,15 @@ A function that calls itself with a sequence and an index did work on the whole 
 - **`$items[$at]`**, where the predicate is a variable or literal holding one number, picks the item without trying the others.
 - **Still quadratic:** recursion that builds a new sequence at each call, such as `f:g(subsequence($s, 2))`, `remove($s, 1)` or `$s[position() gt 1]`. A declared type is still checked against every item at each call, which costs time but no copy, where the value is not the function's own parameter passed on: two functions that call each other with `as="element(item)*"`, or a template parameter with such a type.
 - The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).
+
+## Phase 9, slice 129: keys
+
+Muenchian grouping calls `key()` once for every node, and each call copied the whole group, so it was quadratic.
+
+- **A lookup of one value** returns the nodes of the index as they stand. They were indexed in document order, each once, so there is
+  nothing to copy or sort. An XSLT 1.0 stylesheet no longer copies them again to check that they are a node-set.
+- **Building an index** makes a node only for a position that the `match` pattern of the key could match.
+- **Fixed:** a key value of negative zero was not found by `0`, although the two are equal.
+- **Still linear in the size of the index:** each lookup of a key with a collation, or of a date, time or other value that is not a
+  string, number or boolean. Each distinct third argument of `key()` builds its own index.
+- The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).

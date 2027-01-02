@@ -31,6 +31,12 @@ internal sealed class PatternAlternative
     /// <summary>The priority of the pattern when the template has no <c>priority</c> attribute (§6.4).</summary>
     public double DefaultPriority { get; }
 
+    /// <summary>False only if the node at <paramref name="index"/> of <paramref name="tree"/>, not an attribute or namespace node, cannot match.</summary>
+    public bool CouldMatchTreeNode(TinyTree tree, int index) => _matcher?.CouldMatchTreeNode(tree, index) ?? true;
+
+    /// <summary>False only if no attribute node can match.</summary>
+    public bool CouldMatchAttributes => _matcher?.CouldMatchAttributes ?? true;
+
     public bool Matches(DynamicContext context, NodeItem node)
     {
         if (_matcher is not null)

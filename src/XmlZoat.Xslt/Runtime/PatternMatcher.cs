@@ -19,6 +19,12 @@ internal abstract class PatternMatcher
     /// <summary>A test that needs no frame and that every matching node passes.</summary>
     public abstract bool CouldMatch(NodeItem node);
 
+    /// <summary>False only if the node at <paramref name="index"/> of <paramref name="tree"/>, not an attribute or namespace node, cannot match; decided without making a node.</summary>
+    public abstract bool CouldMatchTreeNode(TinyTree tree, int index);
+
+    /// <summary>False only if no attribute node can match.</summary>
+    public abstract bool CouldMatchAttributes { get; }
+
     /// <summary>Whether <paramref name="node"/> matches. <paramref name="frame"/> is null if there are no predicates, and its focus is changed otherwise.</summary>
     public abstract bool Matches(DynamicContext? frame, NodeItem node);
 
@@ -48,6 +54,10 @@ internal abstract class PatternMatcher
         public override bool CouldMatch(NodeItem node) => node.NodeKind == NodeKind.Document;
 
         public override bool Matches(DynamicContext? frame, NodeItem node) => CouldMatch(node);
+
+        public override bool CouldMatchTreeNode(TinyTree tree, int index) => tree.Kind(index) == NodeKind.Document;
+
+        public override bool CouldMatchAttributes => false;
     }
 
     private sealed class StepMatcher : PatternMatcher
@@ -77,6 +87,13 @@ internal abstract class PatternMatcher
             };
             return onAxis && _step.Test.Matches(node);
         }
+
+        public override bool CouldMatchTreeNode(TinyTree tree, int index) =>
+            _step.Axis != Axis.Attribute
+            && (_step.Axis is not (Axis.Child or Axis.Descendant) || tree.Kind(index) != NodeKind.Document)
+            && _step.Test.MatchesTreeNode(tree, index) != false;
+
+        public override bool CouldMatchAttributes => _step.Axis is Axis.Attribute or Axis.Self;
 
         public override bool Matches(DynamicContext? frame, NodeItem node)
         {
