@@ -224,6 +224,23 @@ items these take 26 to 52 ms and allocate 18 to 36 MB, from 0.8 to 7.6 s and 5 t
 Still superlinear: Muenchian grouping with `keys`, the XMark joins, the recursive function that passes a sequence down, and
 patterns with a positional predicate.
 
+## After slice 127: joins
+
+The same machine and commands, for the `XMark` suite. An equality join in a `where` clause now looks its items up in an index.
+
+| Query, 4,000 items (`net8.0` / `net48`) | Time before | Time after | Allocated before | Allocated after |
+| --- | ---: | ---: | ---: | ---: |
+| Q8 | 5.2 / 7.9 s | 22 / 27 ms | 21 GB | 31 MB |
+| Q9 | 10 / 16 s | 29 / 39 ms | 42 GB | 58 MB |
+
+From 1,000 to 4,000 items both now allocate about 4x as much. Time grows 5.9x / 6.7x for Q8 (3.7 / 4.1 ms to 22 / 27 ms)
+and 3.8x / 4.8x for Q9 (7.5 / 8.1 ms to 29 / 39 ms). A probe on `net8.0`, one run of each, took 90 ms and 127 MB for Q8 and
+136 ms and 239 MB for Q9 on 16,000 items. The other queries did not move: Q5 and Q2 read slower in
+this run on `net8.0`, and timing them alone against the build before the change showed no difference.
+
+Q11 (`>` rather than `=`) and the self-join (a predicate that calls a function) are still nested loops: 6 / 11 s and
+7 / 10 s.
+
 ## Phase 2: how it was measured
 
 | | |

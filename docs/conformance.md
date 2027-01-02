@@ -2075,3 +2075,10 @@ Each test that is not applicable needs a 3.x specification or feature, or belong
 - **Still quadratic:** a `count` or `from` pattern with a positional predicate, such as `item[1]`, because the pattern itself looks at the siblings each time. With no `count` attribute, `level="any"` also walks back to the previous node of the same kind and name, so one instruction that numbers elements of many different names still does work in proportion to names times nodes.
 - No conformance test changed on `net8.0` or `net48`.
 - The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).
+
+## Phase 9, slice 127: joins in FLWOR expressions
+
+- **Equality joins.** A `for` clause followed by `where A = B`, where one side is read from the clause's variable and the other is not, evaluated the condition for every item each time the clause ran. The items are now indexed by that side, and each run of the clause binds only the items that can match. The `where` clause still runs on them.
+- **When an index is used.** The `=` is the condition or the first operand of an `and`, under the code point collation, and the clause has no declared type. The source and both sides are made only of paths without predicates, variables, literals and the context item. The source has at least 8 items and is met a second time with the same context item and variables. Every key and value is a string, `xs:untypedAtomic` or `xs:anyURI`. Anything else is evaluated by the loop as before, and so is a source or side that raises an error while being indexed.
+- **Still nested loops:** comparisons other than `=` (XMark Q11), `eq`, numeric and other typed keys, a predicate such as `$items[key(.) = $value]`, a `let` between the `for` and the `where`, an equality that reads the variable of an earlier `for` clause, an equality that is not the first operand of an `and`, and a key made by a function call, such as `string($t/@who)`.
+- The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).

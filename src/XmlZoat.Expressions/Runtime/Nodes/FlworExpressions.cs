@@ -69,12 +69,18 @@ internal sealed class FlworExpression : Expression
     private readonly FlworClause[] _clauses;
     private readonly FlworOrderSpec[]? _order;
     private readonly Expression _return;
+    private readonly JoinPlan?[] _joins;
 
     public FlworExpression(FlworClause[] clauses, FlworOrderSpec[]? order, Expression result)
     {
         _clauses = clauses;
         _order = order;
         _return = result;
+        _joins = new JoinPlan?[clauses.Length];
+        for (int i = 0; i + 1 < clauses.Length; i++)
+        {
+            _joins[i] = JoinPlan.For(clauses[i], clauses[i + 1]);
+        }
     }
 
     public override SequenceType StaticType
@@ -261,7 +267,7 @@ internal sealed class FlworExpression : Expression
                     default:
                         if (forward)
                         {
-                            _iterators[i] = c.Expression.Iterate(_context);
+                            _iterators[i] = (SequenceIterator?)_owner._joins[i]?.Open(_context) ?? c.Expression.Iterate(_context);
                             _positions[i] = 0;
                         }
 
@@ -274,7 +280,7 @@ internal sealed class FlworExpression : Expression
                             _context.Variables[c.Slot] = new SequenceValue(single);
                             if (c.PositionSlot >= 0)
                             {
-                                _context.Variables[c.PositionSlot] = new SequenceValue(new Item[] { IntegerValue.Of(++_positions[i]) });
+                                _context.Variables[c.PositionSlot] = new SequenceValue(new Item[] { IntegerValue.Of(source is JoinIterator join ? join.Position : ++_positions[i]) });
                             }
 
                             forward = true;
