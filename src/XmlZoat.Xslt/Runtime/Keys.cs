@@ -104,7 +104,14 @@ internal sealed class KeyTable
 /// <summary>The nodes of one tree, indexed by the values of one key.</summary>
 internal sealed class KeyIndex
 {
-    private readonly Dictionary<string, List<NodeItem>> _exact = new(StringComparer.Ordinal);
+    private sealed class Bucket
+    {
+        public List<NodeItem> Nodes { get; } = new();
+
+        public Item[]? Shared { get; set; }
+    }
+
+    private readonly Dictionary<string, Bucket> _exact = new(StringComparer.Ordinal);
     private readonly List<KeyValuePair<string, NodeItem>> _strings = new();
     private readonly List<KeyValuePair<AtomicValue, NodeItem>> _others = new();
     private readonly ICollation? _collation;
@@ -135,11 +142,12 @@ internal sealed class KeyIndex
             return;
         }
 
-        if (!_exact.TryGetValue(text, out List<NodeItem>? nodes))
+        if (!_exact.TryGetValue(text, out Bucket? bucket))
         {
-            _exact[text] = nodes = new List<NodeItem>();
+            _exact[text] = bucket = new Bucket();
         }
 
+        List<NodeItem> nodes = bucket.Nodes;
         if (nodes.Count == 0 || !nodes[nodes.Count - 1].Equals(node))
         {
             nodes.Add(node);
@@ -177,10 +185,41 @@ internal sealed class KeyIndex
         }
 
         string? text = Normalize(value);
-        if (text is not null && _exact.TryGetValue(text, out List<NodeItem>? nodes))
+        if (text is not null && _exact.TryGetValue(text, out Bucket? bucket))
         {
-            into.AddRange(nodes);
+            into.AddRange(bucket.Nodes);
         }
+    }
+
+    /// <summary>
+    /// The nodes with one value, as an array that every lookup of that value shares and none may change: they were indexed in document
+    /// order, each once, so there is nothing to sort. Null where the value has to be searched for, so that <see cref="Find"/> must be used.
+    /// </summary>
+    public Item[]? FindShared(AtomicValue value)
+    {
+        if (value is not (NumericValue or StringValue or BooleanValue) || (_collation is not null && value is StringValue))
+        {
+            return null;
+        }
+
+        string? text = Normalize(value);
+        if (text is null || !_exact.TryGetValue(text, out Bucket? bucket))
+        {
+            return Array.Empty<Item>();
+        }
+
+        if (bucket.Shared is null)
+        {
+            var shared = new Item[bucket.Nodes.Count];
+            for (int i = 0; i < shared.Length; i++)
+            {
+                shared[i] = bucket.Nodes[i];
+            }
+
+            bucket.Shared = shared;
+        }
+
+        return bucket.Shared;
     }
 
     /// <summary>A string that is equal for values that compare equal, and different for those that do not; null for NaN, which equals nothing.</summary>
@@ -189,7 +228,9 @@ internal sealed class KeyIndex
         switch (value)
         {
             case NumericValue number:
-                return number.IsNaN ? null : "n" + number.ToDouble().ToString("R", CultureInfo.InvariantCulture);
+                // Positive and negative zero are equal (XPath 2.0 §3.5.1) but are not written alike.
+                double d = number.ToDouble();
+                return number.IsNaN ? null : "n" + (d == 0 ? 0 : d).ToString("R", CultureInfo.InvariantCulture);
             case StringValue:
                 return "s" + value.GetStringValue();
             case BooleanValue:
@@ -264,6 +305,12 @@ internal sealed class KeyExpression : Expression
         }
 
         KeyIndex index = IndexFor(context, name, definitions!, collation, start);
+        // One value, the usual case: its nodes are the answer as they stand.
+        if (values.Length == 1 && index.FindShared((AtomicValue)values[0]) is { } shared)
+        {
+            return SequenceIterator.Of(shared);
+        }
+
         var comparison = new ComparisonContext(context.DefaultCollation, context.ImplicitTimezoneMinutes);
         var found = new List<NodeItem>();
         foreach (Item value in values)
@@ -295,17 +342,7 @@ internal sealed class KeyExpression : Expression
         byTree[start] = index;
         try
         {
-            foreach (NodeItem node in NodeAxes.Select(start, Axis.DescendantOrSelf))
-            {
-                Index(context, definitions, index, node);
-                if (node.NodeKind == NodeKind.Element && !node.IsAttribute && !node.IsNamespace)
-                {
-                    foreach (NodeItem attribute in NodeAxes.Select(node, Axis.Attribute))
-                    {
-                        Index(context, definitions, index, attribute);
-                    }
-                }
-            }
+            Walk(context, definitions, index, start);
         }
         catch
         {
@@ -315,6 +352,63 @@ internal sealed class KeyExpression : Expression
 
         index.IsComplete = true;
         return index;
+    }
+
+    /// <summary>
+    /// Indexes <paramref name="start"/> and what is below it, in document order: each element, then its attributes, then its children.
+    /// A node is only made for a position that a pattern of the key could match.
+    /// </summary>
+    private static void Walk(DynamicContext context, List<KeyDefinition> definitions, KeyIndex index, NodeItem start)
+    {
+        if (start.IsAttribute || start.IsNamespace)
+        {
+            Index(context, definitions, index, start);
+            return;
+        }
+
+        bool attributes = false;
+        foreach (KeyDefinition definition in definitions)
+        {
+            foreach (PatternAlternative pattern in definition.Patterns)
+            {
+                attributes |= pattern.CouldMatchAttributes;
+            }
+        }
+
+        TinyTree tree = start.Tree;
+        int end = tree.SubtreeEnd(start.Index);
+        for (int i = start.Index; i < end; i++)
+        {
+            if (CouldMatch(definitions, tree, i))
+            {
+                Index(context, definitions, index, NodeItem.ForTreeNode(tree, i));
+            }
+
+            if (attributes && tree.Kind(i) == NodeKind.Element)
+            {
+                IndexRange range = tree.Attributes(i);
+                for (int a = range.First; a < range.End; a++)
+                {
+                    Index(context, definitions, index, NodeItem.ForAttribute(tree, a));
+                }
+            }
+        }
+    }
+
+    private static bool CouldMatch(List<KeyDefinition> definitions, TinyTree tree, int node)
+    {
+        foreach (KeyDefinition definition in definitions)
+        {
+            foreach (PatternAlternative pattern in definition.Patterns)
+            {
+                if (pattern.CouldMatchTreeNode(tree, node))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static void Index(DynamicContext context, List<KeyDefinition> definitions, KeyIndex index, NodeItem node)

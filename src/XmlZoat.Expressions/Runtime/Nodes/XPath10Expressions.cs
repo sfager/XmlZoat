@@ -101,11 +101,11 @@ internal static class XPath10Conversions
 
     /// <summary>
     /// The nodes of an argument that must be a node-set. A string, number or boolean is a type error
-    /// (XPath 1.0 §3.1: no conversion to a node-set exists).
+    /// (XPath 1.0 §3.1: no conversion to a node-set exists). The array may be the one behind a variable or a key, so it must not be changed.
     /// </summary>
     public static Item[] ToNodeSet(Expression expression, DynamicContext context)
     {
-        Item[] items = expression.Iterate(context).ToArray();
+        Item[] items = expression.Iterate(context).ToSharedArray();
         if (items.Length == 1 && items[0] is not NodeItem)
         {
             throw ErrorCodes.CreateException(ErrorCodes.XPTY0004, "The argument must be a node-set, not " + items[0].GetStringValue() + ".");
