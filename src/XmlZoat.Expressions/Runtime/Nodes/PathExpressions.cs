@@ -455,10 +455,31 @@ internal sealed class FilterExpression : Expression
         SequenceIterator it = _primary.Iterate(context);
         foreach (Expression predicate in _predicates)
         {
-            it = new PredicateIterator(it, predicate, context);
+            it = Select(it, predicate, context) ?? new PredicateIterator(it, predicate, context);
         }
 
         return it;
+    }
+
+    /// <summary>
+    /// The item a number held in a variable or written as a literal picks out of a sequence that is already in memory, without trying
+    /// the others; null if the predicate or the sequence is not of that kind. The number is the same for every item (XPath 2.0 §3.2.2).
+    /// </summary>
+    private static SequenceIterator? Select(SequenceIterator source, Expression predicate, DynamicContext context)
+    {
+        if (source is not ArrayIterator items || predicate is not (VariableReference or GlobalVariableReference or ConstantExpression))
+        {
+            return null;
+        }
+
+        SequenceIterator value = predicate.Iterate(context);
+        if (value.KnownLength != 1 || !value.MoveNext() || value.Current is not NumericValue number)
+        {
+            return null;
+        }
+
+        double position = number.ToDouble();
+        return position == Math.Floor(position) && items.Peek((long)position - 1) is { } item ? SequenceIterator.Of(item) : SequenceIterator.Empty;
     }
 }
 

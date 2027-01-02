@@ -192,7 +192,8 @@ internal sealed class NodeItemType : ItemType
 
     public override bool IsSubtypeOf(ItemType other)
     {
-        if (other is AnyItemType)
+        // A test is a subtype of itself, named or not: a value that passed it once, as a converted argument has, need not be tried again.
+        if (other is AnyItemType || ReferenceEquals(other, this))
         {
             return true;
         }

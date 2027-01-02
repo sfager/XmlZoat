@@ -241,6 +241,30 @@ this run on `net8.0`, and timing them alone against the build before the change 
 Q11 (`>` rather than `=`) and the self-join (a predicate that calls a function) are still nested loops: 6 / 11 s and
 7 / 10 s.
 
+## After slice 128: sequences passed to functions
+
+The same machine and commands, for the `Xslt`, `XMark` and `XPath` suites. A function that passes a sequence down to itself no
+longer copies it, converts it or walks it at each call.
+
+| XSLT 2.0 `functions` (`net8.0` / `net48`) | 1,000 items | 20,000 items |
+| --- | ---: | ---: |
+| Time before | 48 / 75 ms | 21 / 29 s |
+| Time after | 1.2 / 1.9 ms | 31 / 48 ms |
+| Allocated before | 90 MB | 38 GB |
+| Allocated after | 2.8 MB | 58 MB |
+
+XSLT 1.0 `keys` also gained, because it takes the first of a sequence with `[1]`: transform only, at 4,000 items, 87 / 156 ms
+and 144 MB became 55 / 106 ms and 88 MB.
+
+The other XSLT and XMark figures did not move. XPath timings read about 15% above the slice 124 figures with the same
+allocation; timing similar queries on `net8.0` on the builds before and after this change showed no difference.
+
+A probe of 899 levels of XQuery recursion and of `xsl:call-template` recursion over 5,000 and 80,000 items allocates about
+1.3 MB at either size, from as much as 5.9 GB. A template parameter with `as="element(item)*"` is still checked item by
+item at each call: 289 ms on 80,000 items.
+
+A function that builds a new sequence at each call, such as with `subsequence($s, 2)`, is still quadratic.
+
 ## Phase 2: how it was measured
 
 | | |
