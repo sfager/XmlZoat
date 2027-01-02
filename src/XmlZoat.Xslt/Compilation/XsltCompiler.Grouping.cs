@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using System;
 using System.Collections.Generic;
 using XmlZoat.Expressions.Runtime;
 using XmlZoat.Expressions.Runtime.Nodes;
@@ -59,6 +61,30 @@ internal sealed partial class XsltCompiler
         return new TextConstructorExpression(number, _settings);
     }
 
+    // Functions whose value for a node cannot change during a transformation, and the node tests that look like calls. A prefixed name
+    // is a stylesheet or extension function, which may return something else next time.
+    private static readonly HashSet<string> StableCalls = new(StringComparer.Ordinal)
+    {
+        "node", "text", "comment", "processing-instruction", "element", "attribute", "document-node", "schema-element", "schema-attribute",
+        "and", "or", "id", "key", "current", "not", "true", "false", "boolean", "position", "last", "count", "sum", "exists", "empty",
+        "data", "string", "number", "name", "local-name", "namespace-uri", "root", "lang", "concat", "contains", "starts-with",
+        "ends-with", "string-length", "normalize-space", "substring", "substring-before", "substring-after", "translate",
+        "upper-case", "lower-case", "matches", "floor", "ceiling", "round",
+    };
+
+    private static bool IsStablePattern(string text)
+    {
+        foreach (Match call in Regex.Matches(text, @"([^\s()\[\]/|,=<>!+*$@'""]+)\s*\("))
+        {
+            if (!StableCalls.Contains(call.Groups[1].Value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private ScopedPattern? PatternOf(XslElement element, string attribute, TemplateScope scope)
     {
         if (element.Attr(attribute) is not { } text)
@@ -71,7 +97,7 @@ internal sealed partial class XsltCompiler
         // A pattern with no variable reference is compiled as a pattern, as it matches the root of any tree and has its own current(); one with a reference sees the local variables of the instruction.
         if (text.IndexOf('$') < 0)
         {
-            return new ScopedPattern(CompilePattern(element, text, scope));
+            return new ScopedPattern(CompilePattern(element, text, scope), IsStablePattern(text));
         }
 
         _inPattern = true;

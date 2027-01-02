@@ -203,6 +203,27 @@ Against the target of being **faster than `XslCompiledTransform`**: still missed
 both runtimes and `sort` is level on `net8.0`; the other six are slower, `keys` by far the most. `keys`, `numbers`, the
 XMark joins and the recursive function that passes a sequence down were not touched.
 
+## After slice 126: `xsl:number`
+
+The same machine and commands, for the XSLT 1.0 suite. A run now keeps what `xsl:number` has counted, so a call carries on
+from the last one instead of counting again.
+
+| XSLT 1.0 `numbers` (`level="any"`, `net8.0` / `net48`) | 1,000 items | 4,000 items |
+| --- | ---: | ---: |
+| Transform, before | 168 / 268 ms, 1.4 GB | 2.7 / 4.2 s, 23 GB |
+| Transform, after | 2.3 / 4.4 ms, 6 MB | 9.6 / 19 ms, 25 MB |
+| `System.Xml.Xsl` transform | 244 / 264 ms | 3.9 / 4.2 s |
+| End to end, after | 7.5 / 9.2 ms | 29 / 39 ms |
+
+The other workloads did not move. XmlZoat's time now grows with the input, and `System.Xml.Xsl` is still quadratic here.
+
+A probe of 4,000 and 16,000 items under one element showed the same for the other forms, each growing about 4x for 4x the
+input: `level="any"` with `count` and `from`, `single`, `multiple`, and `single` over items sorted in reverse. At 16,000
+items these take 26 to 52 ms and allocate 18 to 36 MB, from 0.8 to 7.6 s and 5 to 31 GB.
+
+Still superlinear: Muenchian grouping with `keys`, the XMark joins, the recursive function that passes a sequence down, and
+patterns with a positional predicate.
+
 ## Phase 2: how it was measured
 
 | | |
