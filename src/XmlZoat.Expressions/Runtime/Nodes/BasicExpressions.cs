@@ -58,7 +58,7 @@ internal sealed class ContextItemExpression : Expression
 }
 
 /// <summary>The comma operator: the concatenation of its operands (XPath 2.0 §3.3.1).</summary>
-internal sealed class SequenceExpression : Expression
+internal sealed class SequenceExpression : Expression, ISequenceWriter
 {
     private readonly Expression[] _parts;
     private readonly SequenceType _type;
@@ -82,6 +82,15 @@ internal sealed class SequenceExpression : Expression
         }
 
         return new ConcatIterator(iterators);
+    }
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink)
+    {
+        foreach (Expression part in _parts)
+        {
+            ConstructorSupport.WriteSequence(part, context, sink);
+        }
     }
 
     private static SequenceType Combine(Expression[] parts)
@@ -135,7 +144,7 @@ internal sealed class SequenceExpression : Expression
 }
 
 /// <summary>The conditional expression (XPath 2.0 §3.8).</summary>
-internal sealed class IfExpression : Expression
+internal sealed class IfExpression : Expression, ISequenceWriter
 {
     private readonly Expression _condition;
     private readonly Expression _then;
@@ -172,6 +181,10 @@ internal sealed class IfExpression : Expression
 
     public override SequenceIterator Iterate(DynamicContext context) =>
         (_condition.EffectiveBooleanValue(context) ? _then : _else).Iterate(context);
+
+    /// <inheritdoc />
+    public void WriteContent(DynamicContext context, ConstructionSink sink) =>
+        ConstructorSupport.WriteSequence(_condition.EffectiveBooleanValue(context) ? _then : _else, context, sink);
 
     public override Item? EvaluateItem(DynamicContext context) =>
         (_condition.EffectiveBooleanValue(context) ? _then : _else).EvaluateItem(context);

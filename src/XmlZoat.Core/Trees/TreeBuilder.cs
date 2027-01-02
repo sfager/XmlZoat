@@ -19,37 +19,44 @@ namespace XmlZoat.Core.Trees;
 /// </remarks>
 internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSink
 {
-    private byte[] _kind = new byte[64];
-    private short[] _depth = new short[64];
-    private int[] _next = new int[64];
-    private int[] _name = new int[64];
-    private int[] _prefix = new int[64];
-    private int[] _alpha = new int[64];
-    private int[] _beta = new int[64];
-    private int[] _type = new int[64];
-    private bool[] _whitespace = new bool[64];
-    private char[] _chars = new char[256];
+    // A parsed document starts with room for some nodes. A fragment is what a constructor builds, often a single node, so it
+    // starts small. Attributes, namespaces, prefixes and the stack of open nodes are allocated when first used.
+    private const int DocumentCapacity = 64;
+    private const int FragmentCapacity = 1;
+
+    private static readonly string[] NoPrefixes = { string.Empty };
+
+    private byte[] _kind;
+    private short[] _depth;
+    private int[] _next;
+    private int[] _name;
+    private int[] _prefix;
+    private int[] _alpha;
+    private int[] _beta;
+    private int[] _type;
+    private bool[] _whitespace;
+    private char[] _chars;
     private int _count;
     private int _charCount;
 
-    private int[] _attParent = new int[16];
-    private int[] _attName = new int[16];
-    private int[] _attPrefix = new int[16];
-    private string[] _attValue = new string[16];
-    private int[] _attType = new int[16];
+    private int[] _attParent = Array.Empty<int>();
+    private int[] _attName = Array.Empty<int>();
+    private int[] _attPrefix = Array.Empty<int>();
+    private string[] _attValue = Array.Empty<string>();
+    private int[] _attType = Array.Empty<int>();
     private int _attCount;
 
-    private int[] _nsParent = new int[8];
-    private string[] _nsPrefix = new string[8];
-    private string[] _nsUri = new string[8];
+    private int[] _nsParent = Array.Empty<int>();
+    private string[] _nsPrefix = Array.Empty<string>();
+    private string[] _nsUri = Array.Empty<string>();
     private int _nsCount;
 
-    private readonly List<string> _prefixes = new() { string.Empty };
-    private readonly Dictionary<string, int> _prefixIndex = new(StringComparer.Ordinal) { [string.Empty] = 0 };
+    private List<string>? _prefixes;
+    private Dictionary<string, int>? _prefixIndex;
 
     // _open[level] is the node whose children are being added; _last[level] its latest child (or -1).
-    private int[] _open = new int[16];
-    private int[] _last = new int[16];
+    private int[] _open = Array.Empty<int>();
+    private int[] _last = Array.Empty<int>();
     private int _level = -1;
 
     private TypeRegistry? _types;
@@ -75,7 +82,22 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
     public bool ReplaceDuplicateAttributes { get; set; }
 
     public TreeBuilder()
+        : this(DocumentCapacity)
     {
+    }
+
+    private TreeBuilder(int capacity)
+    {
+        _kind = new byte[capacity];
+        _depth = new short[capacity];
+        _next = new int[capacity];
+        _name = new int[capacity];
+        _prefix = new int[capacity];
+        _alpha = new int[capacity];
+        _beta = new int[capacity];
+        _type = new int[capacity];
+        _whitespace = new bool[capacity];
+        _chars = capacity == DocumentCapacity ? new char[256] : Array.Empty<char>();
     }
 
     /// <summary>
@@ -84,6 +106,7 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
     /// constructors create (XQuery 1.0 §3.7). <paramref name="baseUri"/> becomes the base URI of the tree.
     /// </summary>
     public TreeBuilder(bool fragment, string? baseUri)
+        : this(fragment ? FragmentCapacity : DocumentCapacity)
     {
         _fragment = fragment;
         _documentUri = baseUri;
@@ -385,7 +408,7 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
             Trim(_alpha, _count), Trim(_beta, _count), Trim(_type, _count), Trim(_whitespace, _count), Trim(_chars, _charCount),
             _attCount, Trim(_attParent, _attCount), Trim(_attName, _attCount), Trim(_attPrefix, _attCount), Trim(_attValue, _attCount),
             Trim(_attType, _attCount), _nsCount, Trim(_nsParent, _nsCount), Trim(_nsPrefix, _nsCount), Trim(_nsUri, _nsCount),
-            _prefixes.ToArray(), _documentUri, _fragment || HasNoDocumentUri,
+            _prefixes?.ToArray() ?? NoPrefixes, _documentUri, _fragment || HasNoDocumentUri,
             _entities is null && _notations is null ? null : new DtdInfo(_entities ?? new Dictionary<string, UnparsedEntityInfo>(), _notations ?? new Dictionary<string, NotationInfo>()),
             _types is null && _nilled is null && _elementValues is null && _attributeValues is null && _elementOnly is null && _attributeIds is null && _elementIds is null
                 ? null
@@ -410,6 +433,15 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
         {
             StartDocument(null);
         }
+    }
+
+    /// <summary>Adds a text node of no characters, which only a node with no parent may be (XDM 1.0 §6.7.1); <see cref="Text"/> adds none.</summary>
+    public void EmptyTextNode()
+    {
+        _textOpen = true;
+        _textStart = _charCount;
+        _textAllWhitespace = true;
+        FlushText();
     }
 
     private void FlushText()
@@ -440,6 +472,17 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
 
     private int InternPrefix(string prefix)
     {
+        if (prefix.Length == 0)
+        {
+            return 0;
+        }
+
+        if (_prefixes is null || _prefixIndex is null)
+        {
+            _prefixes = new List<string> { string.Empty };
+            _prefixIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        }
+
         if (!_prefixIndex.TryGetValue(prefix, out int index))
         {
             index = _prefixes.Count;
@@ -511,7 +554,7 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
     {
         if (index >= array.Length)
         {
-            Array.Resize(ref array, array.Length * 2);
+            Array.Resize(ref array, Math.Max(4, array.Length * 2));
         }
     }
 
@@ -520,6 +563,11 @@ internal sealed class TreeBuilder : IXdmEventSink, IXdmDtdSink, IXdmAnnotationSi
         if (array.Length == count)
         {
             return array;
+        }
+
+        if (count == 0)
+        {
+            return Array.Empty<T>();
         }
 
         var result = new T[count];

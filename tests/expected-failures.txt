@@ -123,7 +123,6 @@ xslt/xslt20/element/element-0306 | inherit-namespaces="no" is not implemented; s
 xslt/xslt20/error/error-0010bb | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0340c | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-0430a | XTDE0430 (two namespace nodes with one prefix and different URIs on an element) is not detected; see docs/conformance.md.
-xslt/xslt20/error/error-0440a | XTDE0440 is not raised when the namespace node's content comes from xsl:value-of; see docs/conformance.md.
 xslt/xslt20/error/error-0610c | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1030a | Known gap, see the Phase 5 close-out in docs/conformance.md
 xslt/xslt20/error/error-1035a | Known gap, see the Phase 5 close-out in docs/conformance.md
