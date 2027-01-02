@@ -32,6 +32,12 @@ internal abstract class SequenceIterator
         return list.ToArray();
     }
 
+    /// <summary>
+    /// The remaining items, which the caller must not change: the array may be the one behind a variable. Values do not change, so
+    /// binding a variable to another's array is the same as copying it, without the copy.
+    /// </summary>
+    public virtual Item[] ToSharedArray() => ToArray();
+
     /// <summary>The empty sequence.</summary>
     public static SequenceIterator Empty => EmptyIterator.Instance;
 
@@ -91,6 +97,20 @@ internal sealed class ArrayIterator : SequenceIterator
     }
 
     public override int KnownLength => _items.Length - _next;
+
+    public override Item[] ToSharedArray()
+    {
+        if (_next > 0)
+        {
+            return ToArray();
+        }
+
+        _next = _items.Length;
+        return _items;
+    }
+
+    /// <summary>The item at <paramref name="index"/> from the next one, without reading up to it; null past the end.</summary>
+    public Item? Peek(long index) => index >= 0 && index < _items.Length - _next ? _items[_next + (int)index] : null;
 }
 
 /// <summary>Concatenates sequences lazily (the comma operator, XPath 2.0 §3.3.1).</summary>

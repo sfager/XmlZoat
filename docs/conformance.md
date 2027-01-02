@@ -2082,3 +2082,13 @@ Each test that is not applicable needs a 3.x specification or feature, or belong
 - **When an index is used.** The `=` is the condition or the first operand of an `and`, under the code point collation, and the clause has no declared type. The source and both sides are made only of paths without predicates, variables, literals and the context item. The source has at least 8 items and is met a second time with the same context item and variables. Every key and value is a string, `xs:untypedAtomic` or `xs:anyURI`. Anything else is evaluated by the loop as before, and so is a source or side that raises an error while being indexed.
 - **Still nested loops:** comparisons other than `=` (XMark Q11), `eq`, numeric and other typed keys, a predicate such as `$items[key(.) = $value]`, a `let` between the `for` and the `where`, an equality that reads the variable of an earlier `for` clause, an equality that is not the first operand of an `and`, and a key made by a function call, such as `string($t/@who)`.
 - The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).
+
+## Phase 9, slice 128: sequences passed to functions
+
+A function that calls itself with a sequence and an index did work on the whole sequence at every call, so it was quadratic.
+
+- **Arguments and parameters** that are a sequence already in memory are shared with it rather than copied.
+- **Type checks.** A node test with a name, such as `element(item)*`, was not counted as a subtype of itself, so a sequence of it was converted again at every call. A value that needs no conversion is also no longer copied.
+- **`$items[$at]`**, where the predicate is a variable or literal holding one number, picks the item without trying the others.
+- **Still quadratic:** recursion that builds a new sequence at each call, such as `f:g(subsequence($s, 2))`, `remove($s, 1)` or `$s[position() gt 1]`. A declared type is still checked against every item at each call, which costs time but no copy, where the value is not the function's own parameter passed on: two functions that call each other with `as="element(item)*"`, or a template parameter with such a type.
+- The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).

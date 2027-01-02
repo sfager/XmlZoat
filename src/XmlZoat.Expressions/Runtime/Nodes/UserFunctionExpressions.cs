@@ -62,7 +62,7 @@ internal sealed class UserFunctionCall : Expression
         var values = new Item[_arguments.Length][];
         for (int i = 0; i < values.Length; i++)
         {
-            values[i] = _arguments[i].Iterate(context).ToArray();
+            values[i] = _arguments[i].Iterate(context).ToSharedArray();
         }
 
         using (context.EnterDepth())

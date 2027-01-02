@@ -69,12 +69,38 @@ internal sealed class TypedExpression : Expression
 
     protected override Dependencies LocalDependencies => Dependencies.NonDeterministic;
 
-    public override SequenceIterator Iterate(DynamicContext context) =>
-        SequenceIterator.Of(Convert(_inner.Iterate(context).ToArray(), _type, _code, _what, context));
+    /// <summary>Whether every item matches as it stands and there are as many as allowed (XPath 2.0 §3.1.5: such items are not converted).</summary>
+    private static bool IsAlready(Item[] items, SequenceType type)
+    {
+        if (type.Item is not { } expected || (items.Length == 0 ? !type.AllowsZero : items.Length > 1 && !type.AllowsMany))
+        {
+            return false;
+        }
 
-    /// <summary>Converts <paramref name="items"/> to <paramref name="type"/>, or raises <paramref name="code"/>.</summary>
+        // A node is atomized for an atomic type, so only a value can be one already.
+        bool atomic = expected is AtomicItemType or NumericItemType;
+        foreach (Item item in items)
+        {
+            if ((atomic && item is not AtomicValue) || !expected.Matches(item))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public override SequenceIterator Iterate(DynamicContext context) =>
+        SequenceIterator.Of(Convert(_inner.Iterate(context).ToSharedArray(), _type, _code, _what, context));
+
+    /// <summary>Converts <paramref name="items"/> to <paramref name="type"/>, or raises <paramref name="code"/>. Returns <paramref name="items"/> itself if converting would change nothing.</summary>
     public static Item[] Convert(Item[] items, SequenceType type, string code, string what, DynamicContext context)
     {
+        if (IsAlready(items, type))
+        {
+            return items;
+        }
+
         try
         {
             return new ArgumentConversion(new ConstantExpression(items), type).Iterate(context).ToArray();
@@ -158,7 +184,7 @@ internal sealed class WithParam
         var result = new ParamArgument[parameters.Length];
         for (int i = 0; i < result.Length; i++)
         {
-            result[i] = new ParamArgument(parameters[i].Key, parameters[i].Value.Iterate(context).ToArray(), parameters[i].Tunnel);
+            result[i] = new ParamArgument(parameters[i].Key, parameters[i].Value.Iterate(context).ToSharedArray(), parameters[i].Tunnel);
         }
 
         return result;
