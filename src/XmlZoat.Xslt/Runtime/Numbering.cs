@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using XmlZoat.Core;
 using XmlZoat.Core.Errors;
 using XmlZoat.Core.Items;
@@ -24,7 +25,14 @@ internal sealed class ScopedPattern
     public ScopedPattern(Expression expression) => _expression = expression;
 
     /// <summary>A pattern compiled on its own, which has no access to local variables and matches the root of any tree.</summary>
-    public ScopedPattern(PatternAlternative[] alternatives) => _alternatives = alternatives;
+    public ScopedPattern(PatternAlternative[] alternatives, bool isStable)
+    {
+        _alternatives = alternatives;
+        IsStable = isStable;
+    }
+
+    /// <summary>Whether a node that matches once matches for the rest of the transformation, so that counts of matching nodes can be kept.</summary>
+    public bool IsStable { get; }
 
     /// <summary>Whether <paramref name="node"/> matches; changes the focus of <paramref name="context"/>, which the caller restores.</summary>
     public bool Matches(DynamicContext context, NodeItem node)
@@ -80,6 +88,9 @@ internal enum NumberLevel
 /// <summary><c>xsl:number</c> (XSLT 2.0 §12): formats a place marker, given by <c>value</c> or computed from the position of a node, as a string.</summary>
 internal sealed class NumberExpression : Expression
 {
+    // In a tree of fewer nodes than this, counting again costs less than keeping what was counted: a temporary tree is often numbered once.
+    private const int SmallTree = 32;
+
     private readonly Expression? _value;
     private readonly bool _backwardsCompatible;
     private readonly Expression? _select;
@@ -377,20 +388,117 @@ internal sealed class NumberExpression : Expression
         }
 
         TinyTree tree = node.Tree;
-        long count = 0;
-        for (int child = tree.FirstChild(parent.Index); child >= 0 && child != node.Index; child = tree.NextSibling(child))
+        if (tree.Count < SmallTree || (_count is not null && !_count.IsStable))
+        {
+            long all = 0;
+            for (int child = tree.FirstChild(parent.Index); child >= 0 && child != node.Index; child = tree.NextSibling(child))
+            {
+                if (MatchesCount(context, NodeItem.ForTreeNode(tree, child), selected))
+                {
+                    all++;
+                }
+            }
+
+            return all;
+        }
+
+        // Each matching node is numbered once. The mark of a parent is how far its children have been counted, so that later siblings carry on from there.
+        TreeNumbering numbering = RunState.Of(context).Numbering.For(this, tree);
+        int[] ordinals = numbering.Siblings ??= new int[tree.Count];
+        if (ordinals[node.Index] > 0)
+        {
+            return ordinals[node.Index] - 1;
+        }
+
+        var key = _count is null ? new SiblingKey(parent.Index, selected.NodeKind, selected.NameCode) : new SiblingKey(parent.Index, default, 0);
+        bool resume = numbering.Marks.TryGetValue(key, out SiblingMark mark);
+        int counted = resume ? mark.Count : 0;
+        for (int child = resume ? tree.NextSibling(mark.Child) : tree.FirstChild(parent.Index); child >= 0 && child != node.Index; child = tree.NextSibling(child))
         {
             if (MatchesCount(context, NodeItem.ForTreeNode(tree, child), selected))
             {
-                count++;
+                ordinals[child] = ++counted;
             }
         }
 
-        return count;
+        ordinals[node.Index] = counted + 1;
+        numbering.Marks[key] = new SiblingMark(node.Index, counted + 1);
+        return counted;
+    }
+
+    /// <summary>
+    /// The number of <c>level="any"</c> from the counts kept for the tree. The patterns are tried on the nodes an uncached count would
+    /// try them on, less those already counted: back to the nearest node with a count or matching <c>from</c>, then forwards to the node.
+    /// </summary>
+    private long AnyFromKept(DynamicContext context, NodeItem selected)
+    {
+        TinyTree tree = selected.Tree;
+        bool attribute = selected.IsAttribute || selected.IsNamespace;
+        if (attribute)
+        {
+            // No attribute or namespace node is on the way back over the tree, so by default only the selected one is counted.
+            if (MatchesFrom(context, selected) || _count is null)
+            {
+                return MatchesCount(context, selected, selected) ? 1 : 0;
+            }
+        }
+
+        int last = attribute ? selected.Parent!.Index : selected.Index;
+
+        // counts[i] is one more than the number at node i, and 0 where that is not yet known. With no count attribute it depends on
+        // the kind and name of the selected node, so only nodes of that kind and name have one.
+        int[] counts = RunState.Of(context).Numbering.For(this, tree).Any ??= new int[tree.Count];
+        int start = last;
+        int running = 0;
+        for (; start >= 0; start--)
+        {
+            NodeItem node = NodeItem.ForTreeNode(tree, start);
+            if (counts[start] > 0 && (_count is not null || MatchesCount(context, node, selected)))
+            {
+                running = counts[start] - 1;
+                start++;
+                break;
+            }
+
+            if (MatchesFrom(context, node))
+            {
+                break;
+            }
+        }
+
+        if (start < 0)
+        {
+            return 0;
+        }
+
+        for (int i = start; i <= last; i++)
+        {
+            if (MatchesCount(context, NodeItem.ForTreeNode(tree, i), selected))
+            {
+                counts[i] = ++running + 1;
+            }
+            else if (_count is not null)
+            {
+                counts[i] = running + 1;
+            }
+        }
+
+        if (attribute && MatchesCount(context, selected, selected))
+        {
+            running++;
+        }
+
+        return running;
     }
 
     private List<long> Any(DynamicContext context, NodeItem selected)
     {
+        if (selected.Tree.Count >= SmallTree && (_count?.IsStable ?? true) && (_from?.IsStable ?? true) && (!(selected.IsAttribute || selected.IsNamespace) || selected.Parent is not null))
+        {
+            long kept = AnyFromKept(context, selected);
+            return kept > 0 ? new List<long> { kept } : new List<long>();
+        }
+
         var result = new List<long>();
         TinyTree tree = selected.Tree;
 
@@ -438,4 +546,66 @@ internal sealed class NumberExpression : Expression
 
         return result;
     }
+}
+
+/// <summary>What <c>xsl:number</c> has counted in one run of a transformation, by tree and then by instruction. A tree that is no longer used is not kept.</summary>
+internal sealed class NumberingCache
+{
+    private readonly ConditionalWeakTable<TinyTree, Dictionary<NumberExpression, TreeNumbering>> _trees = new();
+
+    public TreeNumbering For(NumberExpression instruction, TinyTree tree)
+    {
+        Dictionary<NumberExpression, TreeNumbering> instructions = _trees.GetValue(tree, _ => new Dictionary<NumberExpression, TreeNumbering>());
+        if (!instructions.TryGetValue(instruction, out TreeNumbering? numbering))
+        {
+            instructions.Add(instruction, numbering = new TreeNumbering());
+        }
+
+        return numbering;
+    }
+}
+
+/// <summary>The counts of one <c>xsl:number</c> instruction in one tree, by node index.</summary>
+internal sealed class TreeNumbering
+{
+    public int[]? Any { get; set; }
+
+    public int[]? Siblings { get; set; }
+
+    public Dictionary<SiblingKey, SiblingMark> Marks { get; } = new();
+}
+
+/// <summary>How far the children of a parent have been counted: the last child counted and its number.</summary>
+internal readonly struct SiblingMark
+{
+    public SiblingMark(int child, int count)
+    {
+        Child = child;
+        Count = count;
+    }
+
+    public int Child { get; }
+
+    public int Count { get; }
+}
+
+/// <summary>The children of one parent that one sequence of sibling numbers runs over.</summary>
+internal readonly struct SiblingKey : IEquatable<SiblingKey>
+{
+    private readonly int _parent;
+    private readonly NodeKind _kind;
+    private readonly int _name;
+
+    public SiblingKey(int parent, NodeKind kind, int name)
+    {
+        _parent = parent;
+        _kind = kind;
+        _name = name;
+    }
+
+    public bool Equals(SiblingKey other) => _parent == other._parent && _kind == other._kind && _name == other._name;
+
+    public override bool Equals(object? obj) => obj is SiblingKey other && Equals(other);
+
+    public override int GetHashCode() => unchecked((((_parent * 397) ^ (int)_kind) * 397) ^ _name);
 }

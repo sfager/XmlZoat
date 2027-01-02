@@ -2067,3 +2067,11 @@ Each test that is not applicable needs a 3.x specification or feature, or belong
 - **Zero-length text nodes.** Applying the built-in rule to an empty attribute as the content of an element threw `IndexOutOfRangeException`. The text node it makes, and the one `node-set('')` makes, are now real nodes with no parent.
 - **Tests that now pass:** `error-0440a`, because `xsl:namespace` with no prefix is now added to the element directly, which raises XTDE0440. No test changed from passed to failed on `net8.0` or `net48`.
 - The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).
+
+## Phase 9, slice 126: `xsl:number`
+
+- **Counts are kept.** Every call counted again from the start: `level="any"` walked over the document, and `single` and `multiple` over the preceding siblings, so numbering all the items of a document was quadratic. A run of a transformation now keeps what each instruction has counted in each tree, and a call carries on from it. The patterns are tried on no node they were not tried on before.
+- **Not kept** where a node could match at one call and not at the next: a `count` or `from` pattern that refers to a variable, or that calls a function outside a fixed list of built-in ones, such as a stylesheet or extension function. `level="any"` needs both patterns to qualify; `single` and `multiple` need `count`. These count as before, as does any tree of fewer than 32 nodes, where keeping counts costs more than it saves.
+- **Still quadratic:** a `count` or `from` pattern with a positional predicate, such as `item[1]`, because the pattern itself looks at the siblings each time. With no `count` attribute, `level="any"` also walks back to the previous node of the same kind and name, so one instruction that numbers elements of many different names still does work in proportion to names times nodes.
+- No conformance test changed on `net8.0` or `net48`.
+- The effect on the Phase 9 targets is in [benchmarks.md](benchmarks.md).

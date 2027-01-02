@@ -38,6 +38,9 @@ internal sealed class RunState
     /// <summary>Greater than zero while a temporary tree is being built, where <c>xsl:result-document</c> is an error (XTDE1480).</summary>
     public int TemporaryDepth { get; set; }
 
+    /// <summary>The counts <c>xsl:number</c> has made.</summary>
+    public NumberingCache Numbering { get; } = new();
+
     public static RunState Of(DynamicContext context) =>
         context.Shared as RunState ?? throw XsltErrors.Error("XTDE0000", "The transformation has no run state.");
 }
